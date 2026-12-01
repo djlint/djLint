@@ -68,7 +68,7 @@ repos:
           - pathspec==1.1.1
           - pytest==9.2.0
           - types-pyyaml==6.0.12.20261122
-          - types-regex==2026.11.24.20261126
+          - types-regex==2026.11.25.20261127
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
     hooks:
