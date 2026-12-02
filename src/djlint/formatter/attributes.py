@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -224,6 +223,8 @@ def has_unquoted_template_expression(attribute_group: str) -> bool:
 
 def count_object_properties(config: Config, value: str) -> int:
     """Count the number of properties in a JSON/JS object."""
+    import json  # noqa: PLC0415
+
     try:
         return len(json.loads(value))
     except json.JSONDecodeError:
@@ -247,6 +248,8 @@ def _indent_below_first_line(formatted: str, base_indent: str) -> str:
 
 def format_json_with_indent(config: Config, value: str, base_indent: str) -> str | None:
     """Format JSON with HTML-relative indentation, or None if not JSON."""
+    import json  # noqa: PLC0415
+
     try:
         data = json.loads(value)
     except json.JSONDecodeError:

@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import io
 import sys
-import tokenize
 from bisect import bisect_right
 from functools import cache, lru_cache, partial
 from typing import TYPE_CHECKING, cast, final
@@ -245,6 +244,8 @@ def _format_string_token(token_value: str, quote_style: QuoteStyle) -> str:
 
 
 def _format_string_tokens(contents: str, quote_style: QuoteStyle) -> str:
+    import tokenize  # noqa: PLC0415
+
     try:
         tokens = tuple(tokenize.generate_tokens(io.StringIO(contents).readline))
     except (IndentationError, tokenize.TokenError):
