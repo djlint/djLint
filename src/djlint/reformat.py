@@ -107,11 +107,9 @@ def _match_source_line_endings(formatted: str, rawcode: str) -> str:
 def reformat_string(
     config: Config, rawcode: str, filename: str
 ) -> tuple[dict[str, tuple[str, ...]], str]:
-    """Reformat an html string.
-
-    difflib is imported here, as most templates come out as they went in.
-    """
+    """Reformat an html string."""
     beautified_code = formatter(config, rawcode)
+    # Most templates come out unchanged, and they don't need difflib.
     if beautified_code == rawcode:
         return {filename: ()}, beautified_code
 
