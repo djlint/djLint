@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.54.3] - 2026-12-02
+
+### Performance
+
+- A `--lint` or `--check` run that finds nothing to change loads about 20 fewer Python modules. For example, djLint loads difflib only when it has a diff to print, and a JSON or TOML parser only to read a config file in that format.
+
+### Packaging
+
+- The npm package comes with Python from python-build-standalone 20261124, which updates expat to 2.11.0 and zstd to 1.6.0.
+
 ## [1.54.2] - 2026-11-26
 
 ### Packaging
