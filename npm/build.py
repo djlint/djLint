@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.15.*"
-# dependencies = ["pip==26.3"]
+# dependencies = ["pip==26.3", "zopfli==0.4.3"]
 # ///
 """Build the npm packages of djLint.
 
@@ -27,6 +27,7 @@ them, as Windows can't keep the files' modes.
 from __future__ import annotations
 
 import compileall
+import gzip
 import hashlib
 import io
 import json
@@ -41,9 +42,12 @@ import tempfile
 import tomllib
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import zopfli.gzip
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -98,8 +102,9 @@ PLATFORMS: Final = {
 _PYYAML_TAG: Final = PLATFORMS["linux-x64-gnu"].tag
 
 # What djLint has no use for: headers and libraries to build against, Tk and
-# IDLE, pip, and the tests of Python itself. Relative to the python folder, on
-# Linux and macOS, where the interpreter has libpython built in.
+# IDLE, pip, the tests of Python itself, and the profilers and command-line tools
+# that no code imports. Relative to the python folder, on Linux and macOS, where
+# the interpreter has libpython built in.
 _REMOVED_POSIX: Final = (
     "include",
     "lib/itcl*",
@@ -127,6 +132,7 @@ _REMOVED_WINDOWS: Final = (
 )
 # The same, relative to the standard library.
 _REMOVED_FROM_STDLIB: Final = (
+    "cProfile.py",
     "config-*",
     "ensurepip",
     "idlelib",
@@ -135,12 +141,20 @@ _REMOVED_FROM_STDLIB: Final = (
     "lib-dynload/_tkinter*",
     "lib-dynload/_xxtestfuzz*",
     "lib-dynload/xxlimited*",
+    "pickletools.py",
+    "profile.py",
+    "profiling",
+    "pstats.py",
+    "pydoc.py",
     "pydoc_data",
     "site-packages/*",
+    "tabnanny.py",
     "test",
     "tkinter",
+    "trace.py",
     "turtle.py",
     "turtledemo",
+    "zipapp.py",
 )
 
 _ROOT: Final = Path(__file__).resolve().parent.parent
@@ -337,6 +351,11 @@ def _pack(folder: Path) -> Path:
     return _DIST / filename
 
 
+def _recompress(packed: Path) -> None:
+    # npm publish uploads the tarball as it is, so Zopfli makes the download smaller.
+    packed.write_bytes(zopfli.gzip.compress(gzip.decompress(packed.read_bytes())))
+
+
 def _build_platform(
     name: str,
     *,
@@ -366,6 +385,9 @@ def _build_platform(
         for extension in (site / "yaml").glob("_yaml.*"):
             extension.unlink()
     _install(site, platform.tag, "--no-index", "--find-links", wheels, f"djlint=={version}")
+    # The test suites that come with some of the wheels.
+    for tests in sorted(site.glob("*/**/tests/"), reverse=True):
+        shutil.rmtree(tests)
     # The commands of the packages, made for a Python that is not this one.
     shutil.rmtree(site / "bin", ignore_errors=True)
     # An unchecked hash lets Python take the bytecode as is: npm gives every
@@ -476,6 +498,9 @@ def main(wheels: Path, platforms: list[str]) -> None:
         )
         for name in platforms
     )
+    # Zopfli takes minutes for a package, and lets other threads run meanwhile.
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(_recompress, packed))
     for path in packed:
         print(f"{path.name}: {path.stat().st_size / 2**20:.1f} MiB")
 

@@ -86,6 +86,10 @@
   ],
   "lockFileMaintenance": { "enabled": true, "schedule": ["at any time"] },
   "minimumReleaseAge": "3 days",
+  "pep723": {
+    "description": "The build script's inline dependencies, which the pep723 manager reads only from the files named here",
+    "managerFilePatterns": ["/^npm/build\\.py$/"]
+  },
   "packageRules": [
     { "matchPackageNames": ["mypy", "pre-commit/mirrors-mypy"], "groupName": "mypy" },
     { "matchPackageNames": ["ruff", "charliermarsh/ruff-pre-commit"], "groupName": "ruff" },
