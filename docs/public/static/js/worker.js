@@ -22,10 +22,12 @@ function answer(reply) {
  */
 async function loadDjlint() {
   try {
-    // The demo-lock.mjs script builds djLint from the checkout the site is built from, and the
-    // lock file names its dependencies, so they all load at once.
+    // The demo-lock.mjs script builds djLint from the checkout the site is built from, the lock
+    // file naming its dependencies, so they all load at once, and the part of the standard
+    // library they can import.
     const pyodide = await loadPyodide({
       lockFileURL: new URL("/static/py/pyodide-lock.json", globalThis.location.href).href,
+      stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
     });
     await pyodide.loadPackage("djlint");
     /** @type {unknown} */

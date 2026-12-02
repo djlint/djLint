@@ -1,11 +1,13 @@
-// Builds what the demo installs: a wheel of djLint from this checkout and a
-// Pyodide lock file that names it and its dependencies, into public/static/py/.
+// Builds what the demo installs: a wheel of djLint from this checkout, a
+// Pyodide lock file that names it and its dependencies, and the part of
+// Python's standard library they can import, into public/static/py/.
 // With the lock file the demo loads every package at once, in parallel, which
 // takes about a second less than resolving them in the browser with micropip.
 /// <reference types="emscripten" />
+/** @import { Lockfile, LockfilePackage } from "pyodide" */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -41,6 +43,8 @@ function commit() {
 }
 
 const pyodide = await loadPyodide();
+// What Pyodide loads to start, before anything else adds to it.
+const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
 
 // The checkout is copied rather than mounted, so the build reads no
@@ -93,15 +97,14 @@ import micropip
 await micropip.install("emfs:${wheelPath}")
 `);
 
-/** @typedef {{ file_name: string, sha256: string, depends: string[] }} LockEntry */
-const frozen = /** @type {{ info: object, packages: Record<string, LockEntry> }} */ (
+const frozen = /** @type {Lockfile} */ (
   JSON.parse(String(pyodide.runPython("import micropip; micropip.freeze()")))
 );
 const wheel = pyodide.FS.readFile(wheelPath);
 const wheelName = path.posix.basename(wheelPath);
 
 // Only djLint and what it depends on, not all of Pyodide's packages.
-/** @type {Record<string, LockEntry>} */
+/** @type {Record<string, LockfilePackage>} */
 const packages = {};
 const queue = ["djlint"];
 for (const name of queue) {
@@ -136,9 +139,108 @@ for (const [name, entry] of Object.entries(packages)) {
   }
 }
 
+// The standard library of the Pyodide on the CDN, which is the npm package's,
+// cut down by demo_stdlib.py.
+pyodide.runPython(readFileSync(path.join(DOCS, "demo_stdlib.py"), "utf8"));
+const kept = /** @type {string[]} */ (
+  JSON.parse(String(pyodide.runPython(`import json; json.dumps(trim(${boot}, "/stdlib.zip"))`)))
+);
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 mkdirSync(path.join(OUT, path.posix.dirname(wheelFile)));
 writeFileSync(path.join(OUT, wheelFile), wheel);
 writeFileSync(path.join(OUT, "pyodide-lock.json"), JSON.stringify({ info: frozen.info, packages }));
-console.log(`Demo: ${wheelName} with ${Object.keys(packages).length - 1} dependencies`);
+const stdlibPath = path.join(OUT, "python_stdlib.zip");
+writeFileSync(stdlibPath, pyodide.FS.readFile("/stdlib.zip"));
+
+// What the demo does, with each profile and with the CSS and JavaScript
+// formatters, on that standard library, so a module it lacks fails the build
+// and not the demo. djLint is installed as in the browser, and its
+// dependencies are copied over.
+const check = await loadPyodide({
+  lockFileContents: { info: frozen.info, packages: { djlint: { ...djlint, depends: [] } } },
+  packageBaseUrl: OUT,
+  stdLibURL: stdlibPath,
+});
+const dependencies = JSON.stringify(Object.keys(packages).filter((name) => name !== "djlint"));
+const files = /** @type {string[]} */ (
+  JSON.parse(
+    String(
+      pyodide.runPython(`
+import json
+from importlib import metadata
+
+json.dumps([str(file.locate()) for name in ${dependencies} for file in metadata.files(name) or ()])
+`),
+    ),
+  )
+);
+for (const file of files) {
+  check.FS.mkdirTree(path.posix.dirname(file));
+  check.FS.writeFile(file, pyodide.FS.readFile(file));
+}
+if (!(await check.loadPackage("djlint")).some(({ name }) => name === "djlint")) {
+  throw new Error("Pyodide could not install djLint on the cut standard library");
+}
+check.runPython(`
+from importlib import metadata
+
+from js import Object
+from pyodide.ffi import to_js
+
+from djlint.api import format_text, lint_text, load_config
+from djlint.settings import _PROFILES
+
+TEMPLATE = """---
+title: demo
+---
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ title }}</title>
+<style>body{margin:0;color:red}</style>
+<script>var a={b:1,c:[1,2]};function f(){return a}</script></head>
+<body class="{% if x %}a{% endif %}" data-x='{"a": 1, "b": 2}' onclick="f({a: 1, b: 2})">
+{% load static %}{% block content %}{# note #}<!-- note --><p>&nbsp;&copy;{{ a|upper }}</p>
+{% endblock %}{{#if b}}<br>{{/if}}{{ if .c }}<img src="a.png">{{ end }}
+</body></html>
+"""
+everything = {
+    "close_void_tags": True,
+    "custom_blocks": "toc",
+    "format_attribute_js_json": True,
+    "format_attribute_template_tags": True,
+    "format_css": True,
+    "format_js": True,
+    "ignore": "H000",
+    "max_line_length": 40,
+    "name_endblocks": True,
+    "preserve_blank_lines": True,
+    "quote_style": "single",
+    "sort_attributes": True,
+    "sort_load_tags": True,
+}
+metadata.version("djlint")
+for options in [everything, *({"profile": profile} for profile in sorted(_PROFILES))]:
+    warnings = []
+    config = load_config(**options, on_warning=warnings.append)
+    findings = [finding._asdict() for finding in lint_text(config, TEMPLATE)]
+    to_js(
+        {"findings": findings, "html": format_text(config, TEMPLATE), "warnings": warnings},
+        create_pyproxies=False,
+        dict_converter=Object.fromEntries,
+    )
+`);
+
+/**
+ * @param {string} file
+ * @returns {string} Its size.
+ */
+function size(file) {
+  return `${Math.round(statSync(file).size / 1024)} KiB`;
+}
+const fullStdlib = path.join(DOCS, "node_modules/pyodide/python_stdlib.zip");
+console.log(
+  `Demo: ${wheelName} with ${Object.keys(packages).length - 1} dependencies, ` +
+    `${kept.length} standard modules in ${size(stdlibPath)} of ${size(fullStdlib)}`,
+);

@@ -166,6 +166,9 @@ if (description.length !== 2) {
 {
   route && (
     <div class="demo not-content">
+      {/* The worker loads Pyodide and djLint's dependencies, without credentials, from these. */}
+      <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+      <link rel="preconnect" href="https://files.pythonhosted.org" crossorigin />
       <p class="demo-description">
         {description[0]}djLint<span class="demo-version" id="djlint-version" />{description[1]}
       </p>
@@ -284,10 +287,6 @@ if (description.length !== 2) {
 
 <script>
   import { jinja } from "@codemirror/lang-jinja";
-  import { StreamLanguage } from "@codemirror/language";
-  import { json } from "@codemirror/legacy-modes/mode/javascript";
-  import { shell } from "@codemirror/legacy-modes/mode/shell";
-  import { toml } from "@codemirror/legacy-modes/mode/toml";
   import { setDiagnostics } from "@codemirror/lint";
   import type { Diagnostic } from "@codemirror/lint";
   import { Compartment, EditorState, StateEffect } from "@codemirror/state";
@@ -297,6 +296,7 @@ if (description.length !== 2) {
   import { apiOptions, commands, configFile, isSet } from "../scripts/demo-config";
   import type { DemoConfig } from "../scripts/demo-config";
   import { decodeState, encodeState } from "../scripts/demo-state";
+  import type { viewLanguages } from "../scripts/demo-views";
   import type { Finding, WorkerReply, WorkerRequest } from "../scripts/demo-worker";
   import { requiredData, requiredElement } from "../scripts/dom";
   import { djlintEditorTheme } from "../scripts/editor-theme.js";
@@ -371,18 +371,42 @@ if (description.length !== 2) {
   }
   setStatus(status.textContent.trim());
 
-  // What the output can show, each with its language.
-  const languages = {
-    ".djlintrc": StreamLanguage.define(json),
-    // The commands get long, so they wrap.
-    cli: [StreamLanguage.define(shell), EditorView.lineWrapping],
-    "djlint.toml": StreamLanguage.define(toml),
-    output: template,
-    "pyproject.toml": StreamLanguage.define(toml),
-  } satisfies Record<string, Extension>;
-  type View = keyof typeof languages;
+  // What the output can show.
+  type View = "output" | keyof typeof viewLanguages;
+  const VIEWS: Record<View, true> = {
+    ".djlintrc": true,
+    cli: true,
+    "djlint.toml": true,
+    output: true,
+    "pyproject.toml": true,
+  };
   function isView(name: string): name is View {
-    return Object.hasOwn(languages, name);
+    return Object.hasOwn(VIEWS, name);
+  }
+
+  // The languages of the views but the output load when the pointer or the
+  // focus reaches the views, so they are there by the time one is picked. If
+  // they can't, as when the site was deployed again since the page loaded,
+  // those views show plain text.
+  async function importLanguages(): Promise<typeof viewLanguages | null> {
+    try {
+      const views = await import("../scripts/demo-views");
+      return views.viewLanguages;
+    } catch {
+      return null;
+    }
+  }
+  let otherLanguages: Promise<typeof viewLanguages | null> | undefined;
+  async function loadLanguages(): Promise<typeof viewLanguages | null> {
+    otherLanguages ??= importLanguages();
+    return otherLanguages;
+  }
+  async function languageOf(shown: View): Promise<Extension> {
+    if (shown === "output") {
+      return template;
+    }
+    const languages = await loadLanguages();
+    return languages?.[shown] ?? [];
   }
 
   const language = new Compartment();
@@ -408,11 +432,16 @@ if (description.length !== 2) {
     return configFile(config, shown) || `# ${requiredData(outputElement, "defaults")}`;
   }
 
-  function showOutput(): void {
-    output.dispatch({
-      changes: { from: 0, insert: viewText(view), to: output.state.doc.length },
-      effects: language.reconfigure(languages[view]),
-    });
+  async function showOutput(): Promise<void> {
+    const shown = view;
+    const extension = await languageOf(shown);
+    // Unless another view was picked in the meantime.
+    if (shown === view) {
+      output.dispatch({
+        changes: { from: 0, insert: viewText(shown), to: output.state.doc.length },
+        effects: language.reconfigure(extension),
+      });
+    }
   }
 
   const input = new EditorView({
@@ -436,7 +465,7 @@ if (description.length !== 2) {
     worker.postMessage(request);
     void saveState(requested.toString(), config, sessionId);
     if (view !== "output") {
-      showOutput();
+      void showOutput();
     }
   }
 
@@ -491,12 +520,22 @@ if (description.length !== 2) {
       other.setAttribute("aria-pressed", String(other === tab));
     }
     output.dispatch({ effects: label.reconfigure(labelledBy(tab.id)) });
-    showOutput();
+    void showOutput();
   }
   for (const tab of tabs) {
     tab.addEventListener("click", () => {
       selectView(tab);
     });
+  }
+  const viewBar = requiredElement(".views", HTMLElement);
+  for (const type of ["pointerover", "focusin"]) {
+    viewBar.addEventListener(
+      type,
+      () => {
+        void loadLanguages();
+      },
+      { once: true },
+    );
   }
 
   // Finding positions count characters from line 1 and column 0; CodeMirror
@@ -571,7 +610,7 @@ if (description.length !== 2) {
       formatted = data.type === "result" ? data.html : data.message;
       showWarnings(data.type === "result" ? data.warnings : []);
       if (view === "output") {
-        showOutput();
+        void showOutput();
       }
       if (input.state.doc === requested) {
         showFindings(data.type === "result" ? data.findings : null);
