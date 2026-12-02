@@ -385,28 +385,25 @@ if (description.length !== 2) {
   }
 
   // The languages of the views but the output load when the pointer or the
-  // focus reaches the views, so they are there by the time one is picked. If
-  // they can't, as when the site was deployed again since the page loaded,
-  // those views show plain text.
-  async function importLanguages(): Promise<typeof viewLanguages | null> {
+  // focus reaches the views, so they are there by the time one is picked.
+  // Until they are, or if they can't load, as when the site was deployed again
+  // since the page loaded, those views show plain text.
+  let otherLanguages: typeof viewLanguages | null = null;
+  async function importLanguages(): Promise<void> {
     try {
       const views = await import("../scripts/demo-views");
-      return views.viewLanguages;
+      otherLanguages = views.viewLanguages;
     } catch {
-      return null;
+      // The views stay plain.
     }
   }
-  let otherLanguages: Promise<typeof viewLanguages | null> | undefined;
-  async function loadLanguages(): Promise<typeof viewLanguages | null> {
-    otherLanguages ??= importLanguages();
-    return otherLanguages;
+  let languagesLoaded: Promise<void> | undefined;
+  async function loadLanguages(): Promise<void> {
+    languagesLoaded ??= importLanguages();
+    return languagesLoaded;
   }
-  async function languageOf(shown: View): Promise<Extension> {
-    if (shown === "output") {
-      return template;
-    }
-    const languages = await loadLanguages();
-    return languages?.[shown] ?? [];
+  function languageOf(shown: View): Extension {
+    return shown === "output" ? template : (otherLanguages?.[shown] ?? []);
   }
 
   const language = new Compartment();
@@ -434,13 +431,16 @@ if (description.length !== 2) {
 
   async function showOutput(): Promise<void> {
     const shown = view;
-    const extension = await languageOf(shown);
-    // Unless another view was picked in the meantime.
-    if (shown === view) {
-      output.dispatch({
-        changes: { from: 0, insert: viewText(shown), to: output.state.doc.length },
-        effects: language.reconfigure(extension),
-      });
+    output.dispatch({
+      changes: { from: 0, insert: viewText(shown), to: output.state.doc.length },
+      effects: language.reconfigure(languageOf(shown)),
+    });
+    if (shown !== "output" && !otherLanguages) {
+      await loadLanguages();
+      // Unless another view was picked in the meantime.
+      if (shown === view) {
+        output.dispatch({ effects: language.reconfigure(languageOf(shown)) });
+      }
     }
   }
 
