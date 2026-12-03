@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.5] - 2026-12-03
+
 ### Bug fixes
 
 - In a template tag written over several lines, the lines after a nested list, dict or call go back to its level even when the line that closes it starts with something else, as `"c"],` does. They used to stay a level deeper.
