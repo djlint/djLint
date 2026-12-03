@@ -27,10 +27,6 @@ async function download(url) {
   return response.arrayBuffer();
 }
 
-// The archive of djLint and the packages it depends on, which demo-lock.mjs builds. The download
-// starts here, so it runs while Pyodide loads.
-const packages = download("/static/py/packages.zip");
-
 // Pyodide comes from the site, where demo-lock.mjs copies it from the npm package. The import takes
 // its URL from a constant, so the type check doesn't look for a file that only exists once the site
 // is built, and the guard gives the module its types.
@@ -70,13 +66,18 @@ function answer(reply) {
  */
 async function loadDjlint() {
   try {
-    // The demo-lock.mjs script cuts the standard library down to what djLint and Pyodide import.
-    const pyodide = await loadPyodide({
-      lockFileContents: LOCK,
-      stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
-    });
+    // The demo-lock.mjs script cuts the standard library down to what djLint and Pyodide import,
+    // and packs djLint and the packages it depends on into one archive, which downloads while
+    // Pyodide loads.
+    const [pyodide, packages] = await Promise.all([
+      loadPyodide({
+        lockFileContents: LOCK,
+        stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
+      }),
+      download("/static/py/packages.zip"),
+    ]);
     const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
-    pyodide.unpackArchive(await packages, "zip", { extractDir: sitePackages });
+    pyodide.unpackArchive(packages, "zip", { extractDir: sitePackages });
     pyodide.runPython("import importlib; importlib.invalidate_caches()");
     /** @type {unknown} */
     const version = await pyodide.runPythonAsync(`
