@@ -108,6 +108,16 @@ test_data = [
         "{{ outer(\n  inner(\n    a\n  )) }}\n",
         id="nested_call_close_is_indented",
     ),
+    pytest.param(
+        '{{ f("a",\n["b",\n"c"],\n"d",\n"e") }}\n',
+        '{{ f("a",\n  ["b",\n    "c"],\n  "d",\n  "e") }}\n',
+        id="argument_after_a_list_closed_after_its_last_item_goes_back_a_level",
+    ),
+    pytest.param(
+        "{{ f(a,\ng(b,\nc),\nd,\ne) }}\n",
+        "{{ f(a,\n  g(b,\n    c),\n  d,\n  e) }}\n",
+        id="argument_after_a_call_closed_after_its_last_argument_goes_back_a_level",
+    ),
 ]
 
 
