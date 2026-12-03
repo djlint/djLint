@@ -2,8 +2,8 @@
 // serves it all itself: Pyodide, a wheel of djLint from this checkout and the
 // wheels it depends on, a Pyodide lock file that names them, and the part of
 // Python's standard library they can import. The wheels and the library are
-// minified by demo_python.py. Next to each file go copies compressed with
-// brotli and gzip, which worker.ts sends instead to browsers that take them.
+// minified by demo_python.py. Next to each file goes a copy compressed with
+// brotli, which worker.ts sends instead.
 // With the lock file the demo loads every package at once, in parallel, which
 // takes about a second less than resolving them in the browser with micropip.
 /// <reference types="emscripten" />
@@ -22,7 +22,7 @@ import {
 import path from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
-import { brotliCompress, constants, gzip } from "node:zlib";
+import { brotliCompress, constants } from "node:zlib";
 
 import { loadPyodide, version } from "pyodide";
 
@@ -283,36 +283,26 @@ for options in [everything, *({"profile": profile} for profile in sorted(_PROFIL
     )
 `);
 
-// Each file compressed at the highest level of each coding worker.ts sends,
-// when that makes it smaller. Brotli beats gzip on every file here, so
-// worker.ts tries it first. Zstd at its highest level comes out between the
-// two, and every browser that takes zstd takes brotli, so it gets no copy.
+// Each file compressed with brotli at its highest level, when that makes it
+// smaller, for worker.ts to send. Zstd at its highest level comes out bigger
+// for every file, and every browser that takes zstd takes brotli.
 const brotli = promisify(brotliCompress);
-const gzipped = promisify(gzip);
-/** @type {Record<string, (data: Buffer) => Promise<Buffer>>} */
-const compressors = {
-  ".br": async (data) =>
-    brotli(data, {
-      params: {
-        [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
-        [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
-        [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
-      },
-    }),
-  ".gz": async (data) => gzipped(data, { level: constants.Z_BEST_COMPRESSION }),
-};
 await Promise.all(
   readdirSync(OUT, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .flatMap((entry) => {
+    .map(async (entry) => {
       const file = path.join(entry.parentPath, entry.name);
       const data = readFileSync(file);
-      return Object.entries(compressors).map(async ([suffix, compress]) => {
-        const compressed = await compress(data);
-        if (compressed.length < data.length) {
-          writeFileSync(`${file}${suffix}`, compressed);
-        }
+      const compressed = await brotli(data, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+          [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+          [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+        },
       });
+      if (compressed.length < data.length) {
+        writeFileSync(`${file}.br`, compressed);
+      }
     }),
 );
 
