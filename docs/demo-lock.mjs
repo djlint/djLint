@@ -1,6 +1,7 @@
 // Builds what the demo installs: a wheel of djLint from this checkout, a
 // Pyodide lock file that names it and its dependencies, and the part of
-// Python's standard library they can import, into public/static/py/.
+// Python's standard library they can import, into public/static/py/. The
+// wheel and the library are minified by demo_python.py.
 // With the lock file the demo loads every package at once, in parallel, which
 // takes about a second less than resolving them in the browser with micropip.
 /// <reference types="emscripten" />
@@ -14,6 +15,8 @@ import process from "node:process";
 import { loadPyodide, version } from "pyodide";
 
 const DOCS = import.meta.dirname;
+// Installed in the Pyodide below, so it minifies for the Python the demo runs.
+const PYTHON_MINIFIER = "python-minifier==3.4.0";
 const REPO = path.dirname(DOCS);
 const OUT = path.join(DOCS, "public/static/py");
 const CDN = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
@@ -46,6 +49,12 @@ const pyodide = await loadPyodide();
 // What Pyodide loads to start, before anything else adds to it.
 const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
+await pyodide.runPythonAsync(`
+import micropip
+
+await micropip.install("${PYTHON_MINIFIER}")
+`);
+pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
 
 // The checkout is copied rather than mounted, so the build reads no
 // __pycache__ or compiled module, and writes nothing into it.
@@ -91,6 +100,7 @@ if COMMIT:
 "/dist/" + build_wheel("/dist")
 `),
 );
+pyodide.runPython(`minify_wheel(${JSON.stringify(wheelPath)})`);
 await pyodide.runPythonAsync(`
 import micropip
 
@@ -140,8 +150,7 @@ for (const [name, entry] of Object.entries(packages)) {
 }
 
 // The standard library of the Pyodide on the CDN, which is the npm package's,
-// cut down by demo_stdlib.py.
-pyodide.runPython(readFileSync(path.join(DOCS, "demo_stdlib.py"), "utf8"));
+// cut down.
 const kept = /** @type {string[]} */ (
   JSON.parse(String(pyodide.runPython(`import json; json.dumps(trim(${boot}, "/stdlib.zip"))`)))
 );
@@ -155,8 +164,8 @@ const stdlibPath = path.join(OUT, "python_stdlib.zip");
 writeFileSync(stdlibPath, pyodide.FS.readFile("/stdlib.zip"));
 
 // What the demo does, with each profile and with the CSS and JavaScript
-// formatters, on that standard library, so a module it lacks fails the build
-// and not the demo. djLint is installed as in the browser, and its
+// formatters, on that standard library, so a module it lacks or minified
+// wrong fails the build and not the demo. djLint is installed as in the browser, and its
 // dependencies are copied over.
 const check = await loadPyodide({
   lockFileContents: { info: frozen.info, packages: { djlint: { ...djlint, depends: [] } } },

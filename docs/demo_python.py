@@ -1,7 +1,12 @@
-"""Cut Pyodide's standard library down to what the online demo can import.
+"""Make the Python the online demo downloads smaller.
 
-demo-lock.mjs runs this in Pyodide, with djLint and its dependencies
-installed. The demo runs none of its users' code, so the library keeps:
+demo-lock.mjs runs this in Pyodide, with python-minifier installed. It
+minifies the modules of the djLint wheel the site serves, and, with djLint
+and its dependencies installed, cuts Pyodide's standard library down to what
+the demo can import and minifies that too. Minifying drops comments,
+docstrings and layout, and keeps names.
+
+The demo runs none of its users' code, so the library keeps:
 
 - the modules Pyodide has loaded once it starts, and all of `pyodide` and
   `_pyodide`;
@@ -15,6 +20,11 @@ installed. The demo runs none of its users' code, so the library keeps:
 
 from __future__ import annotations
 
+import base64
+import csv
+import hashlib
+import importlib.util
+import io
 import modulefinder
 import re
 import sys
@@ -24,6 +34,8 @@ from encodings import normalize_encoding
 from encodings.aliases import aliases
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
+
+import python_minifier
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -51,6 +63,53 @@ _UNREACHABLE: Final = (
 _NAME_TABLES: Final = frozenset({"encodings.aliases", "locale"})
 # An encoding declaration, as PEP 263 defines it.
 _CODING: Final = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
+
+
+def minify(source: bytes) -> bytes:
+    """Drop the comments, docstrings and layout of a module, and nothing else."""
+    return python_minifier.minify(
+        importlib.util.decode_source(source),
+        remove_annotations=False,
+        remove_pass=False,
+        remove_literal_statements=True,
+        combine_imports=False,
+        hoist_literals=False,
+        rename_locals=False,
+        remove_object_base=False,
+        convert_posargs_to_args=False,
+        remove_explicit_return_none=False,
+        remove_builtin_exception_brackets=False,
+        constant_folding=False,
+    ).encode()
+
+
+def _record(record: bytes, changed: dict[str, bytes]) -> bytes:
+    rows = list(csv.reader(io.StringIO(record.decode())))
+    for row in rows:
+        data = changed.get(row[0])
+        if data is not None:
+            digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
+            row[1:] = [f"sha256={digest.decode()}", str(len(data))]
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(rows)
+    return out.getvalue().encode()
+
+
+def minify_wheel(path: str) -> None:
+    """Minify the modules of a wheel in place, with its RECORD to match."""
+    with zipfile.ZipFile(path) as wheel:
+        entries = wheel.infolist()
+        files = {entry.filename: wheel.read(entry) for entry in entries}
+    changed = {name: minify(data) for name, data in files.items() if name.endswith(".py")}
+    records = [name for name in files if name.endswith(".dist-info/RECORD")]
+    if len(records) != 1:
+        msg = f"{path} has {len(records)} RECORD files"
+        raise ValueError(msg)
+    files |= changed
+    files[records[0]] = _record(files[records[0]], changed)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as wheel:
+        for entry in entries:
+            wheel.writestr(entry, files[entry.filename], compresslevel=9)
 
 
 def _module(path: PurePosixPath) -> str:
@@ -92,7 +151,7 @@ def _encoding_names(finder: modulefinder.ModuleFinder) -> set[str]:
 
 
 def trim(boot: Iterable[str], out: str) -> list[str]:
-    """Write the part of the standard library the demo can import to `out`.
+    """Write the part of the standard library the demo can import, minified, to `out`.
 
     `boot` names the modules Pyodide has loaded once it starts.
 
@@ -129,12 +188,11 @@ def trim(boot: Iterable[str], out: str) -> list[str]:
         for entry in entries:
             path = PurePosixPath(entry.filename)
             if entry.filename.endswith(".py"):
-                keep = _module(path) in kept
-            elif entry.is_dir():
-                keep = _module(path) in packages
-            else:
+                if _module(path) in kept:
+                    trimmed.writestr(entry, minify(archive.read(entry)), compresslevel=9)
+            elif entry.is_dir() and _module(path) in packages:
+                trimmed.writestr(entry, b"")
+            elif path.parent.name and _module(path.parent) in packages:
                 # A data file of a package.
-                keep = bool(path.parent.name) and _module(path.parent) in packages
-            if keep:
                 trimmed.writestr(entry, archive.read(entry), compresslevel=9)
     return sorted(kept)

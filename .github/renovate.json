@@ -24,6 +24,13 @@
     },
     {
       "customType": "regex",
+      "description": "The python-minifier that minifies the demo's Python, installed with micropip in the build. It shares its branch with the pin in the mypy hook.",
+      "managerFilePatterns": ["/^docs/demo-lock\\.mjs$/"],
+      "matchStrings": ["\"(?<depName>python-minifier)==(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
       "description": "The python-build-standalone release whose Python the npm packages bring.",
       "managerFilePatterns": ["/^npm/build\\.py$/"],
       "matchStrings": ["PYTHON_BUILD_STANDALONE: Final = \"(?<currentValue>\\d+)\""],
