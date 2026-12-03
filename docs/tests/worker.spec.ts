@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import handler from "../worker";
 
 const FILE = "https://djlint.com/static/py/python_stdlib.zip";
+const TINY = "https://djlint.com/static/py/tiny.json";
 const ASSETS: Record<string, string> = {
   "/static/py/python_stdlib.zip": "file",
   "/static/py/python_stdlib.zip.br": "brotli",
@@ -11,18 +12,19 @@ const ASSETS: Record<string, string> = {
 };
 const ETAG = '"abc"';
 
+// Like Workers assets: the tag is strong, and a revalidation matches it weakly.
 const env = {
   ASSETS: {
     fetch: async (request: Request | URL): Promise<Response> => {
-      const url = new URL(request instanceof Request ? request.url : request);
-      const body = ASSETS[url.pathname];
+      const { headers, method, url } = request instanceof Request ? request : new Request(request);
+      const body = ASSETS[new URL(url).pathname];
       if (body == null) {
         return new Response("not found", { status: 404 });
       }
-      if (request instanceof Request && request.headers.get("If-None-Match") === ETAG) {
+      if (headers.get("If-None-Match")?.replace(/^W\//u, "") === ETAG) {
         return new Response(null, { status: 304, headers: { ETag: ETAG } });
       }
-      return new Response(body, {
+      return new Response(method === "HEAD" ? null : body, {
         headers: { "Cache-Control": "public", "Content-Type": "application/zip", ETag: ETAG },
       });
     },
@@ -43,14 +45,28 @@ test("a file goes out as its brotli copy, with the file's headers", async () => 
   expect(response.headers.get("Vary")).toBe("Accept-Encoding");
 });
 
-test("a file without a copy, a revalidation and a HEAD go out as the assets answer", async () => {
-  const tiny = await get("https://djlint.com/static/py/tiny.json");
+test("a HEAD and a revalidation answer for the copy too", async () => {
+  const head = await get(FILE, { method: "HEAD" });
+  expect(head.status).toBe(200);
+  expect(head.headers.get("Content-Encoding")).toBe("br");
+  expect(head.headers.get("ETag")).toBe(`W/${ETAG}`);
+  expect(await head.text()).toBe("");
+
+  const revalidated = await get(FILE, { headers: { "If-None-Match": `W/${ETAG}` } });
+  expect(revalidated.status).toBe(304);
+  expect(revalidated.headers.get("ETag")).toBe(`W/${ETAG}`);
+  expect(revalidated.headers.get("Vary")).toBe("Accept-Encoding");
+  expect(revalidated.headers.get("Content-Encoding")).toBeNull();
+  expect(await revalidated.text()).toBe("");
+});
+
+test("a file without a copy goes out as the assets answer", async () => {
+  const tiny = await get(TINY);
   expect(tiny.headers.get("Content-Encoding")).toBeNull();
+  expect(tiny.headers.get("ETag")).toBe(ETAG);
   expect(await tiny.text()).toBe("{}");
 
-  const revalidated = await get(FILE, { headers: { "If-None-Match": ETAG } });
+  const revalidated = await get(TINY, { headers: { "If-None-Match": ETAG } });
   expect(revalidated.status).toBe(304);
-
-  const head = await get(FILE, { method: "HEAD" });
-  expect(head.headers.get("Content-Encoding")).toBeNull();
+  expect(revalidated.headers.get("ETag")).toBe(ETAG);
 });
