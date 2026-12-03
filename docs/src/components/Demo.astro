@@ -166,9 +166,6 @@ if (description.length !== 2) {
 {
   route && (
     <div class="demo not-content">
-      {/* The worker loads Pyodide and djLint's dependencies, without credentials, from these. */}
-      <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-      <link rel="preconnect" href="https://files.pythonhosted.org" crossorigin />
       <p class="demo-description">
         {description[0]}djLint<span class="demo-version" id="djlint-version" />{description[1]}
       </p>

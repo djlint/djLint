@@ -16,9 +16,9 @@
     },
     {
       "customType": "regex",
-      "description": "The Pyodide the demo on the website loads from the CDN.",
+      "description": "The Pyodide the demo on the website loads, which the build copies from the npm package.",
       "managerFilePatterns": ["/(^|/)static/js/worker\\.js$/"],
-      "matchStrings": ["cdn\\.jsdelivr\\.net/pyodide/v(?<currentValue>[^/]+)/full/"],
+      "matchStrings": ["/static/py/pyodide/(?<currentValue>[^/]+)/"],
       "depNameTemplate": "pyodide",
       "datasourceTemplate": "npm"
     },
@@ -108,7 +108,7 @@
       "groupName": "stylelint"
     },
     {
-      "description": "The Pyodide that builds the demo's lock file and the one the demo loads from the CDN have to be the same",
+      "description": "The Pyodide that builds the demo's lock file and the one the demo loads have to be the same",
       "matchPackageNames": ["pyodide"],
       "groupName": "pyodide"
     },

@@ -1,12 +1,29 @@
+/** @import * as Pyodide from "pyodide" */
 /** @import { PyodideInterface } from "pyodide" */
 // Pyodide's types declare PyCallable twice, as two unrelated classes: `instanceof
 // pyodide.ffi.PyCallable` narrows to the one from "pyodide", not the one from "pyodide/ffi".
 /** @typedef {PyodideInterface["ffi"]["PyCallable"]["prototype"]} PyCallable */
 /** @import { WorkerReply, WorkerRequest } from "../../../src/scripts/demo-worker" */
 
-// Not a static import: a module worker's static imports load under the page's Content Security
-// Policy, which allows no CDN, and a dynamic one under the worker's own.
-const { loadPyodide } = await import("https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs");
+/**
+ * Whether a module is Pyodide.
+ * @param {unknown} module - The module.
+ * @returns {module is typeof Pyodide} Whether it exports loadPyodide.
+ */
+function isPyodide(module) {
+  return typeof module === "object" && module !== null && "loadPyodide" in module;
+}
+
+// Pyodide comes from the site, where demo-lock.mjs copies it from the npm package. The import takes
+// its URL from a constant, so the type check doesn't look for a file that only exists once the site
+// is built, and the guard gives the module its types.
+const PYODIDE = "/static/py/pyodide/314.0.8/pyodide.mjs";
+/** @type {unknown} */
+const pyodideModule = await import(PYODIDE);
+if (!isPyodide(pyodideModule)) {
+  throw new TypeError(`${PYODIDE} is not Pyodide`);
+}
+const { loadPyodide } = pyodideModule;
 
 /**
  * Sends the page an answer.
