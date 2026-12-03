@@ -27,7 +27,7 @@ const demo = (page: Page) => ({
   view: (name: string) => page.getByRole("button", { name, exact: true }),
 });
 
-// One test, so Pyodide comes from the CDN once (the reload hits the cache).
+// One test, so Pyodide downloads once (the reload hits the cache).
 test("the demo formats, lints, takes settings and restores them from the address", async ({
   page,
 }) => {
