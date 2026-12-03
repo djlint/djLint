@@ -1,53 +1,66 @@
-// Sends the files of the demo, public/static/py/, compressed with the .br that
-// demo-lock.mjs writes next to each, to a browser that takes brotli. Cloudflare
-// compresses them on the fly at a lower level: Pyodide's WebAssembly comes out
-// a quarter bigger, and the archives, which it doesn't compress at all, would
-// have to stay deflated, file by file.
+// Sends the files of the demo, public/static/py/, in the smallest coding the
+// browser takes, from the copies demo-lock.mjs compresses next to each at the
+// highest level. Cloudflare compresses on the fly at a lower level, Pyodide's
+// WebAssembly coming out a quarter bigger with brotli, and archives not at all.
 
 interface Env {
   readonly ASSETS: { fetch: (request: Request | URL) => Promise<Response> };
 }
 
+// The codings of the copies and their suffixes, smallest first.
+const CODINGS = [
+  ["br", ".br"],
+  ["gzip", ".gz"],
+] as const;
+
 /**
  * @param request - A request for a file.
- * @returns Whether the request takes brotli.
+ * @returns A function that tells whether the request takes a coding.
  */
-function takesBrotli(request: Request): boolean {
-  return (request.headers.get("Accept-Encoding") ?? "")
-    .split(",")
-    .some((coding) => {
-      const [name = "", ...params] = coding.split(";").map((part) => part.trim().toLowerCase());
-      return name === "br" && !params.some((param) => /^q=0(?:\.0*)?$/u.test(param));
-    });
+function takes(request: Request): (coding: string) => boolean {
+  // Whether it takes each coding it names, `*` standing for the others.
+  const named = new Map<string, boolean>();
+  for (const coding of (request.headers.get("Accept-Encoding") ?? "").split(",")) {
+    const [name = "", ...params] = coding.split(";").map((part) => part.trim().toLowerCase());
+    named.set(name, !params.some((param) => /^q=0(?:\.0*)?$/u.test(param)));
+  }
+  return (coding) => named.get(coding) ?? named.get("*") ?? false;
 }
 
 const handler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const response = await env.ASSETS.fetch(request);
-    if (request.method !== "GET" || response.status !== 200 || !takesBrotli(request)) {
+    if (request.method !== "GET" || response.status !== 200) {
       return response;
     }
-    const url = new URL(request.url);
-    url.pathname += ".br";
-    const compressed = await env.ASSETS.fetch(url);
-    if (!compressed.ok) {
-      await compressed.body?.cancel();
-      return response;
-    }
-    await response.body?.cancel();
     const headers = new Headers(response.headers);
-    headers.set("Content-Encoding", "br");
-    headers.delete("Content-Length");
     headers.append("Vary", "Accept-Encoding");
-    // The tag stays the file's, so a revalidation still matches it, but weak:
-    // the bytes differ from the file's.
-    const etag = headers.get("ETag");
-    if (etag?.startsWith('"') === true) {
-      headers.set("ETag", `W/${etag}`);
+    const accepts = takes(request);
+    for (const [coding, suffix] of CODINGS) {
+      if (!accepts(coding)) {
+        continue;
+      }
+      const url = new URL(request.url);
+      url.pathname += suffix;
+      const compressed = await env.ASSETS.fetch(url);
+      if (!compressed.ok) {
+        await compressed.body?.cancel();
+        continue;
+      }
+      await response.body?.cancel();
+      headers.set("Content-Encoding", coding);
+      headers.delete("Content-Length");
+      // The tag stays the file's, so a revalidation still matches it, but weak:
+      // the bytes differ from the file's.
+      const etag = headers.get("ETag");
+      if (etag?.startsWith('"') === true) {
+        headers.set("ETag", `W/${etag}`);
+      }
+      // The body is compressed already: Workers sends it as it is.
+      const init: ResponseInit & { encodeBody: "manual" } = { encodeBody: "manual", headers };
+      return new Response(compressed.body, init);
     }
-    // The body is brotli already: Workers sends it as it is.
-    const init: ResponseInit & { encodeBody: "manual" } = { encodeBody: "manual", headers };
-    return new Response(compressed.body, init);
+    return new Response(response.body, { headers });
   },
 };
 
