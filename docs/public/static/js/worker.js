@@ -1,5 +1,5 @@
 /** @import * as Pyodide from "pyodide" */
-/** @import { PyodideInterface } from "pyodide" */
+/** @import { Lockfile, PyodideInterface } from "pyodide" */
 // Pyodide's types declare PyCallable twice, as two unrelated classes: `instanceof
 // pyodide.ffi.PyCallable` narrows to the one from "pyodide", not the one from "pyodide/ffi".
 /** @typedef {PyodideInterface["ffi"]["PyCallable"]["prototype"]} PyCallable */
@@ -14,6 +14,19 @@ function isPyodide(module) {
   return typeof module === "object" && module !== null && "loadPyodide" in module;
 }
 
+/**
+ * Downloads a file of the site.
+ * @param {string} url - Where the file is.
+ * @returns {Promise<ArrayBuffer>} Its contents.
+ */
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${response.url}: ${response.status} ${response.statusText}`);
+  }
+  return response.arrayBuffer();
+}
+
 // Pyodide comes from the site, where demo-lock.mjs copies it from the npm package. The import takes
 // its URL from a constant, so the type check doesn't look for a file that only exists once the site
 // is built, and the guard gives the module its types.
@@ -24,6 +37,20 @@ if (!isPyodide(pyodideModule)) {
   throw new TypeError(`${PYODIDE} is not Pyodide`);
 }
 const { loadPyodide } = pyodideModule;
+
+// Pyodide needs a lock file for its ABI, which is all it checks. The demo installs no package from
+// it, so it lists none and isn't downloaded.
+/** @type {Lockfile} */
+const LOCK = {
+  info: {
+    abi_version: "2026_0",
+    arch: "wasm32",
+    platform: "emscripten_5_0_3",
+    python: "3.14.2",
+    version: "314.0.8",
+  },
+  packages: {},
+};
 
 /**
  * Sends the page an answer.
@@ -39,14 +66,19 @@ function answer(reply) {
  */
 async function loadDjlint() {
   try {
-    // The demo-lock.mjs script builds djLint from the checkout the site is built from, the lock
-    // file naming its dependencies, so they all load at once, and the part of the standard
-    // library they can import.
-    const pyodide = await loadPyodide({
-      lockFileURL: new URL("/static/py/pyodide-lock.json", globalThis.location.href).href,
-      stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
-    });
-    await pyodide.loadPackage("djlint");
+    // The demo-lock.mjs script cuts the standard library down to what djLint and Pyodide import,
+    // and packs djLint and the packages it depends on into one archive, which downloads while
+    // Pyodide loads.
+    const [pyodide, packages] = await Promise.all([
+      loadPyodide({
+        lockFileContents: LOCK,
+        stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
+      }),
+      download("/static/py/packages.zip"),
+    ]);
+    const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
+    pyodide.unpackArchive(packages, "zip", { extractDir: sitePackages });
+    pyodide.runPython("import importlib; importlib.invalidate_caches()");
     /** @type {unknown} */
     const version = await pyodide.runPythonAsync(`
 from importlib import metadata
