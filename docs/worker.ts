@@ -35,6 +35,7 @@ const handler = {
     }
     const headers = new Headers(response.headers);
     headers.append("Vary", "Accept-Encoding");
+    headers.set("X-Debug-AE", request.headers.get("Accept-Encoding") ?? "(none)");
     const accepts = takes(request);
     for (const [coding, suffix] of CODINGS) {
       if (!accepts(coding)) {
