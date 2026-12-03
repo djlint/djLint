@@ -17,7 +17,7 @@ const env = {
     fetch: async (request: Request | URL): Promise<Response> => {
       const url = new URL(request instanceof Request ? request.url : request);
       const body = ASSETS[url.pathname];
-      if (body === undefined) {
+      if (body == null) {
         return new Response("not found", { status: 404 });
       }
       if (request instanceof Request && request.headers.get("If-None-Match") === ETAG) {
@@ -49,22 +49,20 @@ test("a browser that takes brotli gets the brotli copy, with the file's headers"
 });
 
 test("each request gets the smallest coding it takes", async () => {
-  for (const [acceptEncoding, coding] of [
-    ["gzip, deflate", "gzip"],
-    ["br;q=0, gzip", "gzip"],
-    ["BR;Q=0.5", "br"],
-    ["*", "br"],
-    ["br;q=0.0, *", "gzip"],
-    ["gzip;q=0, *;q=0", null],
-    ["identity", null],
-    ["", null],
-    [null, null],
+  for (const [acceptEncoding, coding, body] of [
+    ["gzip, deflate", "gzip", "gzip"],
+    ["br;q=0, gzip", "gzip", "gzip"],
+    ["BR;Q=0.5", "br", "brotli"],
+    ["*", "br", "brotli"],
+    ["br;q=0.0, *", "gzip", "gzip"],
+    ["gzip;q=0, *;q=0", null, "file"],
+    ["identity", null, "file"],
+    ["", null, "file"],
+    [null, null, "file"],
   ] as const) {
     const response = await get(acceptEncoding);
     expect(response.headers.get("Content-Encoding"), String(acceptEncoding)).toBe(coding);
-    expect(await response.text(), String(acceptEncoding)).toBe(
-      { br: "brotli", gzip: "gzip" }[coding ?? ""] ?? "file",
-    );
+    expect(await response.text(), String(acceptEncoding)).toBe(body);
     expect(response.headers.get("Vary")).toBe("Accept-Encoding");
   }
 });
