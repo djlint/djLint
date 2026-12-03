@@ -9,7 +9,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/static/py/*"],
+    // pyodide.mjs is too small for the highest level to matter.
+    "run_worker_first": ["/static/py/*", "!/static/py/pyodide/*/pyodide.mjs"],
   },
   "previews": {},
 }

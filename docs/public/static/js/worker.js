@@ -60,60 +60,42 @@ function answer(reply) {
   globalThis.postMessage(reply);
 }
 
+// The page names the archives demo-lock.mjs built, which are named after their content.
+const files = new URL(import.meta.url).searchParams;
+
+/**
+ * The URL of an archive the page named.
+ * @param {string} name - Which archive.
+ * @returns {string} Its URL.
+ */
+function file(name) {
+  const url = files.get(name);
+  if (url === null) {
+    throw new TypeError(`worker.js?${name}= is missing`);
+  }
+  return new URL(url, globalThis.location.href).href;
+}
+
 /**
  * Loads djLint. The page shows its own message when that fails: the error is for the console.
- * @returns {Promise<PyCallable>} The function that formats and lints a template.
+ * @returns {Promise<PyCallable>} demo_worker.run, which formats and lints a template.
  */
 async function loadDjlint() {
   try {
     // The demo-lock.mjs script cuts the standard library down to what djLint and Pyodide import,
-    // and packs djLint and the packages it depends on into one archive, which downloads while
-    // Pyodide loads.
+    // and packs djLint, the packages it depends on and demo_worker.py into one archive, which
+    // downloads while Pyodide loads.
     const [pyodide, packages] = await Promise.all([
-      loadPyodide({
-        lockFileContents: LOCK,
-        stdLibURL: new URL("/static/py/python_stdlib.zip", globalThis.location.href).href,
-      }),
-      download("/static/py/packages.zip"),
+      loadPyodide({ lockFileContents: LOCK, stdLibURL: file("stdlib") }),
+      download(file("packages")),
     ]);
     const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
     pyodide.unpackArchive(packages, "zip", { extractDir: sitePackages });
     pyodide.runPython("import importlib; importlib.invalidate_caches()");
     /** @type {unknown} */
-    const version = await pyodide.runPythonAsync(`
-from importlib import metadata
-
-metadata.version("djlint")
-`);
-    if (typeof version !== "string") {
-      throw new TypeError("djLint has no version");
-    }
-    answer({ message: version, type: "version" });
-    // The answer goes back as a plain object, with no proxies left to free: a value with no JS
-    // counterpart fails the conversion instead.
-    /** @type {unknown} */
-    const run = await pyodide.runPythonAsync(`
-from js import Object
-from pyodide.ffi import to_js
-
-from djlint.api import format_text, lint_text, load_config
-
-def _djlint_run(html, options):
-    # Every edit is a run of its own, so it gets every warning, not only the
-    # ones this process hasn't printed yet.
-    warnings = []
-    config = load_config(**options.to_py(), on_warning=warnings.append)
-    findings = [finding._asdict() for finding in lint_text(config, html)]
-    return to_js(
-        {"findings": findings, "html": format_text(config, html).rstrip(), "warnings": warnings},
-        create_pyproxies=False,
-        dict_converter=Object.fromEntries,
-    )
-
-_djlint_run
-`);
+    const run = pyodide.pyimport("demo_worker.run");
     if (!(run instanceof pyodide.ffi.PyCallable)) {
-      throw new TypeError("_djlint_run is not callable");
+      throw new TypeError("demo_worker.run is not callable");
     }
     return run;
   } catch (e) {
@@ -153,7 +135,12 @@ globalThis.addEventListener(
   ({ data: { html, id, options } }) => {
     try {
       /** @type {unknown} */
-      const result = run(html, options);
+      const output = run(html, JSON.stringify(options));
+      if (typeof output !== "string") {
+        throw new TypeError("djLint answered with no JSON");
+      }
+      /** @type {unknown} */
+      const result = JSON.parse(output);
       if (!isResult(result)) {
         throw new TypeError("djLint's answer lacks a field");
       }

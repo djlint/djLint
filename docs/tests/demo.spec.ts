@@ -36,8 +36,8 @@ test("the demo formats, lints, takes settings and restores them from the address
   const { input, output, problems, indent, view } = demo(page);
 
   await test.step("djLint loads, formats the welcome example and fills the window", async () => {
-    await expect(page.locator("#djlint-version")).not.toBeEmpty({ timeout: 60_000 });
-    await expect.poll(async () => text(output)).toBe(WELCOME);
+    await expect(page.locator(".demo-version")).toHaveText(/^ \d+\.\d+\.\d+/u);
+    await expect.poll(async () => text(output), { timeout: 60_000 }).toBe(WELCOME);
     await expect(page.locator(".demo-loading")).toBeHidden();
     await expect(problems).toHaveText("No problems");
     expect(new URL(page.url()).hash).toBe("");

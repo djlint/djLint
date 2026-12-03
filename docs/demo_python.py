@@ -10,8 +10,7 @@ The demo runs none of its users' code, so the library keeps:
 
 - the modules Pyodide has loaded once it starts, and all of `pyodide` and
   `_pyodide`;
-- djlint.api, which the demo runs djLint with, and importlib.metadata, which
-  it reads djLint's version with;
+- what demo_worker.py, the module the demo runs djLint with, imports;
 - every module these import, imports inside functions included, as
   modulefinder finds them, but for the ones in `_UNREACHABLE`;
 - the codecs any of these can look up by a name written in its code or in an
@@ -99,8 +98,8 @@ def _record(record: bytes, files: dict[str, bytes], changed: dict[str, bytes]) -
     return out.getvalue().encode()
 
 
-def bundle(wheels: Iterable[str], out: str) -> None:
-    """Pack the files of the wheels into one archive, their modules minified.
+def bundle(wheels: Iterable[str], worker: str, out: str) -> None:
+    """Pack the files of the wheels and the worker's module into one archive, minified.
 
     The demo unpacks it into site-packages, as installing each wheel would.
     The test suites some of them ship stay out, and a file that more than one
@@ -133,6 +132,12 @@ def bundle(wheels: Iterable[str], out: str) -> None:
                     continue
                 packed[entry.filename] = data
                 archive.writestr(entry, data, zipfile.ZIP_STORED)
+        name = PurePosixPath(worker).name
+        if name in packed:
+            msg = f"a wheel ships {name}"
+            raise ValueError(msg)
+        # A ZipInfo of its own, so the archive doesn't carry the time it was built.
+        archive.writestr(zipfile.ZipInfo(name), minify(Path(worker).read_bytes()))
 
 
 def _module(path: PurePosixPath) -> str:
@@ -173,10 +178,11 @@ def _encoding_names(finder: modulefinder.ModuleFinder) -> set[str]:
     return names
 
 
-def trim(boot: Iterable[str], out: str) -> list[str]:
+def trim(boot: Iterable[str], worker: str, out: str) -> list[str]:
     """Write the part of the standard library the demo can import, minified, to `out`.
 
-    `boot` names the modules Pyodide has loaded once it starts.
+    `boot` names the modules Pyodide has loaded once it starts, and `worker`
+    is the module the demo runs djLint with.
 
     Returns:
         The modules it keeps.
@@ -187,7 +193,7 @@ def trim(boot: Iterable[str], out: str) -> list[str]:
         archive.extractall(extracted)
         entries = archive.infolist()
     modules = {_module(PurePosixPath(e.filename)) for e in entries if e.filename.endswith(".py")}
-    roots = (set(boot) & modules) | {"djlint.api", "importlib.metadata"}
+    roots = set(boot) & modules
     roots.update(
         module
         for module in modules
@@ -197,6 +203,7 @@ def trim(boot: Iterable[str], out: str) -> list[str]:
     finder = modulefinder.ModuleFinder(
         [extracted, sysconfig.get_path("purelib")], excludes=list(_UNREACHABLE)
     )
+    finder.run_script(worker)
     while new := roots - finder.modules.keys():
         for name in sorted(new):
             finder.import_hook(name)
