@@ -36,7 +36,7 @@ repos:
       - id: tombi-format
         exclude: ^uv.lock$
   - repo: https://github.com/oxc-project/mirrors-oxfmt
-    rev: 1fa61b696bac4277fb1ea87154eb3304a8bf9067 # frozen: v0.80.0
+    rev: a68b60e6f8724304c0a178ff1ca145f5233b7090 # frozen: v0.81.0
     hooks:
       - id: oxfmt
         language: node
@@ -45,7 +45,7 @@ repos:
         args:
           - --no-error-on-unmatched-pattern
         additional_dependencies:
-          - oxfmt@0.80.0
+          - oxfmt@0.81.0
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # frozen: v0.17.6
     hooks:
