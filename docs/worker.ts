@@ -1,19 +1,39 @@
 // Sends the files of the demo, public/static/py/, as the brotli copies
-// demo-lock.mjs compresses next to each at the highest level. Cloudflare
-// compresses on the fly at a lower level, Pyodide's WebAssembly coming out a
-// quarter bigger, and archives not at all.
+// demo-lock.mjs compresses next to each at the highest level, to a browser that
+// takes brotli. Cloudflare compresses on the fly at a lower level, Pyodide's
+// WebAssembly coming out a quarter bigger, and archives not at all.
 //
-// Whatever a browser sends, a Worker sees `Accept-Encoding: gzip, br`, and
-// Cloudflare decodes the answer for a browser that doesn't take brotli,
-// compressing it again on the fly with what that one takes. So every request
-// gets the copy, and the Worker has no coding to choose.
+// A Worker sees `Accept-Encoding: gzip, br` whatever the browser sent, and
+// `cf.clientAcceptEncoding` holds what it did send. Cloudflare decompresses a
+// brotli answer and compresses it again for a browser that prefers zstd, at its
+// lower level, unless the answer says `no-transform`. So the copy goes with
+// `no-transform`, and only to a browser that takes brotli: any other gets the
+// file, for Cloudflare to compress as that browser takes.
 
 interface Env {
   readonly ASSETS: { fetch: (request: Request | URL) => Promise<Response> };
 }
 
+/** A request, with the coding header the browser sent if Cloudflare changed it. */
+type IncomingRequest = Request & { readonly cf?: { readonly clientAcceptEncoding?: string } };
+
+/**
+ * @param request - A request for a file.
+ * @returns Whether the browser takes brotli.
+ */
+function takesBrotli(request: IncomingRequest): boolean {
+  const codings = request.cf?.clientAcceptEncoding ?? request.headers.get("Accept-Encoding") ?? "";
+  // Whether it takes each coding it names, `*` standing for the others.
+  const named = new Map<string, boolean>();
+  for (const coding of codings.split(",")) {
+    const [name = "", ...params] = coding.split(";").map((part) => part.trim().toLowerCase());
+    named.set(name, !params.some((param) => /^q=0(?:\.0*)?$/u.test(param)));
+  }
+  return named.get("br") ?? named.get("*") ?? false;
+}
+
 const handler = {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: IncomingRequest, env: Env): Promise<Response> {
     const response = await env.ASSETS.fetch(request);
     const full = response.status === 200;
     if (
@@ -21,6 +41,11 @@ const handler = {
       (!full && response.status !== 304)
     ) {
       return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.append("Vary", "Accept-Encoding");
+    if (!takesBrotli(request)) {
+      return new Response(response.body, { headers, status: response.status });
     }
     // The copy answers for the file: in full, to a HEAD, and in a 304 to a
     // revalidation. Only a full answer to a GET needs its bytes.
@@ -32,11 +57,11 @@ const handler = {
     );
     if (!compressed.ok) {
       await compressed.body?.cancel();
-      return response;
+      return new Response(response.body, { headers, status: response.status });
     }
     await response.body?.cancel();
-    const headers = new Headers(response.headers);
-    headers.append("Vary", "Accept-Encoding");
+    const cacheControl = headers.get("Cache-Control");
+    headers.set("Cache-Control", cacheControl ? `${cacheControl}, no-transform` : "no-transform");
     // The tag stays the file's, so a revalidation still matches it, but weak:
     // the bytes differ from the file's.
     const etag = headers.get("ETag");
