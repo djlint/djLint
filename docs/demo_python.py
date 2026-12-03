@@ -1,10 +1,10 @@
 """Make the Python the online demo downloads smaller.
 
 demo-lock.mjs runs this in Pyodide, with python-minifier installed. It
-minifies the modules of the djLint wheel the site serves, and, with djLint
-and its dependencies installed, cuts Pyodide's standard library down to what
-the demo can import and minifies that too. Minifying drops comments,
-docstrings and layout, and keeps names.
+packs djLint and the packages it depends on into one archive with their
+modules minified, and, with them installed, cuts Pyodide's standard library
+down to what the demo can import and minifies that too. Minifying drops
+comments, docstrings and layout, and keeps names.
 
 The demo runs none of its users' code, so the library keeps:
 
@@ -87,8 +87,8 @@ def minify(source: bytes) -> bytes:
     ).encode()
 
 
-def _record(record: bytes, changed: dict[str, bytes]) -> bytes:
-    rows = list(csv.reader(io.StringIO(record.decode())))
+def _record(record: bytes, files: dict[str, bytes], changed: dict[str, bytes]) -> bytes:
+    rows = [row for row in csv.reader(io.StringIO(record.decode())) if row[0] in files]
     for row in rows:
         data = changed.get(row[0])
         if data is not None:
@@ -99,21 +99,40 @@ def _record(record: bytes, changed: dict[str, bytes]) -> bytes:
     return out.getvalue().encode()
 
 
-def minify_wheel(path: str) -> None:
-    """Minify the modules of a wheel in place, with its RECORD to match."""
-    with zipfile.ZipFile(path) as wheel:
-        entries = wheel.infolist()
-        files = {entry.filename: wheel.read(entry) for entry in entries}
-    changed = {name: minify(data) for name, data in files.items() if name.endswith(".py")}
-    records = [name for name in files if name.endswith(".dist-info/RECORD")]
-    if len(records) != 1:
-        msg = f"{path} has {len(records)} RECORD files"
-        raise ValueError(msg)
-    files |= changed
-    files[records[0]] = _record(files[records[0]], changed)
-    with zipfile.ZipFile(path, "w") as wheel:
-        for entry in entries:
-            wheel.writestr(entry, files[entry.filename], zipfile.ZIP_STORED)
+def bundle(wheels: Iterable[str], out: str) -> None:
+    """Pack the files of the wheels into one archive, their modules minified.
+
+    The demo unpacks it into site-packages, as installing each wheel would.
+    The test suites some of them ship stay out, and a file that more than one
+    wheel ships goes in once (cssbeautifier ships all of jsbeautifier). Each
+    wheel's RECORD lists what's left, with the new hashes and sizes.
+    """
+    packed: dict[str, bytes] = {}
+    with zipfile.ZipFile(out, "w") as archive:
+        for path in wheels:
+            with zipfile.ZipFile(path) as wheel:
+                entries = [
+                    entry
+                    for entry in wheel.infolist()
+                    if "tests" not in PurePosixPath(entry.filename).parent.parts
+                ]
+                files = {entry.filename: wheel.read(entry) for entry in entries}
+            changed = {name: minify(data) for name, data in files.items() if name.endswith(".py")}
+            records = [name for name in files if name.endswith(".dist-info/RECORD")]
+            if len(records) != 1:
+                msg = f"{path} has {len(records)} RECORD files"
+                raise ValueError(msg)
+            files |= changed
+            files[records[0]] = _record(files[records[0]], files, changed)
+            for entry in entries:
+                data = files[entry.filename]
+                if entry.filename in packed:
+                    if packed[entry.filename] != data:
+                        msg = f"{path} and an earlier wheel ship different {entry.filename}"
+                        raise ValueError(msg)
+                    continue
+                packed[entry.filename] = data
+                archive.writestr(entry, data, zipfile.ZIP_STORED)
 
 
 def _module(path: PurePosixPath) -> str:
