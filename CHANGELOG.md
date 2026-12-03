@@ -4,8 +4,11 @@
 
 ## [Unreleased]
 
+## [1.54.4] - 2026-12-03
+
 ### Packaging
 
+- The npm packages come with regex 2026.11.30 instead of 2026.11.25. Since 2026.11.23, regex searched three to four times slower with some case-insensitive patterns, such as an alternation where one branch has letters and another has none.
 - The npm packages are about a quarter smaller, 13.6 MiB instead of 18 MiB for Windows x64. Their Python leaves out the profilers, pydoc and other command-line tools that no code imports, and the test suites of the bundled dependencies. Its modules come without comments and docstrings, as under `python -OO`, and the packages are compressed with Zopfli.
 
 ## [1.54.3] - 2026-12-02
