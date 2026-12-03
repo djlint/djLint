@@ -6,7 +6,7 @@
 
 ### Packaging
 
-- The npm packages are about 16% smaller, 15.1 MiB instead of 18 MiB for Windows x64. Their Python leaves out the profilers, pydoc and other command-line tools that no code imports, as well as the test suites of the bundled dependencies, and the packages are compressed with Zopfli.
+- The npm packages are about a quarter smaller, 13.6 MiB instead of 18 MiB for Windows x64. Their Python leaves out the profilers, pydoc and other command-line tools that no code imports, and the test suites of the bundled dependencies. Its modules come without comments and docstrings, as under `python -OO`, and the packages are compressed with Zopfli.
 
 ## [1.54.3] - 2026-12-02
 

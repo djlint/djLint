@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.15.*"
-# dependencies = ["pip==26.3", "zopfli==0.4.3"]
+# dependencies = ["pip==26.3", "python-minifier==3.4.0", "zopfli==0.4.3"]
 # ///
 """Build the npm packages of djLint.
 
@@ -27,8 +27,10 @@ them, as Windows can't keep the files' modes.
 from __future__ import annotations
 
 import compileall
+import functools
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -47,6 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import python_minifier
 import zopfli.gzip
 
 if TYPE_CHECKING:
@@ -246,6 +249,25 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
+@functools.cache
+def _minify(source: bytes) -> bytes:
+    """Drop the comments, docstrings and layout of a module, and nothing else."""
+    return python_minifier.minify(
+        importlib.util.decode_source(source),
+        remove_annotations=False,
+        remove_pass=False,
+        remove_literal_statements=True,
+        combine_imports=False,
+        hoist_literals=False,
+        rename_locals=False,
+        remove_object_base=False,
+        convert_posargs_to_args=False,
+        remove_explicit_return_none=False,
+        remove_builtin_exception_brackets=False,
+        constant_folding=False,
+    ).encode()
+
+
 def _trim(python: Path, stdlib: Path, *, windows: bool) -> None:
     removed = _REMOVED_WINDOWS if windows else _REMOVED_POSIX
     for base, patterns in ((python, removed), (stdlib, _REMOVED_FROM_STDLIB)):
@@ -390,6 +412,16 @@ def _build_platform(
         shutil.rmtree(tests)
     # The commands of the packages, made for a Python that is not this one.
     shutil.rmtree(site / "bin", ignore_errors=True)
+    # Python imports a module from its extension when there is one, so the source
+    # beside it, as of djLint built with mypyc, only shows its lines in
+    # tracebacks. Minified, it would show the wrong ones, and without it they
+    # keep their numbers.
+    for extension in [*site.rglob("*.so"), *site.rglob("*.pyd")]:
+        extension.with_name(f"{extension.name.split('.', 1)[0]}.py").unlink(missing_ok=True)
+    # Every module loses its comments, docstrings and layout, so it runs as
+    # under -OO with asserts kept.
+    for module in python.rglob("*.py"):
+        module.write_bytes(_minify(module.read_bytes()))
     # An unchecked hash lets Python take the bytecode as is: npm gives every
     # file the same date, and may install them where they can't be rewritten.
     if not compileall.compile_dir(
