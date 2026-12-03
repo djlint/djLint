@@ -167,7 +167,9 @@ if (description.length !== 2) {
   route && (
     <div class="demo not-content">
       <p class="demo-description">
-        {description[0]}djLint<span class="demo-version" id="djlint-version" />{description[1]}
+        {description[0]}djLint<span class="demo-version"> {import.meta.env.DEMO.version}</span>{
+          description[1]
+        }
       </p>
       {/* What djLint says about the settings, such as a rule code it doesn't know. */}
       <ul class="demo-warnings" id="djlint-warnings" role="status" />
@@ -303,7 +305,10 @@ if (description.length !== 2) {
   const problems = requiredElement("#djlint-problems", HTMLElement);
   const form = requiredElement("#djlint-settings", HTMLFormElement);
   const outputElement = requiredElement("#djlint-output", HTMLElement);
-  const worker = new Worker("/static/js/worker.js", { type: "module" });
+  const { packages, stdlib } = import.meta.env.DEMO;
+  const worker = new Worker(`/static/js/worker.js?${new URLSearchParams({ packages, stdlib })}`, {
+    type: "module",
+  });
   let sessionId = 0;
 
   // HTML with the {{ }}, {% %} and {# #} tags of Django, Jinja, Nunjucks and Twig.
@@ -601,8 +606,6 @@ if (description.length !== 2) {
       void formatOnceRestored();
     } else if (data.type === "status") {
       showError();
-    } else if (data.type === "version") {
-      requiredElement("#djlint-version", HTMLElement).textContent = ` ${data.message}`;
     } else if (data.id === sessionId) {
       formatted = data.type === "result" ? data.html : data.message;
       showWarnings(data.type === "result" ? data.warnings : []);

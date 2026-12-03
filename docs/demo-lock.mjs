@@ -1,11 +1,16 @@
 // Builds everything the demo downloads into public/static/py/, so the site
 // serves it all itself: Pyodide, one archive of djLint built from this
-// checkout and the packages it depends on, and the part of Python's standard
-// library they can import, the last two minified by demo_python.py. Next to
-// each file goes a copy compressed with brotli, which worker.ts sends instead.
-// The demo unpacks the archive into site-packages. One archive takes one
-// request instead of a lock file and a wheel per package, and compresses
-// better than the wheels one by one.
+// checkout, the packages it depends on and demo_worker.py, and the part of
+// Python's standard library they can import, the last two minified by
+// demo_python.py. Next to each file goes a copy compressed with brotli, which
+// worker.ts sends instead. The demo unpacks the archive into site-packages.
+// One archive takes one request instead of a lock file and a wheel per
+// package, and compresses better than the wheels one by one.
+//
+// Pyodide goes in a folder named after its version and the archives are named
+// after their content, so _headers lets browsers keep every file for a year.
+// The archives' names and the version the demo shows go to the JSON file the
+// only argument names, for astro.config.mjs to hand to the page.
 /// <reference types="emscripten" />
 /** @import { Lockfile, LockfilePackage } from "pyodide" */
 import { execFileSync } from "node:child_process";
@@ -27,14 +32,17 @@ import { brotliCompress, constants } from "node:zlib";
 import { loadPyodide, version } from "pyodide";
 
 const DOCS = import.meta.dirname;
+const [MANIFEST] = process.argv.slice(2);
+if (!MANIFEST) {
+  throw new Error("usage: node demo-lock.mjs MANIFEST");
+}
 // Installed in the Pyodide below, so it minifies for the Python the demo runs.
 const PYTHON_MINIFIER = "python-minifier==3.4.0";
 const REPO = path.dirname(DOCS);
 const OUT = path.join(DOCS, "public/static/py");
 // Pyodide's own builds of packages, which its lock file names relative to this.
 const CDN = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
-// Where the npm package's Pyodide goes, in a folder named after its version, so
-// _headers lets browsers keep it for a year.
+// Where the npm package's Pyodide goes.
 const CORE = `pyodide/${version}`;
 
 // The worker loads this Pyodide and gives it a lock file with no packages, for
@@ -58,7 +66,10 @@ function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/** @returns {string} The commit, which the demo shows next to the version. */
+/**
+ * @returns {string} The commit, which the demo shows next to the version. It stays out of the
+ * wheel, so the archive changes only with djLint and the packages.
+ */
 function commit() {
   const { GITHUB_SHA, WORKERS_CI_COMMIT_SHA } = process.env;
   const sha = WORKERS_CI_COMMIT_SHA ?? GITHUB_SHA;
@@ -85,6 +96,8 @@ import micropip
 await micropip.install("${PYTHON_MINIFIER}")
 `);
 pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
+const WORKER = "/demo_worker.py";
+pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
 
 // The checkout is copied rather than mounted, so the build reads no
 // __pycache__ or compiled module, and writes nothing into it.
@@ -106,27 +119,16 @@ for (const entry of readdirSync(path.join(REPO, "src/djlint"), {
   pyodide.FS.writeFile(target, readFileSync(path.join(REPO, relative)));
 }
 
-// A string literal in Python too.
-const commitLiteral = JSON.stringify(commit());
 const wheelPath = String(
   await pyodide.runPythonAsync(`
 import os
-import re
 
 import micropip
-
-COMMIT = ${commitLiteral}
 
 await micropip.install("hatchling")
 from hatchling.build import build_wheel
 
 os.chdir("${BUILD}")
-if COMMIT:
-    with open("pyproject.toml", encoding="utf-8") as f:
-        pyproject = f.read()
-    pyproject = re.sub(r'(?m)^version = "([^"]+)"$', rf'version = "\\1+g{COMMIT}"', pyproject, count=1)
-    with open("pyproject.toml", "w", encoding="utf-8") as f:
-        f.write(pyproject)
 "/dist/" + build_wheel("/dist")
 `),
 );
@@ -188,11 +190,13 @@ const wheels = await Promise.all(
     return scratch;
   }),
 );
-pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "/packages.zip")`);
+pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "${WORKER}", "/packages.zip")`);
 
 // The standard library of the npm package's Pyodide, cut down.
 const kept = /** @type {string[]} */ (
-  JSON.parse(String(pyodide.runPython(`import json; json.dumps(trim(${boot}, "/stdlib.zip"))`)))
+  JSON.parse(
+    String(pyodide.runPython(`import json; json.dumps(trim(${boot}, "${WORKER}", "/stdlib.zip"))`)),
+  )
 );
 
 rmSync(OUT, { recursive: true, force: true });
@@ -201,14 +205,23 @@ mkdirSync(core, { recursive: true });
 for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm"]) {
   copyFileSync(path.join(DOCS, "node_modules/pyodide", file), path.join(core, file));
 }
-const packagesPath = path.join(OUT, "packages.zip");
-writeFileSync(packagesPath, pyodide.FS.readFile("/packages.zip"));
-const stdlibPath = path.join(OUT, "python_stdlib.zip");
-writeFileSync(stdlibPath, pyodide.FS.readFile("/stdlib.zip"));
 
-// What the demo does, with each profile and with the CSS and JavaScript
-// formatters, on what the site serves, so a module these runs need fails the
-// build and not the demo if it's left out or raises once minified.
+/**
+ * Writes an archive into public/static/py/, named after its content.
+ * @param {string} file - The archive, in the Pyodide above.
+ * @param {string} name - Its name, which the hash goes after.
+ * @returns {string} Where it went.
+ */
+function publish(file, name) {
+  const data = pyodide.FS.readFile(file);
+  const published = path.join(OUT, `${name}.${sha256(data).slice(0, 16)}.zip`);
+  writeFileSync(published, data);
+  return published;
+}
+const packagesPath = publish("/packages.zip", "packages");
+const stdlibPath = publish("/stdlib.zip", "python_stdlib");
+
+// What the demo does, on what the site serves.
 const check = await loadPyodide({
   indexURL: core,
   lockFileContents: { info, packages: {} },
@@ -220,54 +233,20 @@ check.unpackArchive(new Uint8Array(readFileSync(packagesPath)), "zip", {
   extractDir: sitePackages,
 });
 check.runPython("import importlib; importlib.invalidate_caches()");
-check.runPython(`
-from importlib import metadata
+check.runPython(readFileSync(path.join(DOCS, "demo_check.py"), "utf8"));
 
-from js import Object
-from pyodide.ffi import to_js
-
-from djlint.api import format_text, lint_text, load_config
-from djlint.settings import _PROFILES
-
-TEMPLATE = """---
-title: demo
----
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>{{ title }}</title>
-<style>body{margin:0;color:red}</style>
-<script>var a={b:1,c:[1,2]};function f(){return a}</script></head>
-<body class="{% if x %}a{% endif %}" data-x='{"a": 1, "b": 2}' onclick="f({a: 1, b: 2})">
-{% load static %}{% block content %}{# note #}<!-- note --><p>&nbsp;&copy;{{ a|upper }}</p>
-{% endblock %}{{#if b}}<br>{{/if}}{{ if .c }}<img src="a.png">{{ end }}
-</body></html>
-"""
-everything = {
-    "close_void_tags": True,
-    "custom_blocks": "toc",
-    "format_attribute_js_json": True,
-    "format_attribute_template_tags": True,
-    "format_css": True,
-    "format_js": True,
-    "ignore": "H000",
-    "max_line_length": 40,
-    "name_endblocks": True,
-    "preserve_blank_lines": True,
-    "quote_style": "single",
-    "sort_attributes": True,
-    "sort_load_tags": True,
-}
-metadata.version("djlint")
-for options in [everything, *({"profile": profile} for profile in sorted(_PROFILES))]:
-    warnings = []
-    config = load_config(**options, on_warning=warnings.append)
-    findings = [finding._asdict() for finding in lint_text(config, TEMPLATE)]
-    to_js(
-        {"findings": findings, "html": format_text(config, TEMPLATE), "warnings": warnings},
-        create_pyproxies=False,
-        dict_converter=Object.fromEntries,
-    )
-`);
+// What the page needs to know.
+const [, djlintVersion] = path.posix.basename(wheelPath).split("-");
+const sha = commit();
+mkdirSync(path.dirname(MANIFEST), { recursive: true });
+writeFileSync(
+  MANIFEST,
+  JSON.stringify({
+    packages: `/static/py/${path.basename(packagesPath)}`,
+    stdlib: `/static/py/${path.basename(stdlibPath)}`,
+    version: sha ? `${djlintVersion}+g${sha}` : djlintVersion,
+  }),
+);
 
 // Each file compressed with brotli at its highest level, when that makes it
 // smaller, for worker.ts to send. Zstd at its highest level comes out bigger

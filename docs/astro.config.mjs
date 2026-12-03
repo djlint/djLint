@@ -154,19 +154,29 @@ function remarkChangelog() {
 
 // Builds the djLint the demo runs, into public/static/py/, in a process of its
 // own: Pyodide stays out of Astro's memory. The flag on globalThis outlives a
-// config reload in the dev server, so a reload doesn't build it again.
+// config reload in the dev server, so a reload doesn't build it again. What it
+// built goes to the page as import.meta.env.DEMO.
+const DEMO_MANIFEST = fileURLToPath(new URL("node_modules/.cache/demo-lock.json", import.meta.url));
 const flags = /** @type {typeof globalThis & { djlintDemoLockBuilt?: boolean }} */ (globalThis);
 /** @type {AstroIntegration} */
 const demoLock = {
   name: "demo-lock",
   hooks: {
-    "astro:config:setup": ({ command }) => {
-      if ((command === "build" || command === "dev") && flags.djlintDemoLockBuilt !== true) {
-        execFileSync(process.execPath, [fileURLToPath(new URL("demo-lock.mjs", import.meta.url))], {
-          stdio: "inherit",
-        });
+    "astro:config:setup": ({ command, updateConfig }) => {
+      if (command !== "build" && command !== "dev") {
+        return;
+      }
+      if (flags.djlintDemoLockBuilt !== true) {
+        execFileSync(
+          process.execPath,
+          [fileURLToPath(new URL("demo-lock.mjs", import.meta.url)), DEMO_MANIFEST],
+          { stdio: "inherit" },
+        );
         flags.djlintDemoLockBuilt = true;
       }
+      updateConfig({
+        vite: { define: { "import.meta.env.DEMO": readFileSync(DEMO_MANIFEST, "utf8") } },
+      });
     },
   },
 };
