@@ -164,9 +164,9 @@ const stdlibPath = path.join(OUT, "python_stdlib.zip");
 writeFileSync(stdlibPath, pyodide.FS.readFile("/stdlib.zip"));
 
 // What the demo does, with each profile and with the CSS and JavaScript
-// formatters, on that standard library, so a module it lacks or minified
-// wrong fails the build and not the demo. djLint is installed as in the browser, and its
-// dependencies are copied over.
+// formatters, on that standard library, so a module these runs need that is
+// left out or minified wrong fails the build and not the demo. djLint is
+// installed as in the browser, and its dependencies are copied over.
 const check = await loadPyodide({
   lockFileContents: { info: frozen.info, packages: { djlint: { ...djlint, depends: [] } } },
   packageBaseUrl: OUT,
