@@ -140,6 +140,11 @@
       "rules": { "unicorn/require-post-message-target-origin": "off" }
     },
     { "files": ["*.config.*"], "rules": { "import/no-default-export": "off" } },
+    {
+      "files": ["worker.ts"],
+      "env": { "browser": false, "worker": true },
+      "rules": { "import/no-default-export": "off" }
+    },
     { "files": ["playwright.config.ts"], "rules": { "node/no-process-env": "off" } },
     {
       "files": ["*.d.ts"],

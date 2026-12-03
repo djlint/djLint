@@ -16,6 +16,10 @@ The demo runs none of its users' code, so the library keeps:
   modulefinder finds them, but for the ones in `_UNREACHABLE`;
 - the codecs any of these can look up by a name written in its code or in an
   encoding declaration, and the module sysconfig looks up by a name it builds.
+
+Both archives are written stored, not deflated: the site sends them
+brotli-compressed, which does better across the whole archive than deflate
+does file by file.
 """
 
 from __future__ import annotations
@@ -107,9 +111,9 @@ def minify_wheel(path: str) -> None:
         raise ValueError(msg)
     files |= changed
     files[records[0]] = _record(files[records[0]], changed)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as wheel:
+    with zipfile.ZipFile(path, "w") as wheel:
         for entry in entries:
-            wheel.writestr(entry, files[entry.filename], compresslevel=9)
+            wheel.writestr(entry, files[entry.filename], zipfile.ZIP_STORED)
 
 
 def _module(path: PurePosixPath) -> str:
@@ -181,18 +185,15 @@ def trim(boot: Iterable[str], out: str) -> list[str]:
 
     kept = finder.modules.keys() & modules
     packages = {name for name in kept if getattr(finder.modules[name], "__path__", None)}
-    with (
-        zipfile.ZipFile(stdlib) as archive,
-        zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as trimmed,
-    ):
+    with zipfile.ZipFile(stdlib) as archive, zipfile.ZipFile(out, "w") as trimmed:
         for entry in entries:
             path = PurePosixPath(entry.filename)
             if entry.filename.endswith(".py"):
                 if _module(path) in kept:
-                    trimmed.writestr(entry, minify(archive.read(entry)), compresslevel=9)
+                    trimmed.writestr(entry, minify(archive.read(entry)), zipfile.ZIP_STORED)
             elif entry.is_dir() and _module(path) in packages:
-                trimmed.writestr(entry, b"")
+                trimmed.writestr(entry, b"", zipfile.ZIP_STORED)
             elif path.parent.name and _module(path.parent) in packages:
                 # A data file of a package.
-                trimmed.writestr(entry, archive.read(entry), compresslevel=9)
+                trimmed.writestr(entry, archive.read(entry), zipfile.ZIP_STORED)
     return sorted(kept)

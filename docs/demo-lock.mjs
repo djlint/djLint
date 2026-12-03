@@ -2,7 +2,8 @@
 // serves it all itself: Pyodide, a wheel of djLint from this checkout and the
 // wheels it depends on, a Pyodide lock file that names them, and the part of
 // Python's standard library they can import. The wheels and the library are
-// minified by demo_python.py.
+// minified by demo_python.py. Next to each file goes a .br of it, which
+// worker.ts sends instead to browsers that take brotli.
 // With the lock file the demo loads every package at once, in parallel, which
 // takes about a second less than resolving them in the browser with micropip.
 /// <reference types="emscripten" />
@@ -20,6 +21,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
 
 import { loadPyodide, version } from "pyodide";
 
@@ -280,6 +283,29 @@ for options in [everything, *({"profile": profile} for profile in sorted(_PROFIL
     )
 `);
 
+// Brotli at its highest level, which Cloudflare doesn't use when it compresses
+// on the fly: Pyodide's WebAssembly comes out a fifth smaller. A file it
+// doesn't make smaller gets no .br.
+const compress = promisify(brotliCompress);
+await Promise.all(
+  readdirSync(OUT, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map(async (entry) => {
+      const file = path.join(entry.parentPath, entry.name);
+      const data = readFileSync(file);
+      const compressed = await compress(data, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+          [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+          [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+        },
+      });
+      if (compressed.length < data.length) {
+        writeFileSync(`${file}.br`, compressed);
+      }
+    }),
+);
+
 /**
  * @param {string} file
  * @returns {string} Its size.
@@ -290,5 +316,5 @@ function size(file) {
 const fullStdlib = path.join(DOCS, "node_modules/pyodide/python_stdlib.zip");
 console.log(
   `Demo: ${djlint.file_name} with ${Object.keys(packages).length - 1} dependencies, ` +
-    `${kept.length} standard modules in ${size(stdlibPath)} of ${size(fullStdlib)}`,
+    `${kept.length} standard modules in ${size(`${stdlibPath}.br`)} with brotli, of ${size(fullStdlib)}`,
 );
