@@ -78,14 +78,14 @@ jobs:
           until [[ $target =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; do target+=.0; done
           echo "version=$target" >> "$GITHUB_OUTPUT"
       - if: ${{ steps.oldest-node.outputs.version }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ steps.oldest-node.outputs.version }}
           package-manager-cache: false
       - id: oldest-node-path
         if: ${{ steps.oldest-node.outputs.version }}
         run: echo "path=$(command -v node)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node }}
           node-version-file: ${{ !matrix.node && '.nvmrc' || '' }}
