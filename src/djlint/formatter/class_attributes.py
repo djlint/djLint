@@ -60,35 +60,11 @@ def _hold_line_breaks(tag: re.Match[str]) -> str:
     return tag.group().replace("\n", VERBATIM_ATTRIBUTE_NEWLINE)
 
 
-# A css string, or parentheses with what they hold, as in `url("a;b")` or
-# `max(1vw, 2px)`.
-_NESTED_CSS_PATTERN: Final = compile_pattern(
-    r"""
-    "(?:\\.|[^"\\])*+"
-  | '(?:\\.|[^'\\])*+'
-  | (?<parens>
-        \(
-        (?:[^()"'\\]++|\\.|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?&parens))*+
-        \)
-    )
-    """,
-    re.X,
-)
-
-
-def _masked(pattern: re.Pattern[str], value: str) -> str:
-    return pattern.sub(lambda match: "_" * len(match.group()), value)
-
-
-def split_list_value(value: str, separator: str) -> list[str]:
-    """Split a value at a separator outside its template tags, strings and parentheses.
-
-    A separator inside them belongs to a part, as the comma of `max(1vw, 2px)`
-    or the semicolon of `url(data:image/png;base64,...)` does.
-    """
-    if not any(marker in value for marker in "{(\"'"):
+def split_outside_template_tags(value: str, separator: str) -> list[str]:
+    """Split a value at a separator written outside its template tags."""
+    if "{" not in value:
         return value.split(separator)
-    masked = _masked(_NESTED_CSS_PATTERN, _masked(_TEMPLATE_TAG_WHOLE_PATTERN, value))
+    masked = _mask_template_tags(value)
     parts: list[str] = []
     start = 0
     position = masked.find(separator)
@@ -98,6 +74,50 @@ def split_list_value(value: str, separator: str) -> list[str]:
         position = masked.find(separator, start)
     parts.append(value[start:])
     return parts
+
+
+def split_css_list(value: str, separator: str) -> list[str]:
+    """Split a css value at a separator between its entries.
+
+    A separator inside a template tag, string, comment or parentheses
+    belongs to an entry, as the comma of `max(1vw, 2px)` or the semicolon
+    of `url(data:image/png;base64,...)` does. Past a string, comment or
+    parenthesis left open, the value is not split any further.
+    """
+    masked = _mask_template_tags(value) if "{" in value else value
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    quote = ""
+    position = 0
+    while position < len(masked):
+        char = masked[position]
+        if char == "\\":
+            position += 1
+        elif quote:
+            if char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char == "/" and masked.startswith("/*", position):
+            position = masked.find("*/", position + 2)
+            if position < 0:
+                break
+            position += 1
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(depth - 1, 0)
+        elif char == separator and not depth:
+            parts.append(value[start:position])
+            start = position + 1
+        position += 1
+    parts.append(value[start:])
+    return parts
+
+
+def _mask_template_tags(value: str) -> str:
+    return _TEMPLATE_TAG_WHOLE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
 
 
 CLASS_ATTRIBUTE_NEWLINE: Final = "\x00DJLINT_CLASS_NEWLINE\x00"

@@ -13,7 +13,8 @@ from djlint.formatter.class_attributes import (
     VERBATIM_ATTRIBUTE_NEWLINE,
     decode_class_attribute_newlines,
     restore_verbatim_attribute_newlines,
-    split_list_value,
+    split_css_list,
+    split_outside_template_tags,
 )
 from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block, compile_pattern
 
@@ -27,14 +28,8 @@ _QUOTED_VALUE_PATTERN: Final = compile_pattern(r"\"[^\"]*\"|'[^']*'")
 _UNQUOTED_VALUE_PATTERN: Final = compile_pattern(r"=[ \t]*[^\s\"'=<>]")
 _SPACED_EQUALS_PATTERN: Final = compile_pattern(r"[ ]=|=[ ]")
 
-# Srcset candidates end at a comma after their descriptor, since a url can
-# hold commas of its own.
-_LIST_VALUE_SEPARATORS: Final = MappingProxyType({
-    "style": (";",),
-    "sizes": (",",),
-    "srcset": ("w,", "x,"),
-    "data-srcset": ("w,", "x,"),
-})
+_SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset"))
+_CSS_LIST_SEPARATORS: Final = MappingProxyType({"style": ";", "sizes": ","})
 _COLLAPSIBLE_VALUE_ATTRIBUTE_NAMES: Final = frozenset(("class", "style"))
 
 # Jinja's "-" strips the whitespace on that side of a tag, which glues what
@@ -63,10 +58,19 @@ def _laid_out_list_value(lowered_name: str, value: str, join_space: str) -> str:
     Each part is stripped and the empty ones dropped, so `a: 1;` loses its
     trailing ";" and `a 1x,   b 2x` its padding.
     """
-    for separator in _LIST_VALUE_SEPARATORS.get(lowered_name, ()):
-        value = f"{separator}{join_space}".join(
-            stripped for part in split_list_value(value, separator) if (stripped := part.strip())
+
+    def joined(parts: list[str], separator: str) -> str:
+        return f"{separator}{join_space}".join(
+            stripped for part in parts if (stripped := part.strip())
         )
+
+    if lowered_name in _SRCSET_ATTRIBUTE_NAMES:
+        # A url can hold commas of its own, so a candidate ends at the
+        # comma after its descriptor.
+        for separator in ("w,", "x,"):
+            value = joined(split_outside_template_tags(value, separator), separator)
+    elif separator := _CSS_LIST_SEPARATORS.get(lowered_name):
+        value = joined(split_css_list(value, separator), separator)
     return value
 
 

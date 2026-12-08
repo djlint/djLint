@@ -79,6 +79,7 @@ test_data = [
             '<img srcset="a.jpg 480w"\n'
             '     sizes="(min-width: 600px) 50em, max(125vw, calc(125vh * 1920 / 1490))"\n'
             '     alt="">\n'
+            """<img srcset="it's.jpg 1x, don't.jpg 2x" sizes="max(100vw /* ) */, 200px), 100vw" alt="">\n"""
             '<div class="something long enough to spread the attributes over lines"'
             " style=\"background: url(data:image/png;base64,AAAA); content: 'a;b'\"></div>\n"
         ),
@@ -86,6 +87,11 @@ test_data = [
             '<img srcset="a.jpg 480w"\n'
             '     sizes="(min-width: 600px) 50em,\n'
             '            max(125vw, calc(125vh * 1920 / 1490))"\n'
+            '     alt="">\n'
+            """<img srcset="it's.jpg 1x,\n"""
+            """             don't.jpg 2x"\n"""
+            '     sizes="max(100vw /* ) */, 200px),\n'
+            '            100vw"\n'
             '     alt="">\n'
             '<div class="something long enough to spread the attributes over lines"\n'
             '     style="background: url(data:image/png;base64,AAAA);\n'
