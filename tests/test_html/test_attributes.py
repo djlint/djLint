@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from djlint.reformat import formatter
-from tests.conftest import printer
+from tests.conftest import config_builder, printer
 
 if TYPE_CHECKING:
     from djlint.settings import Config
@@ -1279,3 +1279,17 @@ def test_a_value_holding_a_double_quote_keeps_its_single_ones(basic_config: Conf
     source = "<div title='he said \"hi\"'>t</div>\n"
 
     assert formatter(basic_config, source) == source
+
+
+def test_an_encoded_backslash_escapes_the_encoded_quote_after_it() -> None:
+    config = config_builder({"no_entity_formatting": True})
+    source = (
+        '<div class="something long enough to spread the attributes over lines"'
+        " style=\"content: 'a&#92;&apos;;b'; color: red\"></div>\n"
+    )
+
+    assert formatter(config, source) == (
+        '<div class="something long enough to spread the attributes over lines"\n'
+        "     style=\"content: 'a&#92;&apos;;b';\n"
+        '            color: red"></div>\n'
+    )

@@ -127,13 +127,23 @@ def split_css_list(value: str, separator: str) -> list[str]:
 
 
 _CHARACTER_REFERENCE_PATTERN: Final = compile_pattern(
-    r"&(?:(quot|QUOT|#0*34|#[xX]0*22)|(apos|#0*39|#[xX]0*27)|#?\w+);"
+    r"&(?:(quot|QUOT|#0*34|#[xX]0*22)|(apos|#0*39|#[xX]0*27)|(bsol|#0*92|#[xX]0*5[cC])|#?\w+);"
 )
 
 
 def _mask_character_reference(reference: re.Match[str]) -> str:
-    mark = '"' if reference.group(1) else "'" if reference.group(2) else "_"
-    return mark.ljust(len(reference.group()), "_")
+    """Mask a reference whole, keeping the quote or backslash it names.
+
+    A backslash goes last, right before what it escapes.
+    """
+    padding = "_" * (len(reference.group()) - 1)
+    if reference.group(1):
+        return '"' + padding
+    if reference.group(2):
+        return "'" + padding
+    if reference.group(3):
+        return padding + "\\"
+    return padding + "_"
 
 
 def _mask_template_tags(value: str) -> str:
