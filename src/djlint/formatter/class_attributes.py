@@ -79,15 +79,18 @@ def split_outside_template_tags(value: str, separator: str) -> list[str]:
 def split_css_list(value: str, separator: str) -> list[str]:
     """Split a css value at a separator between its entries.
 
-    A separator inside a template tag, string, comment or parentheses
-    belongs to an entry, as the comma of `max(1vw, 2px)` or the semicolon
-    of `url(data:image/png;base64,...)` does. Past a string, comment or
-    parenthesis left open, the value is not split any further.
+    A separator inside a template tag, string, comment, parentheses or
+    braces belongs to an entry, as the comma of `max(1vw, 2px)`, the
+    semicolon of `url(data:image/png;base64,...)` or the comma of Mako's
+    `${x | n,h}` does: css itself has no braces in these values, so they
+    hold template code. A closer only closes the opener it matches, so the
+    `}` of `url(/a}b;c.png)` stays inside the url. Past a string, comment,
+    parenthesis or brace left open, the value is not split any further.
     """
     masked = _mask_template_tags(value) if "{" in value else value
     parts: list[str] = []
     start = 0
-    depth = 0
+    closers: list[str] = []
     quote = ""
     position = 0
     while position < len(masked):
@@ -105,10 +108,12 @@ def split_css_list(value: str, separator: str) -> list[str]:
                 break
             position += 1
         elif char == "(":
-            depth += 1
-        elif char == ")":
-            depth = max(depth - 1, 0)
-        elif char == separator and not depth:
+            closers.append(")")
+        elif char == "{":
+            closers.append("}")
+        elif closers and char == closers[-1]:
+            closers.pop()
+        elif char == separator and not closers:
             parts.append(value[start:position])
             start = position + 1
         position += 1
@@ -117,7 +122,7 @@ def split_css_list(value: str, separator: str) -> list[str]:
 
 
 def _mask_template_tags(value: str) -> str:
-    return _TEMPLATE_TAG_WHOLE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
+    return _TEMPLATE_CODE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
 
 
 CLASS_ATTRIBUTE_NEWLINE: Final = "\x00DJLINT_CLASS_NEWLINE\x00"
@@ -164,6 +169,12 @@ _MAKO_EXPRESSION_PATTERN: Final = compile_pattern(
     \})
     """,
     re.S | re.X,
+)
+# A template tag or mako expression, read whole from whichever starts first,
+# so a `${` in a tag's string does not cut the tag short, nor a `{{` in an
+# expression the expression.
+_TEMPLATE_CODE_PATTERN: Final = compile_pattern(
+    rf"{TEMPLATE_TAG_WHOLE}|{_MAKO_EXPRESSION_PATTERN.pattern}", re.S | re.X
 )
 # Read inside one tag as the tag was read: an escape outside a string is
 # skipped as one, and only a string (group 1) is encoded.

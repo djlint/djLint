@@ -82,6 +82,13 @@ test_data = [
             """<img srcset="it's.jpg 1x, don't.jpg 2x" sizes="max(100vw /* ) */, 200px), 100vw" alt="">\n"""
             '<div class="something long enough to spread the attributes over lines"'
             " style=\"background: url(data:image/png;base64,AAAA); content: 'a;b'\"></div>\n"
+            '<img class="something long enough to spread the attributes over lines"'
+            ' sizes="${width | n,css_sizes}, 100vw" style="color: ${x; y}" alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"'
+            """ sizes="${{'a': {'b': 1}}['a']['b'] | n,h}, 100vw\""""
+            ' style="background:url(/a}b;c.png);color:red" alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"'
+            """ srcset="{{ f('a w, ${') }}'}' 1x, b.png 2x" alt="">\n"""
         ),
         (
             '<img srcset="a.jpg 480w"\n'
@@ -96,6 +103,21 @@ test_data = [
             '<div class="something long enough to spread the attributes over lines"\n'
             '     style="background: url(data:image/png;base64,AAAA);\n'
             "            content: 'a;b'\"></div>\n"
+            '<img class="something long enough to spread the attributes over lines"\n'
+            '     sizes="${width | n,css_sizes},\n'
+            '            100vw"\n'
+            '     style="color: ${x; y}"\n'
+            '     alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"\n'
+            """     sizes="${{'a': {'b': 1}}['a']['b'] | n,h},\n"""
+            '            100vw"\n'
+            '     style="background:url(/a}b;c.png);\n'
+            '            color:red"\n'
+            '     alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"\n'
+            """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
+            '             b.png 2x"\n'
+            '     alt="">\n'
         ),
         id="sizes and style split only between their entries",
     ),
