@@ -1281,15 +1281,23 @@ def test_a_value_holding_a_double_quote_keeps_its_single_ones(basic_config: Conf
     assert formatter(basic_config, source) == source
 
 
-def test_an_encoded_backslash_escapes_the_encoded_quote_after_it() -> None:
+@pytest.mark.parametrize(
+    "declarations",
+    [
+        pytest.param("content: 'a&#92;&apos;;b'", id="encoded backslash, encoded quote"),
+        pytest.param(r"content: 'a\&#92;'", id="literal and encoded backslash"),
+    ],
+)
+def test_character_references_escape_as_the_characters_they_name(declarations: str) -> None:
     config = config_builder({"no_entity_formatting": True})
     source = (
         '<div class="something long enough to spread the attributes over lines"'
-        " style=\"content: 'a&#92;&apos;;b'; color: red\"></div>\n"
+        f" style=\"{declarations}; font-family: 'x;y'; color: red\"></div>\n"
     )
 
     assert formatter(config, source) == (
         '<div class="something long enough to spread the attributes over lines"\n'
-        "     style=\"content: 'a&#92;&apos;;b';\n"
+        f'     style="{declarations};\n'
+        "            font-family: 'x;y';\n"
         '            color: red"></div>\n'
     )
