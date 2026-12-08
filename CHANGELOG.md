@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- When the formatter spreads a tag's attributes over lines, it breaks a `sizes` value only between its sizes and a `style` value only between its declarations. The comma in `max(125vw, calc(125vh * 2))` no longer starts a new line, and neither does a semicolon in a CSS string or in `url(data:image/png;base64,...)`, where the line break broke the CSS. Each size in `sizes` now gets its own line, where one such as `50em` used to share a line with the next.
+
 ## [1.54.5] - 2026-12-03
 
 ### Bug fixes
