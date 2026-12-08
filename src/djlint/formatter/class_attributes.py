@@ -79,10 +79,12 @@ def split_outside_template_tags(value: str, separator: str) -> list[str]:
 def split_css_list(value: str, separator: str) -> list[str]:
     """Split a css value at a separator between its entries.
 
-    A separator inside a template tag, string, comment or parentheses
-    belongs to an entry, as the comma of `max(1vw, 2px)` or the semicolon
-    of `url(data:image/png;base64,...)` does. Past a string, comment or
-    parenthesis left open, the value is not split any further.
+    A separator inside a template tag, string, comment, parentheses or
+    braces belongs to an entry, as the comma of `max(1vw, 2px)`, the
+    semicolon of `url(data:image/png;base64,...)` or the comma of Mako's
+    `${x | n,h}` does: css itself has no braces in these values, so they
+    hold template code. Past a string, comment, parenthesis or brace left
+    open, the value is not split any further.
     """
     masked = _mask_template_tags(value) if "{" in value else value
     parts: list[str] = []
@@ -104,9 +106,9 @@ def split_css_list(value: str, separator: str) -> list[str]:
             if position < 0:
                 break
             position += 1
-        elif char == "(":
+        elif char in "({":
             depth += 1
-        elif char == ")":
+        elif char in ")}":
             depth = max(depth - 1, 0)
         elif char == separator and not depth:
             parts.append(value[start:position])
