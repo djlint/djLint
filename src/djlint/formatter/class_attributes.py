@@ -84,10 +84,15 @@ def split_css_list(value: str, separator: str) -> list[str]:
     semicolon of `url(data:image/png;base64,...)` or the comma of Mako's
     `${x | n,h}` does: css itself has no braces in these values, so they
     hold template code. A closer only closes the opener it matches, so the
-    `}` of `url(/a}b;c.png)` stays inside the url. Past a string, comment,
-    parenthesis or brace left open, the value is not split any further.
+    `}` of `url(/a}b;c.png)` stays inside the url. A character reference
+    is read whole, so the semicolon ending `&quot;` ends no declaration,
+    and one naming a quote opens and closes a string as that quote does.
+    Past a string, comment, parenthesis or brace left open, the value is
+    not split any further.
     """
     masked = _mask_template_tags(value) if "{" in value else value
+    if "&" in masked:
+        masked = _CHARACTER_REFERENCE_PATTERN.sub(_mask_character_reference, masked)
     parts: list[str] = []
     start = 0
     closers: list[str] = []
@@ -119,6 +124,16 @@ def split_css_list(value: str, separator: str) -> list[str]:
         position += 1
     parts.append(value[start:])
     return parts
+
+
+_CHARACTER_REFERENCE_PATTERN: Final = compile_pattern(
+    r"&(?:(quot|QUOT|#0*34|#[xX]0*22)|(apos|#0*39|#[xX]0*27)|#?\w+);"
+)
+
+
+def _mask_character_reference(reference: re.Match[str]) -> str:
+    mark = '"' if reference.group(1) else "'" if reference.group(2) else "_"
+    return mark.ljust(len(reference.group()), "_")
 
 
 def _mask_template_tags(value: str) -> str:

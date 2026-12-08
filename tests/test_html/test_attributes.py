@@ -89,6 +89,8 @@ test_data = [
             ' style="background:url(/a}b;c.png);color:red" alt="">\n'
             '<img class="something long enough to spread the attributes over lines"'
             """ srcset="{{ f('a w, ${') }}'}' 1x, b.png 2x" alt="">\n"""
+            '<div class="something long enough to spread the attributes over lines"'
+            ' style="font-family: &quot;A;B&quot;, serif; content: &#39;x;y&#39;; color: red"></div>\n'
         ),
         (
             '<img srcset="a.jpg 480w"\n'
@@ -118,6 +120,10 @@ test_data = [
             """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
             '             b.png 2x"\n'
             '     alt="">\n'
+            '<div class="something long enough to spread the attributes over lines"\n'
+            '     style="font-family: &quot;A;B&quot;, serif;\n'
+            "            content: &#39;x;y&#39;;\n"
+            '            color: red"></div>\n'
         ),
         id="sizes and style split only between their entries",
     ),

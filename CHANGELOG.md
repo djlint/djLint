@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- When the formatter spreads a tag's attributes over lines, it no longer breaks a `style` value at the semicolon that ends a character reference such as `&quot;` or `&#39;`. That break put line breaks into CSS strings written with those references and could drop the semicolon between two declarations. A string written with `&quot;` or `&#39;` is now kept whole, as one written with quotes is.
+
 ## [1.54.7] - 2026-12-08
 
 ### Bug fixes
