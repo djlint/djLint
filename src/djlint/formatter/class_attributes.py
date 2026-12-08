@@ -83,13 +83,14 @@ def split_css_list(value: str, separator: str) -> list[str]:
     braces belongs to an entry, as the comma of `max(1vw, 2px)`, the
     semicolon of `url(data:image/png;base64,...)` or the comma of Mako's
     `${x | n,h}` does: css itself has no braces in these values, so they
-    hold template code. Past a string, comment, parenthesis or brace left
-    open, the value is not split any further.
+    hold template code. A closer only closes the opener it matches, so the
+    `}` of `url(/a}b;c.png)` stays inside the url. Past a string, comment,
+    parenthesis or brace left open, the value is not split any further.
     """
     masked = _mask_template_tags(value) if "{" in value else value
     parts: list[str] = []
     start = 0
-    depth = 0
+    closers: list[str] = []
     quote = ""
     position = 0
     while position < len(masked):
@@ -106,11 +107,13 @@ def split_css_list(value: str, separator: str) -> list[str]:
             if position < 0:
                 break
             position += 1
-        elif char in "({":
-            depth += 1
-        elif char in ")}":
-            depth = max(depth - 1, 0)
-        elif char == separator and not depth:
+        elif char == "(":
+            closers.append(")")
+        elif char == "{":
+            closers.append("}")
+        elif closers and char == closers[-1]:
+            closers.pop()
+        elif char == separator and not closers:
             parts.append(value[start:position])
             start = position + 1
         position += 1
@@ -119,6 +122,8 @@ def split_css_list(value: str, separator: str) -> list[str]:
 
 
 def _mask_template_tags(value: str) -> str:
+    if "${" in value:
+        value = _MAKO_EXPRESSION_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
     return _TEMPLATE_TAG_WHOLE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
 
 
