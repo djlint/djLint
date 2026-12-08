@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.7] - 2026-12-08
+
 ### Bug fixes
 
 - The formatter no longer breaks a `sizes` value at a comma inside template code in braces, such as Mako's `${width | n,css_sizes}`, which 1.54.6 started doing. A `style` value no longer breaks at a semicolon inside such code either.
