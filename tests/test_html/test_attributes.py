@@ -87,6 +87,8 @@ test_data = [
             '<img class="something long enough to spread the attributes over lines"'
             """ sizes="${{'a': {'b': 1}}['a']['b'] | n,h}, 100vw\""""
             ' style="background:url(/a}b;c.png);color:red" alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"'
+            """ srcset="{{ f('a w, ${') }}'}' 1x, b.png 2x" alt="">\n"""
         ),
         (
             '<img srcset="a.jpg 480w"\n'
@@ -111,6 +113,10 @@ test_data = [
             '            100vw"\n'
             '     style="background:url(/a}b;c.png);\n'
             '            color:red"\n'
+            '     alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"\n'
+            """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
+            '             b.png 2x"\n'
             '     alt="">\n'
         ),
         id="sizes and style split only between their entries",

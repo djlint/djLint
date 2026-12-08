@@ -122,9 +122,7 @@ def split_css_list(value: str, separator: str) -> list[str]:
 
 
 def _mask_template_tags(value: str) -> str:
-    if "${" in value:
-        value = _MAKO_EXPRESSION_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
-    return _TEMPLATE_TAG_WHOLE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
+    return _TEMPLATE_CODE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
 
 
 CLASS_ATTRIBUTE_NEWLINE: Final = "\x00DJLINT_CLASS_NEWLINE\x00"
@@ -171,6 +169,12 @@ _MAKO_EXPRESSION_PATTERN: Final = compile_pattern(
     \})
     """,
     re.S | re.X,
+)
+# A template tag or mako expression, read whole from whichever starts first,
+# so a `${` in a tag's string does not cut the tag short, nor a `{{` in an
+# expression the expression.
+_TEMPLATE_CODE_PATTERN: Final = compile_pattern(
+    rf"{TEMPLATE_TAG_WHOLE}|{_MAKO_EXPRESSION_PATTERN.pattern}", re.S | re.X
 )
 # Read inside one tag as the tag was read: an escape outside a string is
 # skipped as one, and only a string (group 1) is encoded.
