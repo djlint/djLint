@@ -60,11 +60,35 @@ def _hold_line_breaks(tag: re.Match[str]) -> str:
     return tag.group().replace("\n", VERBATIM_ATTRIBUTE_NEWLINE)
 
 
-def split_outside_template_tags(value: str, separator: str) -> list[str]:
-    """Split a value at a separator written outside its template tags."""
-    if "{" not in value:
+# A css string, or parentheses with what they hold, as in `url("a;b")` or
+# `max(1vw, 2px)`.
+_NESTED_CSS_PATTERN: Final = compile_pattern(
+    r"""
+    "(?:\\.|[^"\\])*+"
+  | '(?:\\.|[^'\\])*+'
+  | (?<parens>
+        \(
+        (?:[^()"'\\]++|\\.|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?&parens))*+
+        \)
+    )
+    """,
+    re.X,
+)
+
+
+def _masked(pattern: re.Pattern[str], value: str) -> str:
+    return pattern.sub(lambda match: "_" * len(match.group()), value)
+
+
+def split_list_value(value: str, separator: str) -> list[str]:
+    """Split a value at a separator outside its template tags, strings and parentheses.
+
+    A separator inside them belongs to a part, as the comma of `max(1vw, 2px)`
+    or the semicolon of `url(data:image/png;base64,...)` does.
+    """
+    if not any(marker in value for marker in "{(\"'"):
         return value.split(separator)
-    masked = _TEMPLATE_TAG_WHOLE_PATTERN.sub(lambda tag: "_" * len(tag.group()), value)
+    masked = _masked(_NESTED_CSS_PATTERN, _masked(_TEMPLATE_TAG_WHOLE_PATTERN, value))
     parts: list[str] = []
     start = 0
     position = masked.find(separator)
