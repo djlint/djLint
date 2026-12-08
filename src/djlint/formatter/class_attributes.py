@@ -20,6 +20,7 @@ from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_TAG_WHOLE
 from djlint.helpers import compile_pattern, mask_raw_text_bodies
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from typing import Final
 
     from djlint.settings import Config
@@ -84,10 +85,14 @@ def split_css_list(value: str, separator: str) -> list[str]:
     semicolon of `url(data:image/png;base64,...)` or the comma of Mako's
     `${x | n,h}` does: css itself has no braces in these values, so they
     hold template code. A closer only closes the opener it matches, so the
-    `}` of `url(/a}b;c.png)` stays inside the url. Past a string, comment,
-    parenthesis or brace left open, the value is not split any further.
+    `}` of `url(/a}b;c.png)` stays inside the url. A character reference
+    is read as the one character it names, so the semicolon ending
+    `&quot;` ends no declaration, and `&quot;` or `&#92;` opens a string
+    or escapes as `"` or a backslash does.
+    Past a string, comment, parenthesis or brace left open, the value is
+    not split any further.
     """
-    masked = _mask_template_tags(value) if "{" in value else value
+    masked, starts = _read_references(_mask_template_tags(value) if "{" in value else value)
     parts: list[str] = []
     start = 0
     closers: list[str] = []
@@ -114,11 +119,46 @@ def split_css_list(value: str, separator: str) -> list[str]:
         elif closers and char == closers[-1]:
             closers.pop()
         elif char == separator and not closers:
-            parts.append(value[start:position])
-            start = position + 1
+            parts.append(value[start : starts[position]])
+            start = starts[position] + 1
         position += 1
     parts.append(value[start:])
     return parts
+
+
+_CHARACTER_REFERENCE_PATTERN: Final = compile_pattern(
+    r"&(?:(quot|QUOT|#0*34|#[xX]0*22)|(apos|#0*39|#[xX]0*27)|(bsol|#0*92|#[xX]0*5[cC])|#?\w+);"
+)
+
+
+def _read_references(value: str) -> tuple[str, Sequence[int]]:
+    """Read each character reference as one character, and say where each starts.
+
+    A reference to a quote or backslash reads as that character, any other
+    as "_".
+    """
+    if "&" not in value:
+        return value, range(len(value))
+    chars: list[str] = []
+    starts: list[int] = []
+    position = 0
+    for reference in _CHARACTER_REFERENCE_PATTERN.finditer(value):
+        chars.extend((value[position : reference.start()], _referenced_character(reference)))
+        starts.extend(range(position, reference.start() + 1))
+        position = reference.end()
+    chars.append(value[position:])
+    starts.extend(range(position, len(value)))
+    return "".join(chars), starts
+
+
+def _referenced_character(reference: re.Match[str]) -> str:
+    if reference.group(1):
+        return '"'
+    if reference.group(2):
+        return "'"
+    if reference.group(3):
+        return "\\"
+    return "_"
 
 
 def _mask_template_tags(value: str) -> str:
