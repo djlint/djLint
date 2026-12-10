@@ -86,7 +86,7 @@ test = [
   "pytest-xdist==3.8",
 ]
 test-ci = [
-  "pytest-github-actions-annotate-failures==0.4.2",
+  "pytest-github-actions-annotate-failures==0.4.3",
   { include-group = "test" },
 ]
 
