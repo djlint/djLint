@@ -16,11 +16,18 @@
     },
     {
       "customType": "regex",
-      "description": "The Pyodide the demo on the website loads from the CDN.",
+      "description": "The Pyodide the demo on the website loads, which the build copies from the npm package.",
       "managerFilePatterns": ["/(^|/)static/js/worker\\.js$/"],
-      "matchStrings": ["cdn\\.jsdelivr\\.net/pyodide/v(?<currentValue>[^/]+)/full/"],
+      "matchStrings": ["/static/py/pyodide/(?<currentValue>[^/]+)/"],
       "depNameTemplate": "pyodide",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The python-minifier that minifies the demo's Python, installed with micropip in the build. It shares its branch with the pin in the mypy hook.",
+      "managerFilePatterns": ["/^docs/demo-lock\\.mjs$/"],
+      "matchStrings": ["\"(?<depName>python-minifier)==(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "pypi"
     },
     {
       "customType": "regex",
@@ -86,6 +93,10 @@
   ],
   "lockFileMaintenance": { "enabled": true, "schedule": ["at any time"] },
   "minimumReleaseAge": "3 days",
+  "pep723": {
+    "description": "The build script's inline dependencies, which the pep723 manager reads only from the files named here",
+    "managerFilePatterns": ["/^npm/build\\.py$/"]
+  },
   "packageRules": [
     { "matchPackageNames": ["mypy", "pre-commit/mirrors-mypy"], "groupName": "mypy" },
     { "matchPackageNames": ["ruff", "charliermarsh/ruff-pre-commit"], "groupName": "ruff" },
@@ -97,7 +108,7 @@
       "groupName": "stylelint"
     },
     {
-      "description": "The Pyodide that builds the demo's lock file and the one the demo loads from the CDN have to be the same",
+      "description": "The Pyodide that builds the demo's lock file and the one the demo loads have to be the same",
       "matchPackageNames": ["pyodide"],
       "groupName": "pyodide"
     },
@@ -112,6 +123,11 @@
     },
     { "matchDepTypes": ["devDependencies"], "matchManagers": ["npm"], "automerge": true },
     { "matchManagers": ["github-actions", "pre-commit"], "automerge": true },
+    {
+      "description": "python-build-standalone names its releases by date, so Renovate takes each one for a major update. A release brings newer builds of the same Pythons and the libraries in them, and the npm tests run on those",
+      "matchDepNames": ["astral-sh/python-build-standalone"],
+      "automerge": true
+    },
     {
       "description": "A new Node is reviewed by hand, in one pull request with its types and tsconfig base. Node versioning holds Node and its types back until the major version reaches LTS. The base is a replacement from Renovate's list, which learns of a new one on its own schedule. Renovate never groups a replacement, so the branch topic puts it in the branch of the group's majors",
       "matchPackageNames": ["node", "@types/node", "/^@tsconfig/node\\d+$/"],

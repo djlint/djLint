@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, final
 from urllib.parse import unquote, urlparse
 
+from djlint._cli import main
 from djlint.api import format_text, lint_text, load_config
 from djlint.src import is_excluded
 
@@ -934,8 +935,6 @@ class Server:
 
 
 def _known_settings() -> set[str]:
-    from djlint._cli import main  # noqa: PLC0415
-
     known = {parameter.name for parameter in main.params} - _NOT_SETTINGS
     known.update(("python_rules", "use_editor_indentation"))
     return known

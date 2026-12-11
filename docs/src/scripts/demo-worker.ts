@@ -17,9 +17,8 @@ export interface WorkerRequest {
   options: Record<string, string | number | boolean>;
 }
 
-/** What the worker answers. Its Python side sends the version and the fields of a result. */
+/** What the worker answers. Its Python side sends the fields of a result. */
 export type WorkerReply =
   | { message: "error" | "ready"; type: "status" }
-  | { message: string; type: "version" }
   | { findings: Finding[]; html: string; id: number; type: "result"; warnings: string[] }
   | { id: number; message: string; type: "error" };

@@ -65,6 +65,8 @@ select = ["ALL"]
 unfixable = ["RUF027", "T"]
 
 [lint.per-file-ignores]
+# Run in Pyodide by docs/demo-lock.mjs, not imported from a package.
+"docs/demo_*.py" = ["INP001"]
 # A script, which reports what it built.
 "npm/build.py" = ["T201"]
 "src/djlint/rules/*" = ["ARG001", "N999"]

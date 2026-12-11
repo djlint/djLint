@@ -1,29 +1,75 @@
-// Builds what the demo installs: a wheel of djLint from this checkout and a
-// Pyodide lock file that names it and its dependencies, into public/static/py/.
-// With the lock file the demo loads every package at once, in parallel, which
-// takes about a second less than resolving them in the browser with micropip.
+// Builds everything the demo downloads into public/static/py/, so the site
+// serves it all itself: Pyodide, one archive of djLint built from this
+// checkout, the packages it depends on and demo_worker.py, and the part of
+// Python's standard library they can import, the last two minified by
+// demo_python.py. Next to each file goes a copy compressed with brotli, which
+// worker.ts sends instead. The demo unpacks the archive into site-packages.
+// One archive takes one request instead of a lock file and a wheel per
+// package, and compresses better than the wheels one by one.
+//
+// Pyodide goes in a folder named after its version and the archives are named
+// after their content, so _headers lets browsers keep every file for a year.
+// The archives' names and the version the demo shows go to the JSON file the
+// only argument names, for astro.config.mjs to hand to the page.
 /// <reference types="emscripten" />
+/** @import { Lockfile, LockfilePackage } from "pyodide" */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
 
 import { loadPyodide, version } from "pyodide";
 
 const DOCS = import.meta.dirname;
+const [MANIFEST] = process.argv.slice(2);
+if (!MANIFEST) {
+  throw new Error("usage: node demo-lock.mjs MANIFEST");
+}
+// Installed in the Pyodide below, so it minifies for the Python the demo runs.
+const PYTHON_MINIFIER = "python-minifier==3.4.0";
 const REPO = path.dirname(DOCS);
 const OUT = path.join(DOCS, "public/static/py");
+// Pyodide's own builds of packages, which its lock file names relative to this.
 const CDN = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
+// Where the npm package's Pyodide goes.
+const CORE = `pyodide/${version}`;
 
-// The worker loads Pyodide from the CDN, and a lock file only works with the
-// Pyodide it was made by.
+// The worker loads this Pyodide and gives it a lock file with no packages, for
+// its ABI.
+const { info } = /** @type {Lockfile} */ (
+  JSON.parse(readFileSync(path.join(DOCS, "node_modules/pyodide/pyodide-lock.json"), "utf8"))
+);
 const worker = readFileSync(path.join(DOCS, "public/static/js/worker.js"), "utf8");
-if (!worker.includes(CDN)) {
-  throw new Error(`public/static/js/worker.js must load Pyodide ${version} from ${CDN}`);
+if (!worker.includes(`/static/py/${CORE}/`)) {
+  throw new Error(`public/static/js/worker.js must load Pyodide from /static/py/${CORE}/`);
+}
+if (!worker.includes(`abi_version: "${info.abi_version}"`)) {
+  throw new Error(`public/static/js/worker.js must give Pyodide ABI ${info.abi_version}`);
 }
 
-/** @returns {string} The commit, which the demo shows next to the version. */
+/**
+ * @param {Uint8Array} data
+ * @returns {string} Its SHA-256, in hex.
+ */
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+/**
+ * @returns {string} The commit, which the demo shows next to the version. It stays out of the
+ * wheel, so the archive changes only with djLint and the packages.
+ */
 function commit() {
   const { GITHUB_SHA, WORKERS_CI_COMMIT_SHA } = process.env;
   const sha = WORKERS_CI_COMMIT_SHA ?? GITHUB_SHA;
@@ -41,7 +87,17 @@ function commit() {
 }
 
 const pyodide = await loadPyodide();
+// What Pyodide loads to start, before anything else adds to it.
+const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
+await pyodide.runPythonAsync(`
+import micropip
+
+await micropip.install("${PYTHON_MINIFIER}")
+`);
+pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
+const WORKER = "/demo_worker.py";
+pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
 
 // The checkout is copied rather than mounted, so the build reads no
 // __pycache__ or compiled module, and writes nothing into it.
@@ -63,27 +119,16 @@ for (const entry of readdirSync(path.join(REPO, "src/djlint"), {
   pyodide.FS.writeFile(target, readFileSync(path.join(REPO, relative)));
 }
 
-// A string literal in Python too.
-const commitLiteral = JSON.stringify(commit());
 const wheelPath = String(
   await pyodide.runPythonAsync(`
 import os
-import re
 
 import micropip
-
-COMMIT = ${commitLiteral}
 
 await micropip.install("hatchling")
 from hatchling.build import build_wheel
 
 os.chdir("${BUILD}")
-if COMMIT:
-    with open("pyproject.toml", encoding="utf-8") as f:
-        pyproject = f.read()
-    pyproject = re.sub(r'(?m)^version = "([^"]+)"$', rf'version = "\\1+g{COMMIT}"', pyproject, count=1)
-    with open("pyproject.toml", "w", encoding="utf-8") as f:
-        f.write(pyproject)
 "/dist/" + build_wheel("/dist")
 `),
 );
@@ -93,15 +138,12 @@ import micropip
 await micropip.install("emfs:${wheelPath}")
 `);
 
-/** @typedef {{ file_name: string, sha256: string, depends: string[] }} LockEntry */
-const frozen = /** @type {{ info: object, packages: Record<string, LockEntry> }} */ (
+const frozen = /** @type {Lockfile} */ (
   JSON.parse(String(pyodide.runPython("import micropip; micropip.freeze()")))
 );
-const wheel = pyodide.FS.readFile(wheelPath);
-const wheelName = path.posix.basename(wheelPath);
 
 // Only djLint and what it depends on, not all of Pyodide's packages.
-/** @type {Record<string, LockEntry>} */
+/** @type {Record<string, LockfilePackage>} */
 const packages = {};
 const queue = ["djlint"];
 for (const name of queue) {
@@ -115,30 +157,130 @@ for (const name of queue) {
   packages[name] = entry;
   queue.push(...entry.depends);
 }
-// Relative to the lock file. The wheel sits in a folder named after its hash,
-// so its URL changes with its bytes and _headers lets browsers keep it for a
-// year, whatever version or commit it was built from. With the folder telling
-// builds apart, the file name leaves out the commit: Workers answers a `+` in
-// a path with a redirect to `%2B`, a round trip before the download starts.
-// Pyodide installs the wheel from its contents, so the version it reports
-// still names the commit.
-const sha256 = createHash("sha256").update(wheel).digest("hex");
-const wheelFile = `${sha256.slice(0, 16)}/${wheelName.replace(/\+[^-]+/u, "")}`;
-const { djlint } = packages;
-if (!djlint) {
-  throw new Error("micropip.freeze() left out djlint");
-}
-djlint.file_name = wheelFile;
-djlint.sha256 = sha256;
-for (const [name, entry] of Object.entries(packages)) {
-  if (name !== "djlint" && !entry.file_name.startsWith("https://")) {
-    entry.file_name = CDN + path.posix.basename(entry.file_name);
+
+/**
+ * Downloads a dependency's wheel, as the lock file names it.
+ * @param {LockfilePackage} entry - The wheel's entry in the lock file.
+ * @returns {Promise<Uint8Array>} The wheel.
+ */
+async function download(entry) {
+  const url = entry.file_name.startsWith("https://")
+    ? entry.file_name
+    : CDN + path.posix.basename(entry.file_name);
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${url}: ${response.status} ${response.statusText}`);
   }
+  const wheel = new Uint8Array(await response.arrayBuffer());
+  if (sha256(wheel) !== entry.sha256) {
+    throw new Error(`${url} doesn't match its hash in the lock file`);
+  }
+  return wheel;
 }
 
+// The wheels, packed into one archive with their modules minified.
+pyodide.FS.mkdirTree("/wheels");
+const wheels = await Promise.all(
+  Object.entries(packages).map(async ([name, entry]) => {
+    if (name === "djlint") {
+      return wheelPath;
+    }
+    const scratch = `/wheels/${path.posix.basename(entry.file_name)}`;
+    pyodide.FS.writeFile(scratch, await download(entry));
+    return scratch;
+  }),
+);
+pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "${WORKER}", "/packages.zip")`);
+
+// The standard library of the npm package's Pyodide, cut down.
+const kept = /** @type {string[]} */ (
+  JSON.parse(
+    String(pyodide.runPython(`import json; json.dumps(trim(${boot}, "${WORKER}", "/stdlib.zip"))`)),
+  )
+);
+
 rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
-mkdirSync(path.join(OUT, path.posix.dirname(wheelFile)));
-writeFileSync(path.join(OUT, wheelFile), wheel);
-writeFileSync(path.join(OUT, "pyodide-lock.json"), JSON.stringify({ info: frozen.info, packages }));
-console.log(`Demo: ${wheelName} with ${Object.keys(packages).length - 1} dependencies`);
+const core = path.join(OUT, CORE);
+mkdirSync(core, { recursive: true });
+for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm"]) {
+  copyFileSync(path.join(DOCS, "node_modules/pyodide", file), path.join(core, file));
+}
+
+/**
+ * Writes an archive into public/static/py/, named after its content.
+ * @param {string} file - The archive, in the Pyodide above.
+ * @param {string} name - Its name, which the hash goes after.
+ * @returns {string} Where it went.
+ */
+function publish(file, name) {
+  const data = pyodide.FS.readFile(file);
+  const published = path.join(OUT, `${name}.${sha256(data).slice(0, 16)}.zip`);
+  writeFileSync(published, data);
+  return published;
+}
+const packagesPath = publish("/packages.zip", "packages");
+const stdlibPath = publish("/stdlib.zip", "python_stdlib");
+
+// What the demo does, on what the site serves.
+const check = await loadPyodide({
+  indexURL: core,
+  lockFileContents: { info, packages: {} },
+  stdLibURL: stdlibPath,
+});
+const sitePackages = String(check.runPython("import site; site.getsitepackages()[0]"));
+// A Uint8Array: Pyodide takes no Node Buffer.
+check.unpackArchive(new Uint8Array(readFileSync(packagesPath)), "zip", {
+  extractDir: sitePackages,
+});
+check.runPython("import importlib; importlib.invalidate_caches()");
+check.runPython(readFileSync(path.join(DOCS, "demo_check.py"), "utf8"));
+
+// What the page needs to know.
+const [, djlintVersion] = path.posix.basename(wheelPath).split("-");
+const sha = commit();
+mkdirSync(path.dirname(MANIFEST), { recursive: true });
+writeFileSync(
+  MANIFEST,
+  JSON.stringify({
+    packages: `/static/py/${path.basename(packagesPath)}`,
+    stdlib: `/static/py/${path.basename(stdlibPath)}`,
+    version: sha ? `${djlintVersion}+g${sha}` : djlintVersion,
+  }),
+);
+
+// Each file compressed with brotli at its highest level, when that makes it
+// smaller, for worker.ts to send. Zstd at its highest level comes out bigger
+// for every file, and every browser that takes zstd takes brotli.
+const brotli = promisify(brotliCompress);
+await Promise.all(
+  readdirSync(OUT, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map(async (entry) => {
+      const file = path.join(entry.parentPath, entry.name);
+      const data = readFileSync(file);
+      const compressed = await brotli(data, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+          [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+          [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+        },
+      });
+      if (compressed.length < data.length) {
+        writeFileSync(`${file}.br`, compressed);
+      }
+    }),
+);
+
+/**
+ * @param {string} file
+ * @returns {string} Its size.
+ */
+function size(file) {
+  return `${Math.round(statSync(file).size / 1024)} KiB`;
+}
+const fullStdlib = path.join(DOCS, "node_modules/pyodide/python_stdlib.zip");
+console.log(
+  `Demo: ${path.posix.basename(wheelPath)} and ${wheels.length - 1} dependencies in ` +
+    `${size(`${packagesPath}.br`)} with brotli, ${kept.length} standard modules in ` +
+    `${size(`${stdlibPath}.br`)} of ${size(fullStdlib)}`,
+);

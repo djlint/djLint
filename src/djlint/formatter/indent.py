@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import io
 import sys
-import tokenize
 from bisect import bisect_right
 from functools import cache, lru_cache, partial
 from typing import TYPE_CHECKING, cast, final
@@ -85,23 +84,17 @@ _EXTRA_TAG_WHITESPACE_PATTERN: Final = compile_pattern(
 )
 _HANDLEBARS_BLOCK_END_PATTERN: Final = compile_pattern(r"({{#(?:each|if)(?:(?!}}).)+?[^ ])(}})")
 _SET_CLOSE_PATTERN: Final = compile_pattern(r"^(?!.*\{\%).*%\}.*$", RE_FLAGS_IMX)
-_SET_CLOSING_BRACE_PATTERN: Final = compile_pattern(r"^[ ]*}|^[ ]*]", RE_FLAGS_IMX)
 _TAG_CLOSE_START_PATTERN: Final = compile_pattern(r"[ \t]*[-+]?%}")
 _SINGLE_LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"^\s*\{%[-+]?(?:(?!%}).)*%}\s*$", RE_FLAGS_IMSX
 )
 _SET_OPEN_PATTERN: Final = compile_pattern(r"^([ ]*{%[ ]*?set)(?!.*%}).*$", RE_FLAGS_IMX)
-_SET_OPENING_BRACE_PATTERN: Final = compile_pattern(
-    r"(\{(?![^{}]*%[}\s])(?=[^{}]*$)|\[(?=[^\]]*$))", RE_FLAGS_IMX
-)
 _TEMPLATE_TAG_CLOSE_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end|\{\{/", RE_FLAGS_IMX)
 # Some opener is left unclosed exactly when the last one is, so each is only
 # read up to the next, which keeps a line of unclosed ones to one pass.
 _MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(r"(?:\{\{|\{%)(?:(?!\}\}|%\}|\{\{|\{%).)*$")
 _MULTILINE_TAG_CLOSE_PATTERN: Final = compile_pattern(r"^(?:(?!\{\{|\{%).)*?(?:\}\}|%\})")
 _LEADING_CLOSE_BRACKET_PATTERN: Final = compile_pattern(r"[ ]*[)\]}]")
-_MULTILINE_TAG_OPEN_PAREN_PATTERN: Final = compile_pattern(r"\((?=[^()]*$)")
-_MULTILINE_TAG_CLOSE_PAREN_PATTERN: Final = compile_pattern(r"^[ ]*\)")
 _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_IX)
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
@@ -245,6 +238,8 @@ def _format_string_token(token_value: str, quote_style: QuoteStyle) -> str:
 
 
 def _format_string_tokens(contents: str, quote_style: QuoteStyle) -> str:
+    import tokenize  # noqa: PLC0415
+
     try:
         tokens = tuple(tokenize.generate_tokens(io.StringIO(contents).readline))
     except (IndentationError, tokenize.TokenError):
@@ -523,9 +518,9 @@ def indent_html(rawcode: str, config: Config) -> str:
     in_multiline_tag = False
     multiline_tag_level = 0
     multiline_tag_is_block = False
-    # For each bracket the multiline tag's value has open, the indentation of the line
-    # that opened it, and the quote of a string a line left open.
-    multiline_brackets: list[str] = []
+    # For each bracket the multiline tag's value has open, the level of the line that
+    # opened it, and the quote of a string a line left open.
+    multiline_brackets: list[int] = []
     multiline_quote = ""
     is_raw_first_line = False
     in_raw_text_tag = False
@@ -736,14 +731,20 @@ def indent_html(rawcode: str, config: Config) -> str:
         if in_set_tag:
             starts_in_set_string = bool(set_quote)
             set_leading_closes, set_depth_change, _, set_quote = _line_brackets(item, set_quote)
-        # A line that starts with a bracket of the multiline tag's value, not with the
-        # tag's own close, lines up with the line that opened that bracket.
+        # A line of the multiline tag's value sits a level inside the line that opened
+        # its innermost open bracket, or inside the tag when none is open. A line that
+        # starts by closing that bracket lines up with the line that opened it.
         multiline_close_indent = None
         multiline_opened = 0
         if in_multiline_tag:
             leading, depth_change, lowest, multiline_quote = _line_brackets(item, multiline_quote)
             if leading and multiline_brackets:
-                multiline_close_indent = multiline_brackets[-1]
+                indent_level = multiline_brackets[-1]
+                multiline_close_indent = indent * indent_level
+            else:
+                indent_level = (
+                    multiline_brackets[-1] if multiline_brackets else multiline_tag_level
+                ) + 1
             del multiline_brackets[max(len(multiline_brackets) + lowest, 0) :]
             multiline_opened = depth_change - lowest
 
@@ -820,7 +821,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 _, opened, lowest, multiline_quote = _line_brackets(
                     item[multiline_open.start() + 2 :], ""
                 )
-                multiline_brackets = [indent * multiline_tag_level] * (opened - lowest)
+                multiline_brackets = [multiline_tag_level] * (opened - lowest)
                 multiline_tag_is_block = len(template_start_pattern.findall(item)) > len(
                     template_unindent_pattern.findall(item)
                 )
@@ -828,27 +829,8 @@ def indent_html(rawcode: str, config: Config) -> str:
             else:
                 in_multiline_tag = False
 
-        elif (
-            not is_block_raw
-            and in_multiline_tag
-            and (
-                _SET_CLOSING_BRACE_PATTERN.search(item)
-                or _MULTILINE_TAG_CLOSE_PAREN_PATTERN.search(item)
-            )
-        ):
-            indent_level = max(indent_level - 1, 0)
+        elif not is_block_raw and in_multiline_tag:
             tmp = (indent * indent_level) + formatted_item(item) + "\n"
-
-        elif (
-            not is_block_raw
-            and in_multiline_tag
-            and (
-                _SET_OPENING_BRACE_PATTERN.search(item)
-                or _MULTILINE_TAG_OPEN_PAREN_PATTERN.search(item)
-            )
-        ):
-            tmp = (indent * indent_level) + formatted_item(item) + "\n"
-            indent_level += 1
 
         elif (
             not is_block_raw
@@ -938,7 +920,7 @@ def indent_html(rawcode: str, config: Config) -> str:
             _, opened, lowest, multiline_quote = _line_brackets(
                 item[multiline_open.start() + 2 :], ""
             )
-            multiline_brackets = [indent * multiline_tag_level] * (opened - lowest)
+            multiline_brackets = [multiline_tag_level] * (opened - lowest)
             multiline_tag_is_block = len(template_start_pattern.findall(item)) > len(
                 template_unindent_pattern.findall(item)
             )
@@ -990,10 +972,8 @@ def indent_html(rawcode: str, config: Config) -> str:
         else:
             tmp = item + "\n"
 
-        # Whichever branch indented the line, the brackets it leaves open remember how.
         if multiline_opened:
-            line_indent = tmp[: len(tmp) - len(tmp.lstrip(" "))]
-            multiline_brackets.extend([line_indent] * multiline_opened)
+            multiline_brackets.extend([indent_level] * multiline_opened)
 
         if html_dedent:
             stripped_item = item.lstrip()

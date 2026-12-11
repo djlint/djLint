@@ -1,12 +1,56 @@
-/** @import { PyodideInterface } from "pyodide" */
+/** @import * as Pyodide from "pyodide" */
+/** @import { Lockfile, PyodideInterface } from "pyodide" */
 // Pyodide's types declare PyCallable twice, as two unrelated classes: `instanceof
 // pyodide.ffi.PyCallable` narrows to the one from "pyodide", not the one from "pyodide/ffi".
 /** @typedef {PyodideInterface["ffi"]["PyCallable"]["prototype"]} PyCallable */
 /** @import { WorkerReply, WorkerRequest } from "../../../src/scripts/demo-worker" */
 
-// Not a static import: a module worker's static imports load under the page's Content Security
-// Policy, which allows no CDN, and a dynamic one under the worker's own.
-const { loadPyodide } = await import("https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs");
+/**
+ * Whether a module is Pyodide.
+ * @param {unknown} module - The module.
+ * @returns {module is typeof Pyodide} Whether it exports loadPyodide.
+ */
+function isPyodide(module) {
+  return typeof module === "object" && module !== null && "loadPyodide" in module;
+}
+
+/**
+ * Downloads a file of the site.
+ * @param {string} url - Where the file is.
+ * @returns {Promise<ArrayBuffer>} Its contents.
+ */
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${response.url}: ${response.status} ${response.statusText}`);
+  }
+  return response.arrayBuffer();
+}
+
+// Pyodide comes from the site, where demo-lock.mjs copies it from the npm package. The import takes
+// its URL from a constant, so the type check doesn't look for a file that only exists once the site
+// is built, and the guard gives the module its types.
+const PYODIDE = "/static/py/pyodide/314.0.8/pyodide.mjs";
+/** @type {unknown} */
+const pyodideModule = await import(PYODIDE);
+if (!isPyodide(pyodideModule)) {
+  throw new TypeError(`${PYODIDE} is not Pyodide`);
+}
+const { loadPyodide } = pyodideModule;
+
+// Pyodide needs a lock file for its ABI, which is all it checks. The demo installs no package from
+// it, so it lists none and isn't downloaded.
+/** @type {Lockfile} */
+const LOCK = {
+  info: {
+    abi_version: "2026_0",
+    arch: "wasm32",
+    platform: "emscripten_5_0_3",
+    python: "3.14.2",
+    version: "314.0.8",
+  },
+  packages: {},
+};
 
 /**
  * Sends the page an answer.
@@ -16,53 +60,42 @@ function answer(reply) {
   globalThis.postMessage(reply);
 }
 
+// The page names the archives demo-lock.mjs built, which are named after their content.
+const files = new URL(import.meta.url).searchParams;
+
+/**
+ * The URL of an archive the page named.
+ * @param {string} name - Which archive.
+ * @returns {string} Its URL.
+ */
+function file(name) {
+  const url = files.get(name);
+  if (url === null) {
+    throw new TypeError(`worker.js?${name}= is missing`);
+  }
+  return new URL(url, globalThis.location.href).href;
+}
+
 /**
  * Loads djLint. The page shows its own message when that fails: the error is for the console.
- * @returns {Promise<PyCallable>} The function that formats and lints a template.
+ * @returns {Promise<PyCallable>} demo_worker.run, which formats and lints a template.
  */
 async function loadDjlint() {
   try {
-    // The demo-lock.mjs script builds djLint from the checkout the site is built from, and the
-    // lock file names its dependencies, so they all load at once.
-    const pyodide = await loadPyodide({
-      lockFileURL: new URL("/static/py/pyodide-lock.json", globalThis.location.href).href,
-    });
-    await pyodide.loadPackage("djlint");
+    // The demo-lock.mjs script cuts the standard library down to what djLint and Pyodide import,
+    // and packs djLint, the packages it depends on and demo_worker.py into one archive, which
+    // downloads while Pyodide loads.
+    const [pyodide, packages] = await Promise.all([
+      loadPyodide({ lockFileContents: LOCK, stdLibURL: file("stdlib") }),
+      download(file("packages")),
+    ]);
+    const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
+    pyodide.unpackArchive(packages, "zip", { extractDir: sitePackages });
+    pyodide.runPython("import importlib; importlib.invalidate_caches()");
     /** @type {unknown} */
-    const version = await pyodide.runPythonAsync(`
-from importlib import metadata
-
-metadata.version("djlint")
-`);
-    if (typeof version !== "string") {
-      throw new TypeError("djLint has no version");
-    }
-    answer({ message: version, type: "version" });
-    // The answer goes back as a plain object, with no proxies left to free: a value with no JS
-    // counterpart fails the conversion instead.
-    /** @type {unknown} */
-    const run = await pyodide.runPythonAsync(`
-from js import Object
-from pyodide.ffi import to_js
-
-from djlint.api import format_text, lint_text, load_config
-
-def _djlint_run(html, options):
-    # Every edit is a run of its own, so it gets every warning, not only the
-    # ones this process hasn't printed yet.
-    warnings = []
-    config = load_config(**options.to_py(), on_warning=warnings.append)
-    findings = [finding._asdict() for finding in lint_text(config, html)]
-    return to_js(
-        {"findings": findings, "html": format_text(config, html).rstrip(), "warnings": warnings},
-        create_pyproxies=False,
-        dict_converter=Object.fromEntries,
-    )
-
-_djlint_run
-`);
+    const run = pyodide.pyimport("demo_worker.run");
     if (!(run instanceof pyodide.ffi.PyCallable)) {
-      throw new TypeError("_djlint_run is not callable");
+      throw new TypeError("demo_worker.run is not callable");
     }
     return run;
   } catch (e) {
@@ -102,7 +135,12 @@ globalThis.addEventListener(
   ({ data: { html, id, options } }) => {
     try {
       /** @type {unknown} */
-      const result = run(html, options);
+      const output = run(html, JSON.stringify(options));
+      if (typeof output !== "string") {
+        throw new TypeError("djLint answered with no JSON");
+      }
+      /** @type {unknown} */
+      const result = JSON.parse(output);
       if (!isResult(result)) {
         throw new TypeError("djLint's answer lacks a field");
       }

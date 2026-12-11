@@ -1,6 +1,6 @@
 [project]
 name = "djlint"
-version = "1.54.2"
+version = "1.54.8"
 description = "HTML template linter and formatter (Django, Jinja, Twig, Nunjucks, Handlebars, Mustache, Liquid, Go templates, Angular, Tera, Askama, Mako)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -74,8 +74,8 @@ dev = [
   "covdefaults==2.3.0",
   "pytest-cov==7.1.0",
   "ruff==0.17.6",
-  "types-pyyaml==6.0.12.20261122",
-  "types-regex==2026.11.19.20261122",
+  "types-pyyaml==6.0.12.20261206",
+  "types-regex==2026.12.6.20261207",
   { include-group = "test" },
 ]
 test = [
@@ -86,7 +86,7 @@ test = [
   "pytest-xdist==3.8",
 ]
 test-ci = [
-  "pytest-github-actions-annotate-failures==0.4.2",
+  "pytest-github-actions-annotate-failures==0.4.3",
   { include-group = "test" },
 ]
 
@@ -120,8 +120,8 @@ dependencies = [
   "jsbeautifier==2.0.3",
   "json5==0.17.3",
   "mypy==2.4.1",
-  "types-pyyaml==6.0.12.20261122",
-  "types-regex==2026.11.19.20261122",
+  "types-pyyaml==6.0.12.20261206",
+  "types-regex==2026.12.6.20261207",
 ]
 enable-by-default = false
 exclude = ["src/djlint/__init__.py", "src/djlint/__main__.py"]
