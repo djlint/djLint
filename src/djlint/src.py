@@ -72,12 +72,17 @@ def _exclude_match(config: Config, filepath: Path, root: Path) -> bool:
     return False
 
 
+def _path_is_excluded(config: Config, filepath: Path, root: Path) -> bool:
+    return _exclude_match(config, filepath, root) or (
+        config.use_gitignore and _gitignore_match(config, filepath)
+    )
+
+
 def is_excluded(config: Config, filepath: Path, root: Path | None = None) -> bool:
     """Check whether the configuration leaves a file out, by its path alone."""
     # Both, for a symlink in an excluded folder and for a root behind a symlink.
     return any(
-        _exclude_match(config, path, root or config.project_root)
-        or (config.use_gitignore and _gitignore_match(config, path))
+        _path_is_excluded(config, path, root or config.project_root)
         for path in (Path(os.path.normpath(filepath.absolute())), filepath.resolve())
     )
 
@@ -97,6 +102,12 @@ def get_src(src: Iterable[Path], config: Config) -> SrcFiles:
         normalized_item = item.resolve()
 
         if normalized_item.is_file():
+            original_path = Path(os.path.normpath(item.absolute()))
+            if original_path != normalized_item and _path_is_excluded(
+                config, original_path, config.project_root
+            ):
+                excluded = True
+                continue
             candidates: Iterable[Path] = (normalized_item,)
             exclude_root = config.project_root
         else:

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- An explicitly named symlink is now skipped if its path matches an exclusion, even if its target is not excluded. This applies to `exclude`, `extend_exclude`, and `.gitignore` when enabled.
+
 ## [1.54.8] - 2026-12-09
 
 ### Bug fixes
