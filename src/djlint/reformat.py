@@ -5,7 +5,6 @@ Much code is borrowed from https://github.com/rareyman/HTMLBeautify, many thanks
 
 from __future__ import annotations
 
-import difflib
 from typing import TYPE_CHECKING
 
 from djlint.formatter.attribute_values import format_attribute_values
@@ -110,6 +109,11 @@ def reformat_string(
 ) -> tuple[dict[str, tuple[str, ...]], str]:
     """Reformat an html string."""
     beautified_code = formatter(config, rawcode)
+    # Most templates come out unchanged, and they don't need difflib.
+    if beautified_code == rawcode:
+        return {filename: ()}, beautified_code
+
+    import difflib  # noqa: PLC0415
 
     return {
         filename: tuple(difflib.unified_diff(rawcode.splitlines(), beautified_code.splitlines()))

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -147,6 +146,8 @@ def build_output(error: Mapping[str, Iterable[LintError]], config: Config) -> in
     filename = build_relative_path(next(iter(error)), config.project_root)
 
     if "{filename}" not in config.linter_output_format and not config.stdin:  # noqa: RUF027
+        import shutil  # noqa: PLC0415
+
         width, _ = shutil.get_terminal_size()
         echo(style(f"\n{filename}\n", fg="green", bold=True) + style("─" * (width - 1), dim=True))
 
@@ -179,6 +180,8 @@ def build_check_output(errors: Mapping[str, Sequence[str]], config: Config) -> i
         return 0
 
     if not config.quiet and bool(next(iter(errors.values()))):
+        import shutil  # noqa: PLC0415
+
         colors: dict[str, dict[str, Any]] = {
             "-": {"fg": "yellow"},
             "+": {"fg": "green"},
@@ -225,6 +228,8 @@ def build_stats_output(
     codes = tuple(code["code"] for error in errors if error for code in next(iter(error.values())))
 
     messages = {rule["rule"]["name"]: rule["rule"]["message"] for rule in config.linter_rules}
+
+    import shutil  # noqa: PLC0415
 
     err = report_on_stderr(config)
     echo(err=err)
