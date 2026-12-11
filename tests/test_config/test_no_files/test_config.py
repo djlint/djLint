@@ -5,7 +5,10 @@ uv run pytest tests/test_config/test_no_files/test_config.py
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
+
+import pytest
 
 from djlint._cli import main as djlint  # noqa: PLC2701
 
@@ -38,6 +41,30 @@ def test_explicit_file_excluded_by_config(runner: CliRunner, tmp_path: Path) -> 
 
     assert result.exit_code == 0
     assert "No files to check!" in result.stderr
+    assert "skipped by the configuration" in result.stderr
+    assert template.read_text(encoding="utf-8") == UNFORMATTED
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs symlinks")  # pragma: win32 no cover
+@pytest.mark.parametrize("use_gitignore", [False, True])
+def test_explicit_symlink_excluded_by_its_path(
+    runner: CliRunner, tmp_path: Path, *, use_gitignore: bool
+) -> None:
+    if use_gitignore:
+        _project(tmp_path, "use_gitignore = true\n")
+        (tmp_path / ".gitignore").write_text("/excluded/\n", encoding="utf-8")
+    else:
+        _project(tmp_path, 'extend_exclude = "/excluded/"\n')
+    template = tmp_path / "a.html"
+    template.write_text(UNFORMATTED, encoding="utf-8")
+    excluded = tmp_path / "excluded"
+    excluded.mkdir()
+    link = excluded / template.name
+    link.symlink_to(template)
+
+    result = runner.invoke(djlint, (str(link), "--reformat"))
+
+    assert result.exit_code == 0
     assert "skipped by the configuration" in result.stderr
     assert template.read_text(encoding="utf-8") == UNFORMATTED
 
