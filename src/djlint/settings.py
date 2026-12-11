@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import copy
-import json
-import tomllib
 from functools import cache
 from itertools import chain
 from pathlib import Path
@@ -72,6 +70,8 @@ def _sets_djlint(pyproject: Path) -> bool:
     be read, or that isn't a table, does, so that its error is what the run
     reports, rather than the settings of a folder above it.
     """
+    import tomllib  # noqa: PLC0415
+
     try:
         settings = load_pyproject_config(pyproject)
     except (AttributeError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
@@ -413,17 +413,23 @@ def editorconfig_for(
 
 def load_pyproject_config(filepath: Path) -> Any:
     """Load djlint config from pyproject.toml."""
+    import tomllib  # noqa: PLC0415
+
     data = tomllib.loads(filepath.read_text(encoding="utf-8"))
     return data.get("tool", {}).get("djlint", {})
 
 
 def load_djlint_toml_config(filepath: Path) -> dict[str, Any]:
     """Load djlint config from djlint.toml."""
+    import tomllib  # noqa: PLC0415
+
     return tomllib.loads(filepath.read_text(encoding="utf-8"))
 
 
 def load_djlintrc_config(filepath: Path) -> Any:
     """Load djlint config from .djlintrc."""
+    import json  # noqa: PLC0415
+
     return json.loads(filepath.read_bytes())
 
 
@@ -1840,6 +1846,8 @@ class Config:
                     pass
                 else:
                     if key in djlint_settings:
+                        import json  # noqa: PLC0415
+
                         report(
                             f"{key} in {setting_sources[key]} should be the number {number},"
                             f" not the text {json.dumps(value)}."
@@ -1862,6 +1870,8 @@ class Config:
             if isinstance(value, bool):
                 return value
             if isinstance(value, str) and (text := value.strip().lower()) in {"true", "false"}:
+                import json  # noqa: PLC0415
+
                 report(
                     f"{key} in {setting_sources[key]} should be {text},"
                     f" not the text {json.dumps(value)}."

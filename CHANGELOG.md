@@ -4,6 +4,57 @@
 
 ## [Unreleased]
 
+## [1.54.8] - 2026-12-09
+
+### Bug fixes
+
+- When the formatter spreads a tag's attributes over lines, it no longer breaks a `style` value at the semicolon that ends a character reference such as `&quot;` or `&#39;`. That break put line breaks into CSS strings written with those references and could drop the semicolon between two declarations. A string written with `&quot;` or `&#39;` is now kept whole, as one written with quotes is.
+
+## [1.54.7] - 2026-12-08
+
+### Bug fixes
+
+- The formatter no longer breaks a `sizes` value at a comma inside template code in braces, such as Mako's `${width | n,css_sizes}`, which 1.54.6 started doing. A `style` value no longer breaks at a semicolon inside such code either.
+
+## [1.54.6] - 2026-12-08
+
+### Bug fixes
+
+- When the formatter spreads a tag's attributes over lines, it breaks a `sizes` value only between its sizes and a `style` value only between its declarations. The comma in `max(125vw, calc(125vh * 2))` no longer starts a new line, and neither does a semicolon in a CSS string or in `url(data:image/png;base64,...)`, where the line break broke the CSS. Each size in `sizes` now gets its own line, where one such as `50em` used to share a line with the next.
+
+## [1.54.5] - 2026-12-03
+
+### Bug fixes
+
+- In a template tag written over several lines, the lines after a nested list, dict or call go back to its level even when the line that closes it starts with something else, as `"c"],` does. They used to stay a level deeper.
+
+## [1.54.4] - 2026-12-03
+
+### Packaging
+
+- The npm packages come with regex 2026.11.30 instead of 2026.11.25. Since 2026.11.23, regex searched three to four times slower with some case-insensitive patterns, such as an alternation where one branch has letters and another has none.
+- The npm packages are about a quarter smaller, 13.6 MiB instead of 18 MiB for Windows x64. Their Python leaves out the profilers, pydoc and other command-line tools that no code imports, and the test suites of the bundled dependencies. Its modules come without comments and docstrings, as under `python -OO`, and the packages are compressed with Zopfli.
+
+## [1.54.3] - 2026-12-02
+
+### Performance
+
+- A `--lint` or `--check` run that finds nothing to change loads about 20 fewer Python modules. For example, djLint loads difflib only when it has a diff to print, and a JSON or TOML parser only to read a config file in that format.
+
+### Packaging
+
+- The npm package comes with Python from python-build-standalone 20261124, which updates expat to 2.11.0 and zstd to 1.6.0.
+
+## [1.54.2] - 2026-11-26
+
+### Packaging
+
+- The npm package runs djLint on Python 3.15.2 instead of 3.14.10, from python-build-standalone 20261123, which updates libffi to 3.8.1.
+
+## [1.54.1] - 2026-11-26
+
+This version never reached PyPI or npm: its release build failed. 1.54.2 carries its changes.
+
 ## [1.54.0] - 2026-11-18
 
 ### Packaging

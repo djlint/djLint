@@ -5,7 +5,7 @@ description: "Používejte djLint ve svém editoru a spouštějte ho pomocí pr
 
 Ať používáte jakýkoli editor, nainstalujte djLint tam, kde ho editor najde, ideálně do virtuálního prostředí projektu, a editor spouštějte z něj, nebo ho nasměrujte na `djlint` z tohoto prostředí. Editor pak spouští verzi, kterou má váš projekt zafixovanou, se stejnými výsledky jako váš hook pre-commit nebo CI.
 
-Pokud projekt instaluje djLint přes [npm](/cs/docs/getting-started/#instalace), jeho příkaz je v projektu `node_modules/.bin/djlint`, na Windows `node_modules\.bin\djlint.cmd`. Kde editor níže spouští `djlint`, zadejte mu tuto cestu. Rozšíření pro VS Code a Zed ho najdou sama.
+Pokud projekt instaluje djLint přes [npm](/cs/docs/getting-started/#instalace), jeho příkaz je v projektu `node_modules/.bin/djlint`, na Windows `node_modules/.bin/djlint.cmd`. Vydání djLint na npm starší než 1.54.0 ho nemají. Kde editor níže spouští `djlint`, zadejte mu tuto cestu. Cesta je relativní: pokud editor spouští djLint z jiné složky než té s `node_modules`, zadejte plnou cestu. Rozšíření pro VS Code a Zed ho najdou sama.
 
 ## Visual Studio Code
 
@@ -15,20 +15,7 @@ Jeho [README](https://github.com/djlint/djlint-vscode#readme) popisuje nastaven�
 
 ## Zed
 
-[Rozšíření djLint](https://github.com/djlint/djlint-zed) spouští [jazykový server](#jazykovy-server) v HTML a v jazycích šablonových rozšíření, například Django, Jinja a Twig. V registru rozšíření Zedu zatím není, proto ho nainstalujte jako vývojové rozšíření (dev extension):
-
-1. Nainstalujte Rust přes [rustup](https://rustup.rs), Zed s ním rozšíření sestavuje a sám si přidá cíl `wasm32-wasip2`. S Rustem odjinud, například z Homebrew nebo Nixu, ho přidejte sami.
-1. Naklonujte rozšíření:
-
-   ```bash
-   git clone https://github.com/djlint/djlint-zed
-   ```
-
-1. V Zedu otevřete paletu příkazů (`cmd-shift-p` na macOS, jinde `ctrl-shift-p`), spusťte **zed: install dev extension** a vyberte naklonovanou složku `djlint-zed`.
-
-Aktualizace: ve složce spusťte `git pull` a potom **zed: rebuild dev extension**.
-
-Potřebuje djLint 1.49 nebo novější v PATH nebo nainstalovaný v projektu přes npm, nebo [uv](https://docs.astral.sh/uv/), které djLint spustí bez instalace. Jeho [README](https://github.com/djlint/djlint-zed#readme) ukazuje, jak ho nastavit jako formátovač jazyka, a popisuje jeho nastavení.
+[Rozšíření djLint](https://github.com/djlint/djlint-zed) spouští [jazykový server](#jazykovy-server) v HTML a v jazycích šablonových rozšíření, například Django, Jinja a Twig. V registru rozšíření Zedu zatím není. Jeho [README](https://github.com/djlint/djlint-zed#readme) popisuje, jak ho nainstalovat jako vývojové rozšíření (dev extension), který djLint spouští a jak ho nastavit.
 
 ## Neovim
 
@@ -45,7 +32,17 @@ vim.filetype.add({
 
 ### Vestavěný klient LSP (doporučeno)
 
-Neovim 0.11 nebo novější umí komunikovat s [jazykovým serverem](#jazykovy-server) djLint přímo, bez pluginu. Získáte tak nálezy už během psaní, s podtrženými úseky, a formátování pomocí `vim.lsp.buf.format()`:
+Neovim 0.11 nebo novější umí komunikovat s [jazykovým serverem](#jazykovy-server) djLint přímo, bez pluginu. Získáte tak nálezy už během psaní, s podtrženými úseky, a formátování pomocí `vim.lsp.buf.format()`.
+
+[nvim-lspconfig](https://github.com/neovim/nvim-lspconfig) od v2.13.0 obsahuje konfiguraci djLint, takže s ním stačí jeden řádek:
+
+```lua
+vim.lsp.enable("djlint")
+```
+
+Pro djLint nainstalovaný v projektu přes npm dejte před tento řádek `vim.lsp.config("djlint", { cmd = { "node_modules/.bin/djlint", "--lsp" } })`, na Windows s `"node_modules/.bin/djlint.cmd"`.
+
+Bez nvim-lspconfig nebo s jeho starší verzí si konfiguraci nadefinujte sami:
 
 ```lua
 vim.lsp.config("djlint", {
@@ -59,7 +56,7 @@ vim.lsp.config("djlint", {
 vim.lsp.enable("djlint")
 ```
 
-Chcete-li formátovat při ukládání, přidejte do stejné konfigurace:
+Ani v jednom případě Neovim sám při ukládání neformátuje. Pokud to chcete, přidejte do konfigurace ještě:
 
 ```lua
 local group = vim.api.nvim_create_augroup("djlint_format", {})
@@ -211,6 +208,12 @@ Eglot, který je součástí Emacsu 29 a novějšího:
 ```
 
 Pak v šabloně spusťte `M-x eglot`. Příkaz `eglot-format-buffer` ji naformátuje. `html-mode`, `mhtml-mode` a `web-mode` žádný šablonovací jazyk neurčují, proto se v nich profil bere z [konfigurace](/cs/docs/configuration/#profile) projektu.
+
+## Agenti pro programování
+
+[Pluginy djLint](https://github.com/djlint/agent-plugins) předávají agentům Claude Code, Codex, GitHub Copilot CLI, Gemini CLI a OpenCode nálezy v šablonách, které upravují, aby je agent opravil dřív, než bude pokračovat. Jejich [README](https://github.com/djlint/agent-plugins#readme) popisuje, jak je v jednotlivých agentech nainstalovat a aktualizovat a jak nastavit Crush, Aider a agenty, kteří čtou Agent Skills.
+
+Agent, který pracuje ve vašem editoru, například agenti Cursoru, Windsurfu nebo Zedu nebo Copilot ve VS Code, místo toho vidí nálezy rozšíření djLint v editoru.
 
 ## Jazykový server
 

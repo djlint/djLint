@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from djlint.reformat import formatter
-from tests.conftest import printer
+from tests.conftest import config_builder, printer
 
 if TYPE_CHECKING:
     from djlint.settings import Config
@@ -73,6 +73,59 @@ test_data = [
             '       required="true" />\n'
         ),
         id="long_attributes",
+    ),
+    pytest.param(
+        (
+            '<img srcset="a.jpg 480w"\n'
+            '     sizes="(min-width: 600px) 50em, max(125vw, calc(125vh * 1920 / 1490))"\n'
+            '     alt="">\n'
+            """<img srcset="it's.jpg 1x, don't.jpg 2x" sizes="max(100vw /* ) */, 200px), 100vw" alt="">\n"""
+            '<div class="something long enough to spread the attributes over lines"'
+            " style=\"background: url(data:image/png;base64,AAAA); content: 'a;b'\"></div>\n"
+            '<img class="something long enough to spread the attributes over lines"'
+            ' sizes="${width | n,css_sizes}, 100vw" style="color: ${x; y}" alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"'
+            """ sizes="${{'a': {'b': 1}}['a']['b'] | n,h}, 100vw\""""
+            ' style="background:url(/a}b;c.png);color:red" alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"'
+            """ srcset="{{ f('a w, ${') }}'}' 1x, b.png 2x" alt="">\n"""
+            '<div class="something long enough to spread the attributes over lines"'
+            ' style="font-family: &quot;A;B&quot;, serif; content: &#39;x;y&#39;; color: red"></div>\n'
+        ),
+        (
+            '<img srcset="a.jpg 480w"\n'
+            '     sizes="(min-width: 600px) 50em,\n'
+            '            max(125vw, calc(125vh * 1920 / 1490))"\n'
+            '     alt="">\n'
+            """<img srcset="it's.jpg 1x,\n"""
+            """             don't.jpg 2x"\n"""
+            '     sizes="max(100vw /* ) */, 200px),\n'
+            '            100vw"\n'
+            '     alt="">\n'
+            '<div class="something long enough to spread the attributes over lines"\n'
+            '     style="background: url(data:image/png;base64,AAAA);\n'
+            "            content: 'a;b'\"></div>\n"
+            '<img class="something long enough to spread the attributes over lines"\n'
+            '     sizes="${width | n,css_sizes},\n'
+            '            100vw"\n'
+            '     style="color: ${x; y}"\n'
+            '     alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"\n'
+            """     sizes="${{'a': {'b': 1}}['a']['b'] | n,h},\n"""
+            '            100vw"\n'
+            '     style="background:url(/a}b;c.png);\n'
+            '            color:red"\n'
+            '     alt="">\n'
+            '<img class="something long enough to spread the attributes over lines"\n'
+            """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
+            '             b.png 2x"\n'
+            '     alt="">\n'
+            '<div class="something long enough to spread the attributes over lines"\n'
+            '     style="font-family: &quot;A;B&quot;, serif;\n'
+            "            content: &#39;x;y&#39;;\n"
+            '            color: red"></div>\n'
+        ),
+        id="sizes and style split only between their entries",
     ),
     pytest.param(
         (
@@ -1226,3 +1279,25 @@ def test_a_value_holding_a_double_quote_keeps_its_single_ones(basic_config: Conf
     source = "<div title='he said \"hi\"'>t</div>\n"
 
     assert formatter(basic_config, source) == source
+
+
+@pytest.mark.parametrize(
+    "declarations",
+    [
+        pytest.param("content: 'a&#92;&apos;;b'", id="encoded backslash, encoded quote"),
+        pytest.param(r"content: 'a\&#92;'", id="literal and encoded backslash"),
+    ],
+)
+def test_character_references_escape_as_the_characters_they_name(declarations: str) -> None:
+    config = config_builder({"no_entity_formatting": True})
+    source = (
+        '<div class="something long enough to spread the attributes over lines"'
+        f" style=\"{declarations}; font-family: 'x;y'; color: red\"></div>\n"
+    )
+
+    assert formatter(config, source) == (
+        '<div class="something long enough to spread the attributes over lines"\n'
+        f'     style="{declarations};\n'
+        "            font-family: 'x;y';\n"
+        '            color: red"></div>\n'
+    )

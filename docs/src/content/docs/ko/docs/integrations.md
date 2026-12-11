@@ -5,7 +5,7 @@ description: "에디터에서 djLint를 사용하고 pre-commit으로 실행하�
 
 어떤 에디터를 쓰든 djLint는 에디터가 찾을 수 있는 곳, 가급적 프로젝트의 가상 환경에 설치하고, 에디터를 그 환경에서 시작하거나 에디터가 그 환경의 `djlint`를 가리키도록 하세요. 그러면 에디터가 프로젝트에 고정된 버전을 실행하므로 pre-commit 훅이나 CI와 같은 결과를 얻을 수 있습니다.
 
-프로젝트에서 djLint를 [npm](/ko/docs/getting-started/#설치)으로 설치한다면, 명령은 프로젝트 안의 `node_modules/.bin/djlint`이고 Windows에서는 `node_modules\.bin\djlint.cmd`입니다. 아래 에디터에서 `djlint`를 실행하는 곳에 이 경로를 지정하세요. VS Code와 Zed 확장은 알아서 찾습니다.
+프로젝트에서 djLint를 [npm](/ko/docs/getting-started/#설치)으로 설치한다면, 명령은 프로젝트 안의 `node_modules/.bin/djlint`이고 Windows에서는 `node_modules/.bin/djlint.cmd`입니다. npm에 올라온 djLint 1.54.0 이전 릴리스에는 이 명령이 없습니다. 아래 에디터에서 `djlint`를 실행하는 곳에 이 경로를 지정하세요. 상대 경로이므로, 에디터가 `node_modules`가 있는 폴더가 아닌 곳에서 djLint를 실행한다면 전체 경로를 지정하세요. VS Code와 Zed 확장은 알아서 찾습니다.
 
 ## Visual Studio Code
 
@@ -15,20 +15,7 @@ Visual Studio Marketplace에서 [djLint 확장](https://marketplace.visualstudio
 
 ## Zed
 
-[djLint 확장](https://github.com/djlint/djlint-zed)은 HTML과 Django, Jinja, Twig 같은 템플릿 확장의 언어에서 [언어 서버](#언어-서버)를 실행합니다. 아직 Zed 확장 레지스트리에 없으므로 개발 확장으로 설치하세요.
-
-1. [rustup](https://rustup.rs)으로 Rust를 설치합니다. Zed는 Rust로 확장을 빌드하고 `wasm32-wasip2` 타깃도 직접 추가합니다. Homebrew나 Nix 등 다른 방법으로 설치한 Rust라면 이 타깃을 직접 추가하세요.
-1. 확장을 클론합니다:
-
-   ```bash
-   git clone https://github.com/djlint/djlint-zed
-   ```
-
-1. Zed에서 명령 팔레트를 열고(macOS는 `cmd-shift-p`, 그 밖에는 `ctrl-shift-p`) **zed: install dev extension**을 실행한 뒤 클론한 `djlint-zed` 폴더를 고릅니다.
-
-업데이트하려면 그 폴더에서 `git pull`을 실행한 다음 **zed: rebuild dev extension**을 실행하세요.
-
-PATH에 있거나 프로젝트에 npm으로 설치한 djLint 1.49 이상이 있거나, djLint를 설치 없이 실행하는 [uv](https://docs.astral.sh/uv/)가 있어야 합니다. 언어의 포매터로 지정하는 방법과 설정은 [README](https://github.com/djlint/djlint-zed#readme)에서 설명합니다.
+[djLint 확장](https://github.com/djlint/djlint-zed)은 HTML과 Django, Jinja, Twig 같은 템플릿 확장의 언어에서 [언어 서버](#언어-서버)를 실행합니다. 아직 Zed 확장 레지스트리에는 없습니다. 개발 확장으로 설치하는 방법, 어떤 djLint를 실행하는지, 설정 방법은 [README](https://github.com/djlint/djlint-zed#readme)에서 설명합니다.
 
 ## Neovim
 
@@ -47,6 +34,16 @@ vim.filetype.add({
 
 Neovim 0.11 이상은 플러그인 없이 djLint의 [언어 서버](#언어-서버)와 직접 통신할 수 있습니다. 입력하는 동안 범위에 밑줄이 그어진 검사 결과를 받을 수 있고, `vim.lsp.buf.format()`으로 포맷할 수 있습니다.
 
+v2.13.0 이상의 [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig)에 djLint 구성이 들어 있으므로, 이를 쓰면 한 줄로 충분합니다.
+
+```lua
+vim.lsp.enable("djlint")
+```
+
+프로젝트에 npm으로 djLint를 설치했다면 이 줄 앞에 `vim.lsp.config("djlint", { cmd = { "node_modules/.bin/djlint", "--lsp" } })`를 넣으세요(Windows에서는 `"node_modules/.bin/djlint.cmd"`).
+
+nvim-lspconfig 없이 쓰거나 이전 버전이라면 구성을 직접 정의하세요.
+
 ```lua
 vim.lsp.config("djlint", {
   cmd = { "djlint", "--lsp" },
@@ -59,7 +56,7 @@ vim.lsp.config("djlint", {
 vim.lsp.enable("djlint")
 ```
 
-저장할 때 포맷하려면 같은 구성에 다음을 추가합니다.
+어느 쪽이든 Neovim은 저장할 때 스스로 포맷하지 않습니다. 저장할 때 포맷하려면 구성에 다음도 추가합니다.
 
 ```lua
 local group = vim.api.nvim_create_augroup("djlint_format", {})
@@ -211,6 +208,12 @@ Emacs 29 이상에 포함된 Eglot에서는 다음과 같이 합니다.
 ```
 
 그런 다음 템플릿에서 `M-x eglot`을 실행합니다. `eglot-format-buffer`로 템플릿을 포맷할 수 있습니다. `html-mode`, `mhtml-mode`, `web-mode`는 템플릿 언어를 알려 주지 않으므로, 이 모드에서는 프로필이 프로젝트 [구성](/ko/docs/configuration/#profile)에서 정해집니다.
+
+## 코딩 에이전트
+
+[djLint 플러그인](https://github.com/djlint/agent-plugins)은 Claude Code, Codex, GitHub Copilot CLI, Gemini CLI, OpenCode가 편집하는 템플릿의 검사 결과를 에이전트에게 전달해, 다음 작업으로 넘어가기 전에 고치게 합니다. 각 에이전트에 설치하고 업데이트하는 방법과 Crush, Aider, Agent Skills를 읽는 에이전트를 설정하는 방법은 [README](https://github.com/djlint/agent-plugins#readme)에서 설명합니다.
+
+Cursor, Windsurf, Zed의 에이전트나 VS Code의 Copilot처럼 에디터 안에서 동작하는 에이전트는 대신 에디터의 djLint 확장이 보여 주는 검사 결과를 봅니다.
 
 ## 언어 서버
 

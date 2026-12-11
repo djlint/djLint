@@ -5,7 +5,7 @@ description: "djLint in Ihrem Editor verwenden und mit pre-commit ausführen."
 
 Egal welchen Editor Sie verwenden: Installieren Sie djLint dort, wo der Editor es findet, am besten in der virtuellen Umgebung des Projekts, und starten Sie den Editor von dort aus oder verweisen Sie ihn auf das `djlint` dieser Umgebung. So führt der Editor die Version aus, die Ihr Projekt festlegt, mit denselben Ergebnissen wie Ihr pre-commit-Hook oder Ihre CI.
 
-Installiert das Projekt djLint mit [npm](/de/docs/getting-started/#installation), ist sein Befehl `node_modules/.bin/djlint` im Projekt, unter Windows `node_modules\.bin\djlint.cmd`. Wo ein Editor unten `djlint` ausführt, geben Sie ihm diesen Pfad an. Die Erweiterungen für VS Code und Zed finden ihn von selbst.
+Installiert das Projekt djLint mit [npm](/de/docs/getting-started/#installation), ist sein Befehl `node_modules/.bin/djlint` im Projekt, unter Windows `node_modules/.bin/djlint.cmd`. djLint-Versionen auf npm vor 1.54.0 haben ihn nicht. Wo ein Editor unten `djlint` ausführt, geben Sie ihm diesen Pfad an. Der Pfad ist relativ: Startet der Editor djLint aus einem anderen Ordner als dem mit `node_modules`, geben Sie den vollständigen Pfad an. Die Erweiterungen für VS Code und Zed finden ihn von selbst.
 
 ## Visual Studio Code
 
@@ -15,20 +15,7 @@ Das [README](https://github.com/djlint/djlint-vscode#readme) der Erweiterung bes
 
 ## Zed
 
-Die [djLint-Erweiterung](https://github.com/djlint/djlint-zed) führt den [Sprachserver](#sprachserver) in HTML und in den Sprachen der Template-Erweiterungen aus, etwa Django, Jinja und Twig. Sie ist noch nicht in der Erweiterungsliste von Zed, installieren Sie sie daher als Dev-Erweiterung:
-
-1. Installieren Sie Rust über [rustup](https://rustup.rs), Zed baut die Erweiterung damit und fügt das Target `wasm32-wasip2` selbst hinzu. Mit einem Rust aus anderer Quelle, etwa Homebrew oder Nix, fügen Sie es selbst hinzu.
-1. Klonen Sie die Erweiterung:
-
-   ```bash
-   git clone https://github.com/djlint/djlint-zed
-   ```
-
-1. Öffnen Sie in Zed die Befehlspalette (`cmd-shift-p` auf macOS, sonst `ctrl-shift-p`), führen Sie **zed: install dev extension** aus und wählen Sie den geklonten Ordner `djlint-zed`.
-
-Zum Aktualisieren führen Sie in diesem Ordner `git pull` aus und danach **zed: rebuild dev extension**.
-
-Sie braucht djLint 1.49 oder neuer im PATH oder mit npm im Projekt installiert, oder [uv](https://docs.astral.sh/uv/), das djLint ohne Installation ausführt. Ihr [README](https://github.com/djlint/djlint-zed#readme) zeigt, wie Sie sie als Formatter einer Sprache festlegen, und beschreibt ihre Einstellungen.
+Die [djLint-Erweiterung](https://github.com/djlint/djlint-zed) führt den [Sprachserver](#sprachserver) in HTML und in den Sprachen der Template-Erweiterungen aus, etwa Django, Jinja und Twig. Sie ist noch nicht in der Erweiterungsliste von Zed. Ihr [README](https://github.com/djlint/djlint-zed#readme) beschreibt, wie Sie sie als Dev-Erweiterung installieren, welches djLint sie ausführt und wie Sie sie einrichten.
 
 ## Neovim
 
@@ -45,7 +32,17 @@ vim.filetype.add({
 
 ### Integrierter LSP-Client (empfohlen)
 
-Neovim 0.11 oder neuer kann ohne Plug-in direkt mit dem [Sprachserver](#sprachserver) von djLint kommunizieren. Damit erhalten Sie Befunde schon während der Eingabe, mit unterstrichenen Bereichen, und zum Formatieren `vim.lsp.buf.format()`:
+Neovim 0.11 oder neuer kann ohne Plug-in direkt mit dem [Sprachserver](#sprachserver) von djLint kommunizieren. Damit erhalten Sie Befunde schon während der Eingabe, mit unterstrichenen Bereichen, und zum Formatieren `vim.lsp.buf.format()`.
+
+[nvim-lspconfig](https://github.com/neovim/nvim-lspconfig) ab v2.13.0 bringt die Konfiguration für djLint mit, damit genügt eine Zeile:
+
+```lua
+vim.lsp.enable("djlint")
+```
+
+Für djLint, das im Projekt mit npm installiert ist, setzen Sie `vim.lsp.config("djlint", { cmd = { "node_modules/.bin/djlint", "--lsp" } })` vor diese Zeile, unter Windows mit `"node_modules/.bin/djlint.cmd"`.
+
+Ohne nvim-lspconfig oder mit einer älteren Version definieren Sie die Konfiguration selbst:
 
 ```lua
 vim.lsp.config("djlint", {
@@ -59,7 +56,7 @@ vim.lsp.config("djlint", {
 vim.lsp.enable("djlint")
 ```
 
-Um beim Speichern zu formatieren, ergänzen Sie dieselbe Konfiguration um Folgendes:
+In beiden Fällen formatiert Neovim beim Speichern nicht von selbst. Dafür ergänzen Sie Ihre Konfiguration um Folgendes:
 
 ```lua
 local group = vim.api.nvim_create_augroup("djlint_format", {})
@@ -211,6 +208,12 @@ Eglot, das ab Emacs 29 mitgeliefert wird:
 ```
 
 Führen Sie dann in einem Template `M-x eglot` aus. `eglot-format-buffer` formatiert es. `html-mode`, `mhtml-mode` und `web-mode` nennen keine Template-Sprache, daher kommt das Profil dort aus der [Konfiguration](/de/docs/configuration/#profile) des Projekts.
+
+## Coding-Agenten
+
+Die [djLint-Plug-ins](https://github.com/djlint/agent-plugins) geben Claude Code, Codex, GitHub Copilot CLI, Gemini CLI und OpenCode die Befunde zu den Templates, die sie bearbeiten, damit der Agent sie behebt, bevor er weitermacht. Ihr [README](https://github.com/djlint/agent-plugins#readme) beschreibt, wie Sie sie in jedem Agenten installieren und aktualisieren und wie Sie Crush, Aider und die Agenten einrichten, die Agent Skills lesen.
+
+Ein Agent, der in Ihrem Editor arbeitet, etwa der von Cursor, Windsurf oder Zed oder Copilot in VS Code, sieht stattdessen die Befunde der djLint-Erweiterung des Editors.
 
 ## Sprachserver
 

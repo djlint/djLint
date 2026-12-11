@@ -5,7 +5,7 @@ description: "在编辑器中使用 djLint，并通过 pre-commit 运行它。"
 
 无论使用哪种编辑器，都请把 djLint 安装在编辑器能找到的位置，最好是项目的虚拟环境中，然后从该环境启动编辑器，或者让编辑器指向该环境中的 `djlint`。这样，编辑器运行的就是项目锁定的版本，结果与 pre-commit 钩子或 CI 中的一致。
 
-如果项目用 [npm](/zh/docs/getting-started/#安装) 安装 djLint，它的命令是项目中的 `node_modules/.bin/djlint`，在 Windows 上是 `node_modules\.bin\djlint.cmd`。下面的编辑器中运行 `djlint` 的地方，请填写这个路径。VS Code 和 Zed 的扩展会自己找到它。
+如果项目用 [npm](/zh/docs/getting-started/#安装) 安装 djLint，它的命令是项目中的 `node_modules/.bin/djlint`，在 Windows 上是 `node_modules/.bin/djlint.cmd`。npm 上 1.54.0 之前的 djLint 版本没有这个命令。下面的编辑器中运行 `djlint` 的地方，请填写这个路径。这是相对路径：如果编辑器不是在包含 `node_modules` 的目录中运行 djLint，请填写完整路径。VS Code 和 Zed 的扩展会自己找到它。
 
 ## Visual Studio Code
 
@@ -15,20 +15,7 @@ description: "在编辑器中使用 djLint，并通过 pre-commit 运行它。"
 
 ## Zed
 
-[djLint 扩展](https://github.com/djlint/djlint-zed)在 HTML 以及 Django、Jinja、Twig 等模板扩展的语言中运行[语言服务器](#语言服务器)。它还没有进入 Zed 的扩展注册表，所以要作为开发扩展安装：
-
-1. 通过 [rustup](https://rustup.rs) 安装 Rust，Zed 用它构建扩展，并会自动添加 `wasm32-wasip2` 目标。如果 Rust 是用 Homebrew 或 Nix 等其他方式安装的，需要自己添加这个目标。
-1. 克隆扩展：
-
-   ```bash
-   git clone https://github.com/djlint/djlint-zed
-   ```
-
-1. 在 Zed 中打开命令面板（macOS 上是 `cmd-shift-p`，其他系统是 `ctrl-shift-p`），运行 **zed: install dev extension**，选择克隆下来的 `djlint-zed` 文件夹。
-
-要更新它，在该文件夹中运行 `git pull`，然后运行 **zed: rebuild dev extension**。
-
-需要 PATH 中或项目里用 npm 安装的 djLint 1.49 或更新版本，或者有 [uv](https://docs.astral.sh/uv/)，它无需安装即可运行 djLint。其 [README](https://github.com/djlint/djlint-zed#readme) 介绍了如何把它设为某个语言的格式化工具，以及它的设置。
+[djLint 扩展](https://github.com/djlint/djlint-zed)在 HTML 以及 Django、Jinja、Twig 等模板扩展的语言中运行[语言服务器](#语言服务器)。它还没有进入 Zed 的扩展注册表。其 [README](https://github.com/djlint/djlint-zed#readme) 介绍了如何把它作为开发扩展安装、它运行的是哪个 djLint，以及如何配置它。
 
 ## Neovim
 
@@ -45,7 +32,17 @@ vim.filetype.add({
 
 ### 内置 LSP 客户端（推荐）
 
-Neovim 0.11 及更高版本可以直接与 djLint 的[语言服务器](#语言服务器)通信，无需任何插件。这样可以在输入时得到检查结果，并带有下划线标出的范围，还能用 `vim.lsp.buf.format()` 格式化：
+Neovim 0.11 及更高版本可以直接与 djLint 的[语言服务器](#语言服务器)通信，无需任何插件。这样可以在输入时得到检查结果，并带有下划线标出的范围，还能用 `vim.lsp.buf.format()` 格式化。
+
+v2.13.0 及更新版本的 [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig) 自带 djLint 的配置，装了它只需一行：
+
+```lua
+vim.lsp.enable("djlint")
+```
+
+如果项目用 npm 安装了 djLint，请在这一行之前加上 `vim.lsp.config("djlint", { cmd = { "node_modules/.bin/djlint", "--lsp" } })`（Windows 上用 `"node_modules/.bin/djlint.cmd"`）。
+
+不用 nvim-lspconfig 或版本较旧时，请自行定义配置：
 
 ```lua
 vim.lsp.config("djlint", {
@@ -59,7 +56,7 @@ vim.lsp.config("djlint", {
 vim.lsp.enable("djlint")
 ```
 
-要在保存时格式化，请在同一配置中添加以下内容：
+无论哪种方式，Neovim 都不会在保存时自动格式化。要在保存时格式化，请在配置中再添加以下内容：
 
 ```lua
 local group = vim.api.nvim_create_augroup("djlint_format", {})
@@ -211,6 +208,12 @@ Helix 本身不会把任何文件当作 `htmldjango` 打开。在 Django 项目�
 ```
 
 然后在模板中运行 `M-x eglot`。`eglot-format-buffer` 可以格式化该模板。`html-mode`、`mhtml-mode` 和 `web-mode` 不表明模板语言，因此在这些模式中，预设来自项目的[配置](/zh/docs/configuration/#profile)。
+
+## 编程智能体
+
+[djLint 插件](https://github.com/djlint/agent-plugins)会把 Claude Code、Codex、GitHub Copilot CLI、Gemini CLI 和 OpenCode 所编辑模板的检查结果交给它们，让智能体在继续下一步之前修复这些问题。其 [README](https://github.com/djlint/agent-plugins#readme) 介绍了如何在各个智能体中安装和更新它们，以及如何配置 Crush、Aider 和读取 Agent Skills 的智能体。
+
+在编辑器中工作的智能体，例如 Cursor、Windsurf 或 Zed 中的智能体，或 VS Code 中的 Copilot，看到的则是编辑器中 djLint 扩展给出的检查结果。
 
 ## 语言服务器
 

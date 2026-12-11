@@ -18,7 +18,7 @@ repos:
           - --fix=lf
       - id: trailing-whitespace
   - repo: https://github.com/thibaudcolas/pre-commit-stylelint
-    rev: 2396e2ed32cb8dda1f2bf1414e2aff8eb47e3f0b # frozen: v18.1.0
+    rev: 15ad78bc9325f6f9490f98a786dc2a1e7d5ffb3e # frozen: v18.2.0
     hooks:
       - id: stylelint
         language: node
@@ -27,16 +27,16 @@ repos:
           - --fix
         additional_dependencies:
           - postcss-html@2.0.1
-          - stylelint@18.1.0
-          - stylelint-config-recess-order@7.10.1
+          - stylelint@18.2.0
+          - stylelint-config-recess-order@7.10.2
           - stylelint-config-standard@41.1.0
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 1066584123cce44a99b4818c2b2c4a7e732ff8e9 # frozen: v1.11.3
+    rev: 26cd0bb1497f53caf41ea4990acfca823d866cef # frozen: v1.11.4
     hooks:
       - id: tombi-format
         exclude: ^uv.lock$
   - repo: https://github.com/oxc-project/mirrors-oxfmt
-    rev: b082b2f0f22aabef0f5cea2bd183dd85c08ba9ca # frozen: v0.79.0
+    rev: e26be6468ac6a11f48ad516fa79f0b839cee3ae3 # frozen: v0.82.0
     hooks:
       - id: oxfmt
         language: node
@@ -45,7 +45,7 @@ repos:
         args:
           - --no-error-on-unmatched-pattern
         additional_dependencies:
-          - oxfmt@0.79.0
+          - oxfmt@0.82.0
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # frozen: v0.17.6
     hooks:
@@ -67,8 +67,10 @@ repos:
           - json5==0.17.3
           - pathspec==1.1.1
           - pytest==9.2.0
-          - types-pyyaml==6.0.12.20261122
-          - types-regex==2026.11.19.20261122
+          - python-minifier==3.4.0
+          - types-pyyaml==6.0.12.20261206
+          - types-regex==2026.12.6.20261207
+          - zopfli==0.4.3
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
     hooks:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -14,6 +13,7 @@ from djlint.formatter.class_attributes import (
     VERBATIM_ATTRIBUTE_NEWLINE,
     decode_class_attribute_newlines,
     restore_verbatim_attribute_newlines,
+    split_css_list,
     split_outside_template_tags,
 )
 from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block, compile_pattern
@@ -28,7 +28,8 @@ _QUOTED_VALUE_PATTERN: Final = compile_pattern(r"\"[^\"]*\"|'[^']*'")
 _UNQUOTED_VALUE_PATTERN: Final = compile_pattern(r"=[ \t]*[^\s\"'=<>]")
 _SPACED_EQUALS_PATTERN: Final = compile_pattern(r"[ ]=|=[ ]")
 
-_SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset", "sizes"))
+_SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset"))
+_CSS_LIST_SEPARATORS: Final = MappingProxyType({"style": ";", "sizes": ","})
 _COLLAPSIBLE_VALUE_ATTRIBUTE_NAMES: Final = frozenset(("class", "style"))
 
 # Jinja's "-" strips the whitespace on that side of a tag, which glues what
@@ -52,25 +53,24 @@ _LAID_OUT_VALUE_PATTERN: Final = compile_pattern(
 
 
 def _laid_out_list_value(lowered_name: str, value: str, join_space: str) -> str:
-    """Write a style or srcset value one part per line, as spreading does.
+    """Write a style, srcset or sizes value one part per line, as spreading does.
 
     Each part is stripped and the empty ones dropped, so `a: 1;` loses its
     trailing ";" and `a 1x,   b 2x` its padding.
     """
-    if lowered_name == "style":
-        return f";{join_space}".join(
-            stripped
-            for part in split_outside_template_tags(value, ";")
-            if (stripped := part.strip())
+
+    def joined(parts: list[str], separator: str) -> str:
+        return f"{separator}{join_space}".join(
+            stripped for part in parts if (stripped := part.strip())
         )
 
     if lowered_name in _SRCSET_ATTRIBUTE_NAMES:
-        for descriptor in ("w", "x"):
-            value = f"{descriptor},{join_space}".join(
-                stripped
-                for part in split_outside_template_tags(value, f"{descriptor},")
-                if (stripped := part.strip())
-            )
+        # A url can hold commas of its own, so a candidate ends at the
+        # comma after its descriptor.
+        for separator in ("w,", "x,"):
+            value = joined(split_outside_template_tags(value, separator), separator)
+    elif separator := _CSS_LIST_SEPARATORS.get(lowered_name):
+        value = joined(split_css_list(value, separator), separator)
     return value
 
 
@@ -224,6 +224,8 @@ def has_unquoted_template_expression(attribute_group: str) -> bool:
 
 def count_object_properties(config: Config, value: str) -> int:
     """Count the number of properties in a JSON/JS object."""
+    import json  # noqa: PLC0415
+
     try:
         return len(json.loads(value))
     except json.JSONDecodeError:
@@ -247,6 +249,8 @@ def _indent_below_first_line(formatted: str, base_indent: str) -> str:
 
 def format_json_with_indent(config: Config, value: str, base_indent: str) -> str | None:
     """Format JSON with HTML-relative indentation, or None if not JSON."""
+    import json  # noqa: PLC0415
+
     try:
         data = json.loads(value)
     except json.JSONDecodeError:
