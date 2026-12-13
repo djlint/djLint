@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.15.*"
-# dependencies = ["pip==26.3", "python-minifier==3.4.0", "zopfli==0.4.3"]
+# dependencies = ["pip==26.3.1", "python-minifier==3.4.0", "zopfli==0.4.3"]
 # ///
 """Build the npm packages of djLint.
 
