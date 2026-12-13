@@ -12,11 +12,15 @@
   "env": { "browser": true },
   "ignorePatterns": ["dist/", "_site/", "public/static/py/", ".astro/"],
   "rules": {
+    "accessor-pairs": ["error", { "enforceForTSTypes": true }],
+    "array-callback-return": ["error", { "checkForEach": true }],
     "capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }],
     "eqeqeq": ["error", "always", { "null": "ignore" }],
-    "func-style": ["error", "declaration"],
+    "func-style": ["error", "declaration", { "overrides": { "namedExports": "declaration" } }],
+    "grouped-accessor-pairs": ["error", "getBeforeSet", { "enforceForTSTypes": true }],
     "id-length": "off",
     "init-declarations": "off",
+    "logical-assignment-operators": ["error", "always", { "enforceForIfStatements": true }],
     "max-classes-per-file": "off",
     "max-depth": "off",
     "max-lines": "off",
@@ -24,24 +28,43 @@
     "max-nested-callbacks": "off",
     "max-params": "off",
     "max-statements": "off",
+    "no-constant-condition": ["error", { "checkLoops": "all" }],
     "no-continue": "off",
     "no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
+    "no-else-return": ["error", { "allowElseIf": false }],
     "no-empty": ["error", { "allowEmptyCatch": true }],
     "no-eq-null": "off",
+    "no-extra-boolean-cast": ["error", { "enforceForInnerExpressions": true }],
+    "no-fallthrough": ["error", { "reportUnusedFallthroughComment": true }],
+    "no-implicit-coercion": ["error", { "disallowTemplateShorthand": true }],
+    "no-irregular-whitespace": [
+      "error",
+      { "skipRegExps": false, "skipStrings": false, "skipTemplates": false }
+    ],
     "no-magic-numbers": "off",
     "no-redeclare": ["error", { "ignoreDeclarationMerge": false }],
+    "no-sequences": ["error", { "allowInParentheses": false }],
     "no-ternary": "off",
+    "no-unneeded-ternary": ["error", { "defaultAssignment": false }],
     "no-unreachable-loop": "error",
+    "no-unsafe-negation": ["error", { "enforceForOrderingRelations": true }],
+    "no-unsafe-optional-chaining": ["error", { "disallowArithmeticOperators": true }],
     "no-useless-assignment": "error",
     "no-void": "off",
+    "no-warning-comments": ["error", { "location": "anywhere" }],
     "one-var": ["error", "never"],
+    "prefer-arrow-callback": ["error", { "allowUnboundThis": false }],
+    "prefer-regex-literals": ["error", { "disallowRedundantWrapping": true }],
     "preserve-caught-error": ["error", { "requireCatchParameter": true }],
     "require-await": "off",
     "sort-imports": "off",
+    "use-isnan": ["error", { "enforceForIndexOf": true }],
+    "valid-typeof": ["error", { "requireStringLiterals": true }],
     "import/export": "error",
     "import/exports-last": "off",
     "import/group-exports": "off",
     "import/max-dependencies": "off",
+    "import/named": "error",
     "import/no-named-export": "off",
     "import/no-nodejs-modules": "off",
     "import/no-relative-parent-imports": "off",
@@ -56,24 +79,56 @@
     "promise/no-return-in-finally": "error",
     "typescript/explicit-member-accessibility": ["error", { "accessibility": "no-public" }],
     "typescript/no-confusing-void-expression": ["error", { "ignoreArrowShorthand": true }],
+    "typescript/no-floating-promises": ["error", { "checkThenables": true }],
+    "typescript/no-meaningless-void-operator": ["error", { "checkNever": true }],
     "typescript/no-misused-promises": ["error", { "checksConditionals": { "flagUnions": "all" } }],
+    "typescript/no-namespace": ["error", { "allowDefinitionFiles": false }],
+    "typescript/no-this-alias": ["error", { "allowDestructuring": false }],
     "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-type-assertion": ["error", { "checkLiteralConstAssertions": true }],
+    "typescript/only-throw-error": [
+      "error",
+      { "allowThrowingAny": false, "allowThrowingUnknown": false }
+    ],
     "typescript/parameter-properties": ["error", { "prefer": "parameter-property" }],
     "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/restrict-plus-operands": [
+      "error",
+      {
+        "allowAny": false,
+        "allowBoolean": false,
+        "allowNullish": false,
+        "allowNumberAndString": false,
+        "allowRegExp": false
+      }
+    ],
     "typescript/strict-boolean-expressions": [
       "error",
       { "allowNullableBoolean": true, "allowNullableNumber": true, "allowNullableString": true }
     ],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { "allowDefaultCaseForExhaustiveSwitch": false, "requireDefaultForNonUnion": true }
+    ],
     "unicorn/catch-error-name": ["error", { "name": "e" }],
+    "unicorn/import-style": ["error", { "checkExportFrom": true }],
+    "unicorn/no-array-reverse": ["error", { "allowExpressionStatement": false }],
+    "unicorn/no-array-sort": ["error", { "allowExpressionStatement": false }],
     "unicorn/no-null": "off",
+    "unicorn/no-typeof-undefined": ["error", { "checkGlobalVariables": true }],
     "unicorn/no-useless-iterator-to-array": "error",
     "unicorn/number-literal-case": "off",
+    "unicorn/prefer-number-properties": ["error", { "checkInfinity": true }],
     "unicorn/prefer-top-level-await": "off"
   },
   "overrides": [
     {
       "files": ["**/*.ts"],
-      "rules": { "jsdoc/require-param-type": "off", "jsdoc/require-returns-type": "off" }
+      "rules": {
+        "jsdoc/check-tag-names": ["error", { "typed": true }],
+        "jsdoc/require-param-type": "off",
+        "jsdoc/require-returns-type": "off"
+      }
     },
     {
       "files": ["*.mjs", "*.config.ts", "src/content.config.ts", "tests/**"],
@@ -83,18 +138,13 @@
       "files": ["*.mjs"],
       "rules": {
         "capitalized-comments": "off",
-        "no-await-in-loop": "off",
         "no-console": "off",
         "no-inline-comments": "off",
         "prefer-named-capture-group": "off",
         "sort-keys": "off",
         "jsdoc/require-param-description": "off",
-        "jsdoc/require-returns-description": "off",
         "node/no-sync": "off",
-        "typescript/explicit-function-return-type": "off",
-        "typescript/explicit-module-boundary-types": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "unicorn/no-await-expression-member": "off"
+        "typescript/no-unsafe-type-assertion": "off"
       }
     },
     {
@@ -103,31 +153,12 @@
         "capitalized-comments": "off",
         "func-style": "off",
         "no-await-in-loop": "off",
-        "no-duplicate-imports": "off",
-        "no-inline-comments": "off",
         "no-shadow": "off",
         "sort-keys": "off",
-        "node/no-sync": "off",
-        "promise/prefer-await-to-then": "off",
-        "typescript/consistent-type-imports": "off",
         "typescript/explicit-function-return-type": "off",
-        "typescript/no-unnecessary-type-assertion": "off",
-        "typescript/no-unnecessary-type-conversion": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/only-throw-error": "off",
-        "typescript/prefer-promise-reject-errors": "off",
         "typescript/require-await": "off",
-        "typescript/strict-boolean-expressions": "off",
-        "typescript/unbound-method": "off",
         "unicorn/consistent-function-scoping": "off",
-        "unicorn/custom-error-definition": "off",
-        "unicorn/max-nested-calls": "off",
-        "unicorn/no-await-expression-member": "off",
-        "unicorn/no-unreadable-array-destructuring": "off",
-        "unicorn/prefer-event-target": "off",
-        "unicorn/require-array-join-separator": "off",
-        "unicorn/require-post-message-target-origin": "off"
+        "unicorn/no-await-expression-member": "off"
       }
     },
     {
