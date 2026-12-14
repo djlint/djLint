@@ -83,7 +83,7 @@ test = [
   # builds its runtime from.
   "mypy==2.4.1",
   "pytest==9.2.0",
-  "pytest-xdist==3.8",
+  "pytest-xdist==3.9.0",
 ]
 test-ci = [
   "pytest-github-actions-annotate-failures==0.4.3",
