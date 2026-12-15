@@ -144,14 +144,14 @@ jobs:
     steps:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14" # attest-action locks cffi and pydantic-core without 3.15 wheels
+          python-version: "3.15"
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: wheels-*
           path: dist
           merge-multiple: true
-      - uses: astral-sh/attest-action@39b6ce43875c196a579e31635b11aa2a2036384a # v0.0.7
+      - uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
       - run: uv publish --trusted-publishing always --no-cache
   # The packages with the compiled djLint, on the platforms they are for.
   test-npm:
