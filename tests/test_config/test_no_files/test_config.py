@@ -50,6 +50,7 @@ def test_explicit_file_excluded_by_config(runner: CliRunner, tmp_path: Path) -> 
 def test_explicit_symlink_excluded_by_its_path(
     runner: CliRunner, tmp_path: Path, *, use_gitignore: bool
 ) -> None:
+    """A named symlink in an excluded folder is skipped, as an editor skips it."""
     if use_gitignore:
         _project(tmp_path, "use_gitignore = true\n")
         (tmp_path / ".gitignore").write_text("/excluded/\n", encoding="utf-8")
