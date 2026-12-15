@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- djLint now skips a symlink to a file named on the command line when the link's own path is excluded by `exclude`, `extend_exclude` or `.gitignore` (with `use_gitignore`), as the editor integrations already did. Before, it linted or formatted the file the link points to.
+
 ## [1.54.8] - 2026-12-09
 
 ### Bug fixes

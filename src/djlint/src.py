@@ -97,6 +97,10 @@ def get_src(src: Iterable[Path], config: Config) -> SrcFiles:
         normalized_item = item.resolve()
 
         if normalized_item.is_file():
+            # By the name it was given too, as for an editor or stdin.
+            if is_excluded(config, item):
+                excluded = True
+                continue
             candidates: Iterable[Path] = (normalized_item,)
             exclude_root = config.project_root
         else:
