@@ -153,6 +153,20 @@ jobs:
           merge-multiple: true
       - uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
       - run: uv publish --trusted-publishing always --no-cache
+  rerun:
+    # Reruns the failed jobs up to three times, which gets past runners that
+    # never picked a job up. Every upload passes over what is out already. The
+    # Rerun workflow waits for this run to finish.
+    if: ${{ failure() && github.run_attempt < 4 }}
+    needs: publish-npm
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write # to start the Rerun workflow
+    steps:
+      - run: gh workflow run rerun.yml --field "run-id=$GITHUB_RUN_ID"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
   # The packages with the compiled djLint, on the platforms they are for.
   test-npm:
     needs:
