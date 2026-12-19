@@ -54,7 +54,7 @@ repos:
           - --fix
       - id: ruff-format
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c # frozen: v2.4.1
+    rev: 43728187883193f21b390f1d150b9e4c032f167a # frozen: v2.5.0
     hooks:
       - id: mypy
         language: python
