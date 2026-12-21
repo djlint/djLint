@@ -73,7 +73,7 @@ dependencies = [
 dev = [
   "covdefaults==2.3.0",
   "pytest-cov==7.1.0",
-  "ruff==0.17.7",
+  "ruff==0.17.8",
   "types-pyyaml==6.0.12.20261217",
   "types-regex==2026.12.10.20261216",
   { include-group = "test" },
