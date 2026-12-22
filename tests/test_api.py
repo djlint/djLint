@@ -130,14 +130,23 @@ def test_require_pragma_behind_a_byte_order_mark(tmp_path: Path) -> None:
         pytest.param('<html lang="en"></html>', id="H007"),
         pytest.param("\n\n\n<p>text</p>", id="H014"),
         pytest.param("{# one #}\n{# two #}\n{# three #}\n<p>text</p>", id="D059"),
-        pytest.param('<img src="x">', id="columns"),
     ],
 )
-def test_a_byte_order_mark_does_not_change_the_findings(tmp_path: Path, source: str) -> None:
+def test_a_byte_order_mark_hides_no_finding(tmp_path: Path, source: str) -> None:
     config = load_config(tmp_path, profile="django", include="D059")
-    findings = lint_text(config, source)
-    assert findings
-    assert lint_text(config, f"\ufeff{source}") == findings
+    codes = [x.code for x in lint_text(config, source)]
+    assert codes
+    assert [x.code for x in lint_text(config, f"\ufeff{source}")] == codes
+
+
+def test_lint_text_counts_a_byte_order_mark_in_positions(tmp_path: Path) -> None:
+    config = load_config(tmp_path, profile="django")
+    source = '\ufeff<img src="x">\n<img src="y">'
+    findings = [x for x in lint_text(config, source) if x.code == "H013"]
+    assert [(x.line, x.column, x.end_line, x.end_column) for x in findings] == [
+        (1, 1, 1, 14),
+        (2, 0, 2, 13),
+    ]
 
 
 def test_a_rule_module_is_found_from_the_project_root(tmp_path: Path) -> None:

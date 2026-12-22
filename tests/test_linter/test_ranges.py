@@ -110,3 +110,8 @@ def test_every_finding_has_a_range_inside_the_text() -> None:
                 assert start <= end <= len(source), (source, finding)
                 codes.add(finding["code"])
     assert len(codes) > 40
+
+
+def test_columns_count_from_after_a_byte_order_mark() -> None:
+    [finding] = [x for x in _findings('\ufeff<img src="x">') if x["code"] == "H013"]
+    assert (finding["line"], finding["end"]) == ("1:0", "1:13")

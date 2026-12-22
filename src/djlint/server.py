@@ -165,9 +165,7 @@ def _line_starts(text: str) -> list[int]:
 
 
 def _finding_starts(text: str) -> list[int]:
-    # The linter counts the first line's columns from after a byte order mark.
-    first = 1 if text.startswith("\ufeff") else 0
-    return [first, *(match.end() for match in _FINDING_LINE_END.finditer(text))]
+    return [0, *(match.end() for match in _FINDING_LINE_END.finditer(text))]
 
 
 def _line_text(text: str, starts: list[int], line: int) -> str:
