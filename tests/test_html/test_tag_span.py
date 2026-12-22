@@ -126,6 +126,71 @@ test_data = [
         ),
         id="inline_child_before_text",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            '    <a href="/">\n'
+            "        <span>\n"
+            "            Read more\n"
+            "        </span></a>\n"
+            "    <p>text</p>\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        (
+            "<div>\n"
+            '    <a href="/">\n'
+            "        <span>Read more </span></a>\n"
+            "    <p>text</p>\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        id="closes_two_tags_on_one_line",
+    ),
+    pytest.param(
+        (
+            "<ul>\n"
+            "    <li>\n"
+            "        <strong>Please report it through our\n"
+            '            <a href="/bounty">Bug Bounty Program</a></strong>,\n'
+            "        which explains how.\n"
+            "    </li>\n"
+            "    <li>text</li>\n"
+            "</ul>\n"
+        ),
+        (
+            "<ul>\n"
+            "    <li>\n"
+            "        <strong>Please report it through our\n"
+            '            <a href="/bounty">Bug Bounty Program</a></strong>,\n'
+            "        which explains how.\n"
+            "    </li>\n"
+            "    <li>text</li>\n"
+            "</ul>\n"
+        ),
+        id="whole_tag_and_a_close_before_text",
+    ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            '    <a href="/">\n'
+            "        <b>\n"
+            "            <span>\n"
+            "                Read more\n"
+            "            </span></b></a>\n"
+            "    <p>text</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "{% if x %}\n"
+            '    <a href="/">\n'
+            "        <b>\n"
+            "            <span>Read more </span></b></a>\n"
+            "    <p>text</p>\n"
+            "{% endif %}\n"
+        ),
+        id="closes_three_tags_on_one_line_in_a_block",
+    ),
 ]
 
 

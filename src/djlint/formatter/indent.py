@@ -981,7 +981,15 @@ def indent_html(rawcode: str, config: Config) -> str:
             took_no_level_of_its_own = indent_level == indent_level_before or not (
                 stripped_item.startswith("<") and not stripped_item.startswith("</")
             )
-            if already_given_back and not closed_a_template_block:
+            opens_nothing = not opened_html and not template_start_pattern.search(item)
+            if opens_nothing and not closed_a_template_block:
+                # Each close gives back the level its tag took, not just the
+                # first one, as in `</span></a>`, but none from before the
+                # template block the line is in.
+                floor = template_block_stack[-1][0] + 1 if template_block_stack else 0
+                owed = indented_closes + indent_level - indent_level_before
+                html_dedent = max(min(owed, indent_level - floor), 0)
+            elif already_given_back and not closed_a_template_block:
                 html_dedent = 0
             elif took_no_level_of_its_own:
                 html_dedent = min(html_dedent, indented_closes)

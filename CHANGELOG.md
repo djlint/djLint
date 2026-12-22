@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- What follows a line that closes several tags, such as `</span></a>` or `<a href="/">x</a></strong>, text`, is no longer indented a level too deep. The formatter only gave back one level for such a line, so the rest of the enclosing block, or of the file, was misaligned.
+
 ### Packaging
 
 - In the npm packages, a `python_module` rule, or a package it uses, can import the profilers, `pydoc`, `pickletools`, `tabnanny`, `trace` and `zipapp` again, which 1.54.4 left out. Without `pydoc`, `xmlrpc.server` could not be imported either, and `help()` failed. What the packages still leave out is Tk with what needs it (`tkinter`, `turtle`, IDLE), pip, Python's own tests, and the tools that look into another running Python, now along with the binaries that only those used.
