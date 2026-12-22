@@ -68,8 +68,9 @@ def _drop_layout(lines: list[str]) -> None:
             if kind == tokenize.COMMENT:
                 lines[row - 1] = lines[row - 1][:column].rstrip()
             # A line that begins inside a string isn't the code's to indent.
-            if row > last:
-                indents[row - 1] = level if starts_statement else 0
+            # One with only a backslash has no token, and gets the indentation of the next.
+            for index in range(last, row):
+                indents[index] = level if starts_statement else 0
         nested += name.endswith("STRING_START")
         last = end_row
         if kind not in {tokenize.COMMENT, tokenize.NL}:
