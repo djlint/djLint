@@ -26,6 +26,7 @@ them, as Windows can't keep the files' modes.
 
 from __future__ import annotations
 
+import ast
 import compileall
 import functools
 import gzip
@@ -53,7 +54,7 @@ import python_minifier
 import zopfli.gzip
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
     from typing import Final
 
 # Renovate updates it. Each release has every Python version, and the package
@@ -104,10 +105,13 @@ PLATFORMS: Final = {
 # every wheel.
 _PYYAML_TAG: Final = PLATFORMS["linux-x64-gnu"].tag
 
-# What djLint has no use for: headers and libraries to build against, Tk and
-# IDLE, pip, the tests of Python itself, and the profilers and command-line tools
-# that no code imports. Relative to the python folder, on Linux and macOS, where
-# the interpreter has libpython built in.
+# What neither djLint nor a rule module, which can import anything, has a use
+# for: headers and libraries to build against, Tk and what needs it, pip, the
+# tests of Python itself, the tools that look into another running Python, and
+# the texts of the interactive help, which pydoc does without. Everything else
+# stays, and _check_trimmed stops the build when the rest needs what's gone or
+# has no use for what's left. Relative to the python folder, on Linux and macOS,
+# where the interpreter has libpython built in.
 _REMOVED_POSIX: Final = (
     "include",
     "lib/itcl*",
@@ -123,10 +127,13 @@ _REMOVED_POSIX: Final = (
 # would take Lib/threading.py.
 _REMOVED_WINDOWS: Final = (
     "DLLs/_ctypes_test*",
+    "DLLs/_remote_debugging*",
     "DLLs/_test*",
     "DLLs/_tkinter*",
+    "DLLs/libtommath*",
     "DLLs/tcl*",
-    "DLLs/xxlimited*",
+    "DLLs/xx*",
+    "DLLs/zlib1*",
     "Scripts",
     "include",
     "libs",
@@ -135,29 +142,25 @@ _REMOVED_WINDOWS: Final = (
 )
 # The same, relative to the standard library.
 _REMOVED_FROM_STDLIB: Final = (
-    "cProfile.py",
+    "asyncio/__main__.py",
+    "asyncio/tools.py",
     "config-*",
     "ensurepip",
     "idlelib",
     "lib-dynload/_ctypes_test*",
+    "lib-dynload/_interpchannels*",
+    "lib-dynload/_remote_debugging*",
     "lib-dynload/_test*",
     "lib-dynload/_tkinter*",
     "lib-dynload/_xxtestfuzz*",
-    "lib-dynload/xxlimited*",
-    "pickletools.py",
-    "profile.py",
-    "profiling",
-    "pstats.py",
-    "pydoc.py",
+    "lib-dynload/xx*",
+    "profiling/sampling",
     "pydoc_data",
     "site-packages/*",
-    "tabnanny.py",
     "test",
     "tkinter",
-    "trace.py",
     "turtle.py",
     "turtledemo",
-    "zipapp.py",
 )
 
 _ROOT: Final = Path(__file__).resolve().parent.parent
@@ -268,7 +271,94 @@ def _minify(source: bytes) -> bytes:
     ).encode()
 
 
+def _extensions(python: Path) -> list[Path]:
+    """Return the extension modules of the standard library."""
+    return [*python.glob("DLLs/*.pyd"), *python.glob("lib/*/lib-dynload/*.so")]
+
+
+def _modules(python: Path, stdlib: Path) -> dict[str, Path]:
+    """Return the files of the standard library's modules, by the modules' names."""
+    modules = {path.name.partition(".")[0]: path for path in _extensions(python)}
+    for path in stdlib.rglob("*.py"):
+        parts = path.relative_to(stdlib).with_suffix("").parts
+        if parts[0] != "site-packages":
+            modules[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
+    return modules
+
+
+def _imports(
+    node: ast.AST, package: list[str], *, needed: bool = True
+) -> Iterator[tuple[str, bool]]:
+    """Name what the code of a module in the package imports, and whether it needs it.
+
+    It does without what it imports in a `try` that catches the ImportError.
+    """
+    match node:
+        case ast.Import(names=names):
+            yield from ((alias.name, needed) for alias in names)
+        case ast.ImportFrom(module=module, names=names, level=level):
+            base = package[: len(package) - level + 1] if level else []
+            source = ".".join([*base, *([module] if module else [])])
+            yield source, needed
+            yield from ((f"{source}.{alias.name}", needed) for alias in names)
+        case ast.Try(body=body, handlers=handlers):
+            caught = {
+                name.id
+                for handler in handlers
+                for name in ast.walk(handler.type or ast.Name("Exception"))
+                if isinstance(name, ast.Name)
+            }
+            tried = needed and caught.isdisjoint({
+                "BaseException",
+                "Exception",
+                "ImportError",
+                "ModuleNotFoundError",
+            })
+            for child in ast.iter_child_nodes(node):
+                yield from _imports(child, package, needed=tried if child in body else needed)
+        case _:
+            for child in ast.iter_child_nodes(node):
+                yield from _imports(child, package, needed=needed)
+
+
+def _check_trimmed(python: Path, stdlib: Path, before: Iterable[str]) -> None:
+    """Stop when a module left needs one that is gone, or a binary left serves none.
+
+    A new python-build-standalone can bring either.
+    """
+    modules = _modules(python, stdlib)
+    gone = set(before) - modules.keys()
+    imported: set[str] = set()
+    problems: list[str] = []
+    for name, path in modules.items():
+        if path.suffix != ".py":
+            continue
+        package = name.split(".") if path.name == "__init__.py" else name.split(".")[:-1]
+        for module, needed in _imports(ast.parse(path.read_bytes()), package):
+            imported.add(module)
+            if needed and module in gone:
+                problems.append(f"{name} imports {module}, which is gone")
+    extensions = _extensions(python)
+    libraries = [*python.glob("DLLs/*.dll"), *python.glob("lib/lib*")]
+    binaries = {path: path.read_bytes() for path in (*extensions, *libraries)}
+    # Extensions import some modules too, and binaries name the libraries they load.
+    unused = {path: path.name for path in libraries} | {
+        path: name
+        for path in extensions
+        if (name := path.name.partition(".")[0]).startswith("_") and name not in imported
+    }
+    problems.extend(
+        f"nothing uses {path.relative_to(python)}"
+        for path, name in unused.items()
+        if not any(name.encode() in data for other, data in binaries.items() if other != path)
+    )
+    if problems:
+        msg = f"the standard library is cut down wrong: {'; '.join(problems)}"
+        raise RuntimeError(msg)
+
+
 def _trim(python: Path, stdlib: Path, *, windows: bool) -> None:
+    before = _modules(python, stdlib)
     removed = _REMOVED_WINDOWS if windows else _REMOVED_POSIX
     for base, patterns in ((python, removed), (stdlib, _REMOVED_FROM_STDLIB)):
         for pattern in patterns:
@@ -288,6 +378,7 @@ def _trim(python: Path, stdlib: Path, *, windows: bool) -> None:
     if links:
         msg = f"npm would leave out these symbolic links: {links}"
         raise RuntimeError(msg)
+    _check_trimmed(python, stdlib, before)
 
 
 def _install(site: Path, tag: str, *requirements: str | Path) -> None:

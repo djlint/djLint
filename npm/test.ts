@@ -97,6 +97,43 @@ test("formats files in more than one process", () => {
   assert.equal(djlint(["templates", "--check"]).status, 0);
 });
 
+test("a rule can import the standard library", () => {
+  const folder = path.join(project, "rule");
+  mkdirSync(folder);
+  writeFileSync(path.join(folder, "pyproject.toml"), "[tool.djlint]\n");
+  writeFileSync(path.join(folder, "a.html"), "<p>text</p>\n");
+  writeFileSync(
+    path.join(folder, ".djlint_rules.yaml"),
+    "- rule:\n    name: X001\n    message: rule\n    python_module: every_module\n",
+  );
+  // Importing antigravity opens a browser, and this prints a poem.
+  writeFileSync(
+    path.join(folder, "every_module.py"),
+    `import importlib
+import sys
+
+
+def run(rule, *args, **kwargs):
+    missing = []
+    for name in sorted(sys.stdlib_module_names - {"antigravity", "this"}):
+        if not name.startswith("_"):
+            try:
+                importlib.import_module(name)
+            except ImportError:
+                missing.append(name)
+    message = f"missing: {' '.join(missing)}."
+    return [{"code": rule["name"], "line": "1:0", "match": "", "message": message}]
+`,
+  );
+  const result = djlint(["a.html", "--lint"], { cwd: folder });
+  const removed = ["ensurepip", "idlelib", "pydoc_data", "tkinter", "turtle", "turtledemo"];
+  const otherSystems = windows
+    ? "curses fcntl grp posix pty pwd readline resource syslog termios tty"
+    : "msvcrt nt winreg winsound";
+  const missing = [...removed, ...otherSystems.split(" ")].toSorted();
+  assert.equal(/missing: (.*)\./u.exec(result.stdout)?.[1], missing.join(" "), result.stderr);
+});
+
 test("passes the exit code on", () => {
   const result = djlint(["--no-such-option"]);
   assert.equal(result.status, 2);

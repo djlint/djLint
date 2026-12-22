@@ -100,7 +100,10 @@ const WORKER = "/demo_worker.py";
 pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
 
 // The checkout is copied rather than mounted, so the build reads no
-// __pycache__ or compiled module, and writes nothing into it.
+// __pycache__ or compiled module, and writes nothing into it. The command line
+// and the language server stay out: the demo runs djLint through its API.
+const LEFT_OUT =
+  /__pycache__|\.(pyc|pyd|so)$|\b(__main__|_cli|github_output|sarif_output|server)\.py$/u;
 const BUILD = "/build";
 pyodide.FS.mkdirTree(BUILD);
 for (const name of ["pyproject.toml", "README.md", "LICENSE", "LICENSE-THIRD-PARTY"]) {
@@ -111,7 +114,7 @@ for (const entry of readdirSync(path.join(REPO, "src/djlint"), {
   withFileTypes: true,
 })) {
   const relative = path.relative(REPO, path.join(entry.parentPath, entry.name));
-  if (!entry.isFile() || /__pycache__|\.(pyc|pyd|so)$/u.test(relative)) {
+  if (!entry.isFile() || LEFT_OUT.test(relative)) {
     continue;
   }
   const target = `${BUILD}/${relative.replaceAll("\\", "/")}`;
