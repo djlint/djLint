@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.10] - 2026-12-22
+
 ### Bug fixes
 
 - A UTF-8 byte order mark at the start of a file no longer counts as content. The formatter used to put a line break after it when a block tag such as `<div>` or `<p>` came next, so `--check` reported templates that were already formatted. The linter missed H007, H014 and D059 at the top of such a file, the columns `--lint` printed for its first line were one too high, and `require_pragma` skipped the file even when it started with a `djlint:on` comment.

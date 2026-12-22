@@ -253,7 +253,7 @@ wheels = [
 
 [[package]]
 name = "djlint"
-version = "1.54.9"
+version = "1.54.10"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
