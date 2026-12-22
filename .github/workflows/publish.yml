@@ -155,10 +155,20 @@ jobs:
       - run: uv publish --trusted-publishing always --no-cache
   rerun:
     # Reruns the failed jobs up to three times, which gets past runners that
-    # never picked a job up. Every upload passes over what is out already. The
-    # Rerun workflow waits for this run to finish.
-    if: ${{ failure() && github.run_attempt < 4 }}
-    needs: publish-npm
+    # never picked a job up. Every upload passes over what is out already.
+    # GitHub cancels a job no runner picked up, and failure() doesn't count
+    # that, so `needs` lists every job. The Rerun workflow waits for this run to
+    # finish.
+    if: >-
+      ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled'))
+      && github.run_attempt < 4 }}
+    needs:
+      - build-compiled
+      - build-npm
+      - build-pure
+      - publish-npm
+      - publish-pypi
+      - test-npm
     runs-on: ubuntu-26.04
     permissions:
       actions: write # to start the Rerun workflow
