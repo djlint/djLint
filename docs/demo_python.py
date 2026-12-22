@@ -10,7 +10,8 @@ The demo runs none of its users' code, so the library keeps:
 
 - the modules Pyodide has loaded once it starts, and all of `pyodide` and
   `_pyodide`;
-- what demo_worker.py, the module the demo runs djLint with, imports;
+- what demo_worker.py, the module the demo runs djLint with, imports, and
+  djLint's rules, which it imports by the names in rules.yaml;
 - every module these import, imports inside functions included, as
   modulefinder finds them, but for the ones in `_UNREACHABLE`;
 - the codecs any of these can look up by a name written in its code or in an
@@ -46,11 +47,15 @@ if TYPE_CHECKING:
     from typing import Final
 
 # What the modules the demo loads refer to but never run in a web worker: the
-# interactive help, console and debugger, test frameworks, other processes,
-# and network clients and servers.
+# interactive help, console and debugger, test frameworks, other processes and
+# interpreters, network clients and servers, and what only runs on Windows.
 _UNREACHABLE: Final = (
     "_pyrepl",
+    "asyncio.windows_events",
+    "asyncio.windows_utils",
+    "concurrent.futures.interpreter",
     "concurrent.futures.process",
+    "concurrent.interpreters",
     "doctest",
     "ftplib",
     "http.client",
@@ -204,6 +209,7 @@ def trim(boot: Iterable[str], worker: str, out: str) -> list[str]:
         [extracted, sysconfig.get_path("purelib")], excludes=list(_UNREACHABLE)
     )
     finder.run_script(worker)
+    finder.import_hook("djlint.rules", fromlist=["*"])
     while new := roots - finder.modules.keys():
         for name in sorted(new):
             finder.import_hook(name)

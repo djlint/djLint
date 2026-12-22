@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Packaging
+
+- In the npm packages, a `python_module` rule, or a package it uses, can import the profilers, `pydoc`, `pickletools`, `tabnanny`, `trace` and `zipapp` again, which 1.54.4 left out. Without `pydoc`, `xmlrpc.server` could not be imported either, and `help()` failed. What the packages still leave out is Tk with what needs it (`tkinter`, `turtle`, IDLE), pip, Python's own tests, and the tools that look into another running Python, now along with the binaries that only those used.
+
 ## [1.54.10] - 2026-12-22
 
 ### Bug fixes
