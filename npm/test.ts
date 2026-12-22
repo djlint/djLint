@@ -131,7 +131,7 @@ def run(rule, *args, **kwargs):
     ? "curses fcntl grp posix pty pwd readline resource syslog termios tty"
     : "msvcrt nt winreg winsound";
   const missing = [...removed, ...otherSystems.split(" ")].toSorted();
-  assert.equal(/missing: (.*)\./u.exec(result.stdout)?.[1], missing.join(" "), result.stderr);
+  assert.ok(result.stdout.includes(`missing: ${missing.join(" ")}.`), result.stdout + result.stderr);
 });
 
 test("passes the exit code on", () => {
