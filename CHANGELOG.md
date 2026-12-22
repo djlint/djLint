@@ -6,9 +6,7 @@
 
 ### Bug fixes
 
-- The formatter no longer puts a line break between a UTF-8 byte order mark and the first tag of a file. Before, `djlint --reformat` turned a file that starts with a byte order mark followed by `<div>` or `<p>` into one with a lone byte order mark on its first line, and `djlint --check` reported a template that was already formatted as needing changes.
-- With `require_pragma`, djLint no longer skips a file whose `djlint:on` comment comes right after a byte order mark.
-- The linter reports the same findings with and without a byte order mark. A mark used to hide H007, a missing doctype, as well as H014 and D059 at the top of a file, and it shifted the columns of findings on the first line by one.
+- A UTF-8 byte order mark at the start of a file no longer counts as content. The formatter used to put a line break after it when a block tag such as `<div>` or `<p>` came next, so `--check` reported templates that were already formatted. The linter missed H007, H014 and D059 at the top of such a file and gave columns on its first line that were one too high, and `require_pragma` skipped the file even when it started with a `djlint:on` comment.
 
 ## [1.54.9] - 2026-12-15
 
