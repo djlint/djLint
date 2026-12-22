@@ -170,6 +170,7 @@ _PRAGMA_PATTERNS: Final = MappingProxyType({
 
 def has_pragma(config: Config, first_line: str) -> bool:
     """Check whether a line enables djLint."""
+    first_line = first_line.removeprefix("\ufeff")
     for pattern in _PRAGMA_PATTERNS[config.profile]:
         if pattern.match(first_line):
             return True
