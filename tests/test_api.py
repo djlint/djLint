@@ -117,6 +117,29 @@ def test_require_pragma(tmp_path: Path, pragma: str) -> None:
     assert lint_text(config, on)
 
 
+def test_require_pragma_behind_a_byte_order_mark(tmp_path: Path) -> None:
+    config = load_config(tmp_path, profile="django", require_pragma=True)
+    source = '\ufeff{# djlint:on #}\n<div><img src="x"></div>'
+    assert format_text(config, source) != source
+    assert lint_text(config, source)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param('<html lang="en"></html>', id="H007"),
+        pytest.param("\n\n\n<p>text</p>", id="H014"),
+        pytest.param("{# one #}\n{# two #}\n{# three #}\n<p>text</p>", id="D059"),
+        pytest.param('<img src="x">', id="columns"),
+    ],
+)
+def test_a_byte_order_mark_does_not_change_the_findings(tmp_path: Path, source: str) -> None:
+    config = load_config(tmp_path, profile="django", include="D059")
+    findings = lint_text(config, source)
+    assert findings
+    assert lint_text(config, f"\ufeff{source}") == findings
+
+
 def test_a_rule_module_is_found_from_the_project_root(tmp_path: Path) -> None:
     config = load_config(_project(tmp_path), profile="django")
     codes = {x.code for x in lint_text(config, "<div>text</div>")}

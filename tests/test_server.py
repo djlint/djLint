@@ -239,6 +239,15 @@ def test_counts_columns_in_utf16(client: Client, tmp_path: Path) -> None:
     assert finding["range"]["end"] == {"line": 0, "character": 23}
 
 
+def test_counts_a_byte_order_mark_in_columns(client: Client, tmp_path: Path) -> None:
+    client.start(tmp_path)
+    uri = (tmp_path / "a.html").as_uri()
+    client.open(uri, '\ufeff<img src="x">\n')
+    [finding] = client.diagnostics(uri)
+    assert finding["range"]["start"] == {"line": 0, "character": 1}
+    assert finding["range"]["end"] == {"line": 0, "character": 14}
+
+
 def test_takes_a_whole_document_as_a_change(client: Client, tmp_path: Path) -> None:
     client.start(tmp_path)
     uri = (tmp_path / "a.html").as_uri()

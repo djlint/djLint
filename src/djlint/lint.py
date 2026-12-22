@@ -184,7 +184,12 @@ def _is_reported(config: Config, html: str, match: re.Match[str], rule: Mapping[
 
 
 def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str, list[LintError]]:
-    """Lint a html string."""
+    """Lint a html string.
+
+    A byte order mark is not markup, so no rule sees it and columns are
+    counted from the character after it, as editors count them.
+    """
+    html = html.removeprefix("\ufeff")
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 

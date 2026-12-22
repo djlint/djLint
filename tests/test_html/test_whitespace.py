@@ -594,6 +594,11 @@ def test_lone_carriage_returns_are_line_endings() -> None:
             id="crlf",
         ),
         pytest.param("\ufeff", None, id="only_a_byte_order_mark"),
+        pytest.param(
+            "\ufeff" * 2000 + "<p>x</p>\n",
+            "\ufeff" * 2000 + "\n<p>x</p>\n",
+            id="only_the_first_is_a_mark",
+        ),
     ],
 )
 def test_byte_order_mark_is_not_content(source: str, expected: str | None) -> None:
