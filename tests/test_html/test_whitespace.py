@@ -577,3 +577,28 @@ def test_lone_carriage_returns_are_line_endings() -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param("\ufeff<div>\n    <p>x</p>\n</div>\n", None, id="formatted_block"),
+        pytest.param(
+            "\ufeff<div><p>x</p></div>\n", "\ufeff<div>\n    <p>x</p>\n</div>\n", id="block"
+        ),
+        pytest.param("\ufeff<p>x</p>\n", None, id="paragraph"),
+        pytest.param("\ufeffhello <div>x</div>\n", "\ufeffhello\n<div>x</div>\n", id="text"),
+        pytest.param(
+            "\ufeff<div>\r\n<p>x</p>\r\n</div>\r\n",
+            "\ufeff<div>\r\n    <p>x</p>\r\n</div>\r\n",
+            id="crlf",
+        ),
+        pytest.param("\ufeff", None, id="only_a_byte_order_mark"),
+    ],
+)
+def test_byte_order_mark_is_not_content(source: str, expected: str | None) -> None:
+    expected = source if expected is None else expected
+    output = formatter(config_builder(), source)
+
+    printer(expected, source, output)
+    assert expected == output

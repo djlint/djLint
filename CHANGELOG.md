@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter no longer puts a line break between a UTF-8 byte order mark and the first tag of a file. Before, `djlint --reformat` turned a file that starts with a byte order mark followed by `<div>` or `<p>` into one with a lone byte order mark on its first line, and `djlint --check` reported a template that was already formatted as needing changes.
+
 ## [1.54.9] - 2026-12-15
 
 ### Bug fixes

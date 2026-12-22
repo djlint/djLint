@@ -47,6 +47,11 @@ def formatter(config: Config, rawcode: str) -> str:
     if not rawcode:
         return rawcode
 
+    # A byte order mark is not markup: set it aside rather than let it count
+    # as text in front of the first tag.
+    if rawcode.startswith("\ufeff"):
+        return "\ufeff" + formatter(config, rawcode[1:])
+
     normalized_code = _CARRIAGE_RETURN_LINE_ENDING_PATTERN.sub("\n", rawcode).removesuffix("\n")
     mako_masked: list[MaskedMako] = []
     if config.profile in _MAKO_PROFILES:
