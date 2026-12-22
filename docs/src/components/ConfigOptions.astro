@@ -1,6 +1,7 @@
 ---
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 import { Badge, Code, TabItem, Tabs } from "@astrojs/starlight/components";
+
 import options from "../data/configuration.json";
 import { starlightRoute } from "../utils/route";
 
@@ -104,63 +105,67 @@ const rendered = await Promise.all(
   <span>{label}</span>
   <input id="config-filter" type="search" placeholder={placeholder} />
 </label>
-<p id="config-empty" role="status" hidden>{empty}</p>
+<p id="config-empty" role="status" hidden>
+  {empty}
+</p>
 
-{
-  rendered.map((option) => (
-    <section class="config-option" data-name={option.name}>
-      <h3 id={option.id}>
-        <a href={`#${option.id}`}>{option.name}</a>
-      </h3>
-      <p class="config-tags">
-        <Badge text={`${Astro.locals.t("djlint.since")} ${option.since}`} variant="default" />
-        {/* The spaces keep "since 1.44.0 formatter linter" apart for screen readers. */}
-        {option.tags.map((tag) => (
-          <>
-            {" "}
-            <Badge text={tag} variant="note" />
-          </>
-        ))}
-        {option.flag && (
-          <>
-            {" "}
-            <code>{option.flag}</code>
-          </>
+{rendered.map((option) => (
+  <section class="config-option" data-name={option.name}>
+    <h3 id={option.id}>
+      <a href={`#${option.id}`}>{option.name}</a>
+    </h3>
+    <p class="config-tags">
+      <Badge text={`${Astro.locals.t("djlint.since")} ${option.since}`} variant="default" />
+      {/* The spaces keep "since 1.44.0 formatter linter" apart for screen readers. */}
+      {option.tags.map((tag) => (
+        <>
+          {" "}
+          <Badge text={tag} variant="note" />
+        </>
+      ))}
+      {option.flag && (
+        <>
+          {" "}
+          <code>{option.flag}</code>
+        </>
+      )}
+    </p>
+    {option.defaultValue !== undefined && (
+      <p class="config-default">
+        {Astro.locals.t("djlint.default")}{" "}
+        {option.defaultValue === null ? (
+          Astro.locals.t("djlint.default_none")
+        ) : (
+          <code>
+            {breakable(JSON.stringify(option.defaultValue)).map((part, index) => (
+              <>
+                {index > 0 && <wbr />}
+                {part}
+              </>
+            ))}
+          </code>
         )}
       </p>
-      {option.defaultValue !== undefined && (
-        <p class="config-default">
-          {Astro.locals.t("djlint.default")}{" "}
-          {option.defaultValue === null ? (
-            Astro.locals.t("djlint.default_none")
-          ) : (
-            <code>
-              {breakable(JSON.stringify(option.defaultValue)).map((part, index) => (
-                <>
-                  {index > 0 && <wbr />}
-                  {part}
-                </>
-              ))}
-            </code>
-          )}
-        </p>
-      )}
-      {option.parts.map((part) =>
-        "code" in part ? <Code code={part.code} lang={part.lang} /> : <Fragment set:html={part.html} />,
-      )}
-      <Tabs syncKey="config-file">
-        {option.tabs.map((tab) => (
-          <TabItem label={tab.label}>
-            {/* Print shows every panel, so each one carries its label. */}
-            <div class="config-usage" data-label={tab.label}>
-              <Code code={tab.code} lang={tab.lang} />
-            </div>
-          </TabItem>
-        ))}
-      </Tabs>
-    </section>
-  ))
-}
+    )}
+    {option.parts.map((part) =>
+      "code" in part ? (
+        <Code code={part.code} lang={part.lang} />
+      ) : (
+        <Fragment set:html={part.html} />
+      ),
+    )}
+    <Tabs syncKey="config-file">
+      {option.tabs.map((tab) => (
+        <TabItem label={tab.label}>
+          {/* Print shows every panel, so each one carries its label. */}
+          <div class="config-usage" data-label={tab.label}>
+            <Code code={tab.code} lang={tab.lang} />
+          </div>
+        </TabItem>
+      ))}
+    </Tabs>
+  </section>
+))}
 
 <script>
   import { requiredData, requiredElement } from "../scripts/dom";
@@ -179,7 +184,10 @@ const rendered = await Promise.all(
   }
 
   filter.addEventListener("input", () => {
-    const words = filter.value.toLowerCase().split(/[\s_-]+/u).filter(Boolean);
+    const words = filter.value
+      .toLowerCase()
+      .split(/[\s_-]+/u)
+      .filter(Boolean);
     for (const section of sections) {
       section.hidden = !matches(section.textContent.toLowerCase(), words);
     }
