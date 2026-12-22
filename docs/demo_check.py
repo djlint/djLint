@@ -48,5 +48,8 @@ EVERYTHING = {
     "sort_load_tags": True,
 }
 
-for options in [EVERYTHING, *({"profile": profile} for profile in sorted(_PROFILES))]:
+# close_void_tags turns H018 off, so that rule gets a run without it.
+RUNS = (EVERYTHING, {"include": "H018"}, *({"profile": name} for name in sorted(_PROFILES)))
+
+for options in RUNS:
     run(TEMPLATE, json.dumps(options))
