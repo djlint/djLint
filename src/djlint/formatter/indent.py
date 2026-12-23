@@ -99,6 +99,9 @@ _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_I
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
+# As Django reads them: a token ends at its first closing delimiter, whatever
+# it holds.
+_TEMPLATE_TOKEN_PATTERN: Final = compile_pattern(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}")
 _TRIMMED_TRANS_OPEN_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*blocktrans(?:late)?\b(?:(?!%\}).)*?\btrimmed\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
 )
@@ -676,13 +679,14 @@ def indent_html(rawcode: str, config: Config) -> str:
     def template_block_changes(text: str) -> list[int]:
         """List 1 for each tag that opens a template block, -1 for each close.
 
-        A tag quoted in another, as in `{{ "{% endif %}" }}`, is only text.
+        A tag inside a string or a comment, as in `{{ "{% endif %}" }}` or
+        `{# {% endif %} #}`, is only text.
         """
         changes = []
-        for tag in _LINE_TEMPLATE_TAG_PATTERN.finditer(text):
-            if template_unindent_pattern.match(text, tag.start()):
+        for token in _TEMPLATE_TOKEN_PATTERN.finditer(text):
+            if template_unindent_pattern.match(text, token.start()):
                 changes.append(-1)
-            elif template_start_pattern.match(text, tag.start()):
+            elif template_start_pattern.match(text, token.start()):
                 changes.append(1)
         return changes
 

@@ -80,6 +80,18 @@ test_data = [
         id="glued_end_and_opener_keep_stack_in_sync",
     ),
     pytest.param(
+        (
+            "{{ with .U }}\n{{ if .A }}\n<p>a</p>\n"
+            '{{ end }}{{ if eq .B "{{" }}\n<p>b</p>\n{{ end }}\n{{ end }}\n'
+        ),
+        (
+            "{{ with .U }}\n    {{ if .A }}\n        <p>a</p>\n"
+            '    {{ end }}{{ if eq .B "{{" }}\n        <p>b</p>\n    {{ end }}\n'
+            "{{ end }}\n"
+        ),
+        id="glued_opener_with_braces_in_a_string",
+    ),
+    pytest.param(
         ("{{ if .A }}\n{{/* note */}}\n<p>a</p>\n{{ end }}\n"),
         ("{{ if .A }}\n    {{/* note */}}\n    <p>a</p>\n{{ end }}\n"),
         id='a comment is not a block close, despite starting with "{{/"',

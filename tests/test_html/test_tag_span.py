@@ -380,7 +380,7 @@ test_data = [
             "{% if x %}\n"
             "{% if y %}\n"
             "<br>\n"
-            '{% endif %}{{ "{% endif %}" }}\n'
+            '{% endif %}{# {% endif %} #}{{ "{% endif %}" }}\n'
             "<p>after</p>\n"
             "{% endif %}\n"
         ),
@@ -388,11 +388,11 @@ test_data = [
             "{% if x %}\n"
             "    {% if y %}\n"
             "        <br>\n"
-            '    {% endif %}{{ "{% endif %}" }}\n'
+            '    {% endif %}{# {% endif %} #}{{ "{% endif %}" }}\n'
             "    <p>after</p>\n"
             "{% endif %}\n"
         ),
-        id="closes_a_block_before_a_quoted_end_tag",
+        id="closes_a_block_before_end_tags_that_are_text",
     ),
 ]
 
