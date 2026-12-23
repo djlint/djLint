@@ -99,6 +99,13 @@ _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_I
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
+# A tag or a comment ends at its first closing delimiter, whatever it holds, and
+# one without any goes on past the line, which keeps a line of unclosed ones to
+# one pass.
+_TEMPLATE_TAG_PATTERN: Final = compile_pattern(r"\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)")
+_TEMPLATE_TAG_OR_COMMENT_PATTERN: Final = compile_pattern(
+    r"\{#.*?(?:#\}|$)|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
+)
 _TRIMMED_TRANS_OPEN_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*blocktrans(?:late)?\b(?:(?!%\}).)*?\btrimmed\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
 )
@@ -666,6 +673,40 @@ def indent_html(rawcode: str, config: Config) -> str:
                 unclosed_closes += 1
         return opened, unclosed_closes
 
+    def close_template_block(level: int) -> int:
+        """Pop the innermost template block, and return the level after it."""
+        saved_level, branch_delta, consistent = template_block_stack.pop()
+        delta = level - saved_level - 1
+        target = saved_level + delta if consistent and branch_delta == delta else saved_level
+        return min(max(level - 1, 0), max(target, 0))
+
+    def template_block_changes(text: str) -> list[int]:
+        """List 1 for each tag that opens a template block, -1 for each close.
+
+        A tag inside a string or a comment, as in `{{ "{% endif %}" }}` or
+        `{# {% endif %} #}`, is only text. Go templates and Handlebars have no
+        `{# #}` comments.
+        """
+        pattern = (
+            _TEMPLATE_TAG_PATTERN
+            if config.profile in {"handlebars", "golang"}
+            else _TEMPLATE_TAG_OR_COMMENT_PATTERN
+        )
+        changes = []
+        for token in pattern.finditer(text):
+            if template_unindent_pattern.match(text, token.start()):
+                changes.append(-1)
+            elif template_start_pattern.match(text, token.start()):
+                changes.append(1)
+        return changes
+
+    def leaves_template_block_open(text: str) -> bool:
+        """Tell whether a template block the text opens is still open at its end."""
+        opened = 0
+        for change in template_block_changes(text):
+            opened = max(opened + change, 0)
+        return opened > 0
+
     for line_index, item in enumerate(rawcode_flat_list):
         markup_start = markup_starts.get(line_index, 0)
         no_template_block_open = open_template_blocks == 0
@@ -836,7 +877,11 @@ def indent_html(rawcode: str, config: Config) -> str:
             not is_block_raw
             and not is_safe_closing_tag_
             and tag_unindent_pattern.search(item.lstrip())
-            and (unclosed_closes > opened_html or not inline_slt_no_attrs_end_pattern.search(item))
+            and (
+                unclosed_closes > opened_html
+                or not inline_slt_no_attrs_end_pattern.search(item)
+                or template_unindent_pattern.match(item.lstrip())
+            )
             and not starts_unclosed_html_tag(item)
             and not tag_unindent_line_pattern.match(item.lstrip())
         ):
@@ -844,18 +889,21 @@ def indent_html(rawcode: str, config: Config) -> str:
                 tmp = (indent * indent_level) + formatted_item(item) + "\n"
                 indent_level = max(indent_level - 1, 0)
             elif template_block_stack and template_unindent_pattern.match(item.lstrip()):
-                saved_level, branch_delta, consistent = template_block_stack.pop()
+                saved_level = template_block_stack[-1][0]
                 closed_a_template_block = True
-                delta = indent_level - saved_level - 1
-                target = (
-                    saved_level + delta if consistent and branch_delta == delta else saved_level
-                )
-                indent_level = min(max(indent_level - 1, 0), max(target, 0))
+                indent_level = close_template_block(indent_level)
                 tmp = (indent * min(indent_level, saved_level)) + formatted_item(item) + "\n"
+                glued_openers = sum(template_block_changes(item)) + 1
+                # Below zero, it counts the outer blocks the line closes too,
+                # as in `{% endif %}{% endfor %}`.
+                glued_closers = min(max(-glued_openers, 0), len(template_block_stack))
+                for _ in range(glued_closers):
+                    indent_level = close_template_block(indent_level)
+                # Closing a block also gives back the levels of the tags left
+                # open in it, so closing those tags here gives back no more.
+                given_back = indent_level_before - indent_level - 1 - glued_closers
+                indented_closes = max(indented_closes - max(given_back, 0), 0)
                 if config.profile == "golang":
-                    glued_openers = len(template_start_pattern.findall(item)) - (
-                        len(template_unindent_pattern.findall(item)) - 1
-                    )
                     for _ in range(max(glued_openers, 0)):
                         template_block_stack.append((indent_level, None, True))
                         indent_level += 1
@@ -975,7 +1023,23 @@ def indent_html(rawcode: str, config: Config) -> str:
         if multiline_opened:
             multiline_brackets.extend([indent_level] * multiline_opened)
 
-        if html_dedent:
+        opened_tag_takes_level = indent_level > indent_level_before
+        if unclosed_closes and not leaves_template_block_open(item):
+            # Each close gives back the level its tag took, as in
+            # `</span></a>`, and a tag the line leaves open, as in
+            # `</b><i>`, takes one of them over. None comes from before the
+            # template block the line is in once a block it also closes, as
+            # in `</span></div>{% endif %}`, has given back its own.
+            owed = indented_closes
+            if not closed_a_template_block:
+                owed += indent_level - indent_level_before
+            if opened_html and owed > 0:
+                opened_tag_takes_level = True
+                owed -= 1
+            floor = template_block_stack[-1][0] + 1 if template_block_stack else 0
+            room = indent_level - dedent_after - floor
+            dedent_after += max(min(owed, room), 0)
+        elif html_dedent:
             stripped_item = item.lstrip()
             already_given_back = indent_level < indent_level_before
             took_no_level_of_its_own = indent_level == indent_level_before or not (
@@ -988,7 +1052,7 @@ def indent_html(rawcode: str, config: Config) -> str:
             dedent_after += html_dedent
 
         if opened_html:
-            if indent_level > indent_level_before:
+            if opened_tag_takes_level:
                 open_html_indents.append(True)
                 opened_html -= 1
             elif indent_level < indent_level_before:
