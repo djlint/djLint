@@ -67,7 +67,7 @@ repos:
           - json5==0.17.3
           - pathspec==1.1.1
           - pytest==9.2.0
-          - types-pyyaml==6.0.12.20261217
+          - types-pyyaml==6.0.12.20261220
           - types-regex==2026.12.10.20261216
           - zopfli==0.4.3
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
