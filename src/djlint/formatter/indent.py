@@ -985,10 +985,12 @@ def indent_html(rawcode: str, config: Config) -> str:
             if opens_nothing and not closed_a_template_block:
                 # Each close gives back the level its tag took, not just the
                 # first one, as in `</span></a>`, but none from before the
-                # template block the line is in.
+                # template block the line is in once a block it also closes,
+                # as in `</span></div>{% endif %}`, has given back its own.
                 floor = template_block_stack[-1][0] + 1 if template_block_stack else 0
                 owed = indented_closes + indent_level - indent_level_before
-                html_dedent = max(min(owed, indent_level - floor), 0)
+                room = indent_level - dedent_after - floor
+                html_dedent = max(min(owed, room), 0)
             elif already_given_back and not closed_a_template_block:
                 html_dedent = 0
             elif took_no_level_of_its_own:

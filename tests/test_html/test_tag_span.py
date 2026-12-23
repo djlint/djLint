@@ -191,6 +191,26 @@ test_data = [
         ),
         id="closes_three_tags_on_one_line_in_a_block",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if outer %}\n"
+            "{% if inner %}\n"
+            "<span>\n"
+            "</span></div>{% endif %} tail\n"
+            "<p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if outer %}\n"
+            "        {% if inner %}\n"
+            "            <span></span></div>{% endif %} tail\n"
+            "        <p>after</p>\n"
+            "    {% endif %}\n"
+        ),
+        id="closes_two_tags_and_a_block_on_one_line",
+    ),
 ]
 
 
