@@ -99,9 +99,13 @@ _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_I
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
-# As Django reads them: a token ends at its first closing delimiter, whatever
-# it holds.
-_TEMPLATE_TOKEN_PATTERN: Final = compile_pattern(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}")
+# A tag ends at its first closing delimiter, whatever it holds, and one without
+# any goes on past the line. That and stopping a comment at the next one keep a
+# line of unclosed ones to one pass.
+_TEMPLATE_TAG_PATTERN: Final = compile_pattern(r"\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)")
+_TEMPLATE_TAG_OR_COMMENT_PATTERN: Final = compile_pattern(
+    r"\{#(?:(?!#\}|\{#).)*#\}|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
+)
 _TRIMMED_TRANS_OPEN_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*blocktrans(?:late)?\b(?:(?!%\}).)*?\btrimmed\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
 )
@@ -680,10 +684,16 @@ def indent_html(rawcode: str, config: Config) -> str:
         """List 1 for each tag that opens a template block, -1 for each close.
 
         A tag inside a string or a comment, as in `{{ "{% endif %}" }}` or
-        `{# {% endif %} #}`, is only text.
+        `{# {% endif %} #}`, is only text. Go templates and Handlebars have no
+        `{# #}` comments.
         """
+        pattern = (
+            _TEMPLATE_TAG_PATTERN
+            if config.profile in {"handlebars", "golang"}
+            else _TEMPLATE_TAG_OR_COMMENT_PATTERN
+        )
         changes = []
-        for token in _TEMPLATE_TOKEN_PATTERN.finditer(text):
+        for token in pattern.finditer(text):
             if template_unindent_pattern.match(text, token.start()):
                 changes.append(-1)
             elif template_start_pattern.match(text, token.start()):
