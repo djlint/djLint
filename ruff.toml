@@ -69,6 +69,8 @@ unfixable = ["RUF027", "T"]
 "docs/demo_*.py" = ["INP001"]
 # A script, which reports what it built.
 "npm/build.py" = ["T201"]
+# Imported by that script and in the demo's Pyodide.
+"npm/minify_python.py" = ["INP001"]
 "src/djlint/rules/*" = ["ARG001", "N999"]
 "tests/*" = ["FBT001", "S101", "T201", "PLR2004"]
 

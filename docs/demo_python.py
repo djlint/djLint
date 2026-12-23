@@ -1,10 +1,9 @@
 """Make the Python the online demo downloads smaller.
 
-demo-lock.mjs runs this in Pyodide, with python-minifier installed. It
+demo-lock.mjs runs this in Pyodide, with npm/minify_python.py beside it. It
 packs djLint and the packages it depends on into one archive with their
 modules minified, and, with them installed, cuts Pyodide's standard library
-down to what the demo can import and minifies that too. Minifying drops
-comments, docstrings and layout, and keeps names.
+down to what the demo can import and minifies that too.
 
 The demo runs none of its users' code, so the library keeps:
 
@@ -27,7 +26,6 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
-import importlib.util
 import io
 import modulefinder
 import re
@@ -39,7 +37,7 @@ from encodings.aliases import aliases
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-import python_minifier
+from minify_python import minify
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -71,24 +69,6 @@ _UNREACHABLE: Final = (
 _NAME_TABLES: Final = frozenset({"encodings.aliases", "locale"})
 # An encoding declaration, as PEP 263 defines it.
 _CODING: Final = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
-
-
-def minify(source: bytes) -> bytes:
-    """Drop the comments, docstrings and layout of a module, and nothing else."""
-    return python_minifier.minify(
-        importlib.util.decode_source(source),
-        remove_annotations=False,
-        remove_pass=False,
-        remove_literal_statements=True,
-        combine_imports=False,
-        hoist_literals=False,
-        rename_locals=False,
-        remove_object_base=False,
-        convert_posargs_to_args=False,
-        remove_explicit_return_none=False,
-        remove_builtin_exception_brackets=False,
-        constant_folding=False,
-    ).encode()
 
 
 def _record(record: bytes, files: dict[str, bytes], changed: dict[str, bytes]) -> bytes:

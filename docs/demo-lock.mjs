@@ -36,8 +36,6 @@ const [MANIFEST] = process.argv.slice(2);
 if (!MANIFEST) {
   throw new Error("usage: node demo-lock.mjs MANIFEST");
 }
-// Installed in the Pyodide below, so it minifies for the Python the demo runs.
-const PYTHON_MINIFIER = "python-minifier==3.4.0";
 const REPO = path.dirname(DOCS);
 const OUT = path.join(DOCS, "public/static/py");
 // Pyodide's own builds of packages, which its lock file names relative to this.
@@ -90,11 +88,10 @@ const pyodide = await loadPyodide();
 // What Pyodide loads to start, before anything else adds to it.
 const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
-await pyodide.runPythonAsync(`
-import micropip
-
-await micropip.install("${PYTHON_MINIFIER}")
-`);
+pyodide.FS.writeFile(
+  `${pyodide.runPython("import site; site.getsitepackages()[0]")}/minify_python.py`,
+  readFileSync(path.join(REPO, "npm/minify_python.py")),
+);
 pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
 const WORKER = "/demo_worker.py";
 pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
