@@ -211,6 +211,122 @@ test_data = [
         ),
         id="closes_two_tags_and_a_block_on_one_line",
     ),
+    pytest.param(
+        ("<div>\n<b>\ntext</b><span>\n<br>\n</span>\n<p>after</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    <b>\n"
+            "        text</b><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_tag_and_opens_another",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "    <p>\n"
+            "        Sign in with\n"
+            '        <a href="/saml">SAML\n'
+            '            authentication</a>, <a href="/ldap">LDAP\n'
+            "            sync</a>, or a\n"
+            "        password.\n"
+            "    </p>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <p>\n"
+            "        Sign in with\n"
+            '        <a href="/saml">SAML\n'
+            '            authentication</a>, <a href="/ldap">LDAP\n'
+            "            sync</a>, or a\n"
+            "        password.\n"
+            "    </p>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="link_ends_and_the_next_one_starts",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "<em>\n"
+            "<strong>\n"
+            "text</strong>{% if x %}text{% endif %}</em>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <em>\n"
+            "        <strong>text</strong>{% if x %}text{% endif %}</em>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="whole_tag_and_block_before_a_close",
+    ),
+    pytest.param(
+        ("<div>\n{% if x %}\ntext\n{% endif %}<em>text</em>\n<p>after</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% if x %}\n"
+            "        text\n"
+            "    {% endif %}<em>text</em>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="whole_tag_after_a_block",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "<b>\n"
+            "{% if x %}\n"
+            "text\n"
+            "{% endif %}text</b><span>\n"
+            "<br>\n"
+            "</span>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <b>\n"
+            "        {% if x %}\n"
+            "            text\n"
+            "        {% endif %}text</b><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_block_and_a_tag_and_opens_another",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% for y in x %}\n"
+            "{% if y %}\n"
+            "<br>\n"
+            "{% endif %}{% endfor %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% for y in x %}\n"
+            "        {% if y %}\n"
+            "            <br>\n"
+            "        {% endif %}{% endfor %}text\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_two_blocks_before_text",
+    ),
 ]
 
 
@@ -220,6 +336,7 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+    assert formatter(basic_config, output) == output
 
 
 def test_a_line_of_inline_tags_before_a_block_is_indented_at_once(django_config: Config) -> None:

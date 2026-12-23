@@ -6,7 +6,8 @@
 
 ### Bug fixes
 
-- What follows a line that closes several tags, such as `</span></a>` or `<a href="/">x</a></strong>, text`, is no longer indented a level too deep. The formatter only gave back one level for such a line, so the rest of the enclosing block, or of the file, was misaligned.
+- What follows a line that closes several tags, such as `</span></a>` or `<a href="/">x</a></strong>, text`, is no longer indented a level too deep, and neither is what follows a line that closes one tag and opens another, such as `</a>, <a href="/">`. The formatter gave back too few levels for such a line, so the rest of the enclosing block, or of the file, was misaligned.
+- What follows a line that closes a template block and ends with a whole tag without attributes, such as `{% endif %}<em>text</em>`, or that closes several blocks before text, such as `{% endif %}{% endfor %}text`, is no longer indented too deep either.
 
 ### Packaging
 
