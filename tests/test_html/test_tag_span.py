@@ -380,7 +380,7 @@ test_data = [
             "{% if x %}\n"
             "{% if y %}\n"
             "<br>\n"
-            '{% endif %}{# {% endif %} #}{{ "{% endif %}" }}\n'
+            '{% endif %}{# {% endif %} {# #}{{ "{% endif %}" }}\n'
             "<p>after</p>\n"
             "{% endif %}\n"
         ),
@@ -388,7 +388,7 @@ test_data = [
             "{% if x %}\n"
             "    {% if y %}\n"
             "        <br>\n"
-            '    {% endif %}{# {% endif %} #}{{ "{% endif %}" }}\n'
+            '    {% endif %}{# {% endif %} {# #}{{ "{% endif %}" }}\n'
             "    <p>after</p>\n"
             "{% endif %}\n"
         ),

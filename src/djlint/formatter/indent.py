@@ -99,12 +99,12 @@ _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_I
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
-# A tag ends at its first closing delimiter, whatever it holds, and one without
-# any goes on past the line. That and stopping a comment at the next one keep a
-# line of unclosed ones to one pass.
+# A tag or a comment ends at its first closing delimiter, whatever it holds, and
+# one without any goes on past the line, which keeps a line of unclosed ones to
+# one pass.
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(r"\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)")
 _TEMPLATE_TAG_OR_COMMENT_PATTERN: Final = compile_pattern(
-    r"\{#(?:(?!#\}|\{#).)*#\}|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
+    r"\{#.*?(?:#\}|$)|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
 )
 _TRIMMED_TRANS_OPEN_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*blocktrans(?:late)?\b(?:(?!%\}).)*?\btrimmed\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
