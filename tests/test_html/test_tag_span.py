@@ -375,6 +375,25 @@ test_data = [
         ),
         id="closes_two_blocks_whose_branches_open_a_tag",
     ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            "{% if y %}\n"
+            "<br>\n"
+            '{% endif %}{{ "{% endif %}" }}\n'
+            "<p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "{% if x %}\n"
+            "    {% if y %}\n"
+            "        <br>\n"
+            '    {% endif %}{{ "{% endif %}" }}\n'
+            "    <p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        id="closes_a_block_before_a_quoted_end_tag",
+    ),
 ]
 
 

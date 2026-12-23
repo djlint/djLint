@@ -673,14 +673,23 @@ def indent_html(rawcode: str, config: Config) -> str:
         target = saved_level + delta if consistent and branch_delta == delta else saved_level
         return min(max(level - 1, 0), max(target, 0))
 
+    def template_block_changes(text: str) -> list[int]:
+        """List 1 for each tag that opens a template block, -1 for each close.
+
+        A tag quoted in another, as in `{{ "{% endif %}" }}`, is only text.
+        """
+        changes = []
+        for tag in _LINE_TEMPLATE_TAG_PATTERN.finditer(text):
+            if template_unindent_pattern.match(text, tag.start()):
+                changes.append(-1)
+            elif template_start_pattern.match(text, tag.start()):
+                changes.append(1)
+        return changes
+
     def leaves_template_block_open(text: str) -> bool:
         """Tell whether a template block the text opens is still open at its end."""
-        changes = [(match.start(), 1) for match in template_start_pattern.finditer(text)]
-        if not changes:
-            return False
-        changes += [(match.start(), -1) for match in template_unindent_pattern.finditer(text)]
         opened = 0
-        for _, change in sorted(changes):
+        for change in template_block_changes(text):
             opened = max(opened + change, 0)
         return opened > 0
 
@@ -870,9 +879,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 closed_a_template_block = True
                 indent_level = close_template_block(indent_level)
                 tmp = (indent * min(indent_level, saved_level)) + formatted_item(item) + "\n"
-                glued_openers = len(template_start_pattern.findall(item)) - (
-                    len(template_unindent_pattern.findall(item)) - 1
-                )
+                glued_openers = sum(template_block_changes(item)) + 1
                 # Below zero, it counts the outer blocks the line closes too,
                 # as in `{% endif %}{% endfor %}`.
                 glued_closers = min(max(-glued_openers, 0), len(template_block_stack))
