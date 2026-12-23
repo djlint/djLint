@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.12] - 2026-12-23
+
 ### Bug fixes
 
 - What follows a line that closes several tags, such as `</span></a>` or `<a href="/">x</a></strong>, text`, is no longer indented a level too deep, and neither is what follows a line that closes one tag and opens another, such as `</a>, <a href="/">`. The formatter gave back too few levels for such a line, so the rest of the enclosing block, or of the file, was misaligned.
