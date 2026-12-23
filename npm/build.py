@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.15.*"
-# dependencies = ["pip==26.3.1", "python-minifier==3.4.0", "zopfli==0.4.3"]
+# dependencies = ["pip==26.3.1", "zopfli==0.4.3"]
 # ///
 """Build the npm packages of djLint.
 
@@ -31,7 +31,6 @@ import compileall
 import functools
 import gzip
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -50,8 +49,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import python_minifier
 import zopfli.gzip
+from minify_python import minify
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -252,23 +251,8 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
-@functools.cache
-def _minify(source: bytes) -> bytes:
-    """Drop the comments, docstrings and layout of a module, and nothing else."""
-    return python_minifier.minify(
-        importlib.util.decode_source(source),
-        remove_annotations=False,
-        remove_pass=False,
-        remove_literal_statements=True,
-        combine_imports=False,
-        hoist_literals=False,
-        rename_locals=False,
-        remove_object_base=False,
-        convert_posargs_to_args=False,
-        remove_explicit_return_none=False,
-        remove_builtin_exception_brackets=False,
-        constant_folding=False,
-    ).encode()
+# The platforms have most of their modules in common.
+_minify: Final = functools.cache(minify)
 
 
 def _extensions(python: Path) -> list[Path]:
@@ -503,14 +487,12 @@ def _build_platform(
         shutil.rmtree(tests)
     # The commands of the packages, made for a Python that is not this one.
     shutil.rmtree(site / "bin", ignore_errors=True)
-    # Python imports a module from its extension when there is one, so the source
-    # beside it, as of djLint built with mypyc, only shows its lines in
-    # tracebacks. Minified, it would show the wrong ones, and without it they
-    # keep their numbers.
+    # Python imports a module from its extension when there is one and never reads
+    # the source beside it, as of djLint built with mypyc. A traceback gives the
+    # line numbers of a compiled module but doesn't find its source either way.
     for extension in [*site.rglob("*.so"), *site.rglob("*.pyd")]:
         extension.with_name(f"{extension.name.split('.', 1)[0]}.py").unlink(missing_ok=True)
-    # Every module loses its comments, docstrings and layout, so it runs as
-    # under -OO with asserts kept.
+    # Minified, the modules run as under -OO with asserts kept.
     for module in python.rglob("*.py"):
         module.write_bytes(_minify(module.read_bytes()))
     # An unchecked hash lets Python take the bytecode as is: npm gives every
