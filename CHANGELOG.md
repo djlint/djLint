@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Packaging
+
+- npm no longer offers a new djLint before the packages with it for each platform. Until now those came 3 to 16 minutes later, and djLint installed from npm in between could not run.
+
 ## [1.54.11] - 2026-12-23
 
 ### Packaging
