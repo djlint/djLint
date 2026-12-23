@@ -666,6 +666,13 @@ def indent_html(rawcode: str, config: Config) -> str:
                 unclosed_closes += 1
         return opened, unclosed_closes
 
+    def close_template_block(level: int) -> int:
+        """Pop the innermost template block, and return the level after it."""
+        saved_level, branch_delta, consistent = template_block_stack.pop()
+        delta = level - saved_level - 1
+        target = saved_level + delta if consistent and branch_delta == delta else saved_level
+        return min(max(level - 1, 0), max(target, 0))
+
     def leaves_template_block_open(text: str) -> bool:
         """Tell whether a template block the text opens is still open at its end."""
         changes = [(match.start(), 1) for match in template_start_pattern.finditer(text)]
@@ -859,21 +866,22 @@ def indent_html(rawcode: str, config: Config) -> str:
                 tmp = (indent * indent_level) + formatted_item(item) + "\n"
                 indent_level = max(indent_level - 1, 0)
             elif template_block_stack and template_unindent_pattern.match(item.lstrip()):
-                saved_level, branch_delta, consistent = template_block_stack.pop()
+                saved_level = template_block_stack[-1][0]
                 closed_a_template_block = True
-                delta = indent_level - saved_level - 1
-                target = (
-                    saved_level + delta if consistent and branch_delta == delta else saved_level
-                )
-                indent_level = min(max(indent_level - 1, 0), max(target, 0))
+                indent_level = close_template_block(indent_level)
                 tmp = (indent * min(indent_level, saved_level)) + formatted_item(item) + "\n"
                 glued_openers = len(template_start_pattern.findall(item)) - (
                     len(template_unindent_pattern.findall(item)) - 1
                 )
                 # Below zero, it counts the outer blocks the line closes too,
                 # as in `{% endif %}{% endfor %}`.
-                for _ in range(min(-glued_openers, len(template_block_stack))):
-                    indent_level = min(indent_level, template_block_stack.pop()[0])
+                glued_closers = min(max(-glued_openers, 0), len(template_block_stack))
+                for _ in range(glued_closers):
+                    indent_level = close_template_block(indent_level)
+                # Closing a block also gives back the levels of the tags left
+                # open in it, so closing those tags here gives back no more.
+                given_back = indent_level_before - indent_level - 1 - glued_closers
+                indented_closes = max(indented_closes - max(given_back, 0), 0)
                 if config.profile == "golang":
                     for _ in range(max(glued_openers, 0)):
                         template_block_stack.append((indent_level, None, True))

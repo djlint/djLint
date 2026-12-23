@@ -327,6 +327,54 @@ test_data = [
         ),
         id="closes_two_blocks_before_text",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if x %}\n"
+            "<i>\n"
+            "<b>\n"
+            "{% endif %}text</b></i><span>\n"
+            "<br>\n"
+            "</span>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if x %}\n"
+            "        <i>\n"
+            "            <b>\n"
+            "    {% endif %}text</b></i><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_block_and_the_tags_left_open_in_it",
+    ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            "{% if y %}\n"
+            "<div>\n"
+            "{% else %}\n"
+            '<div class="a">\n'
+            "{% endif %}{% endif %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "{% if x %}\n"
+            "    {% if y %}\n"
+            "        <div>\n"
+            "    {% else %}\n"
+            '        <div class="a">\n'
+            "    {% endif %}{% endif %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_two_blocks_whose_branches_open_a_tag",
+    ),
 ]
 
 
