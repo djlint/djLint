@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
-from djlint.const import TAG_ATTRIBUTES
+from djlint.const import (
+    TAG_ATTRIBUTES,
+    TEMPLATE_COMMENT,
+    TEMPLATE_EXPRESSION,
+    TEMPLATE_EXPRESSION_REST,
+)
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.patterns import compile_pattern
 
@@ -22,7 +27,7 @@ else:  # pragma: <3.13 cover
     from typing_extensions import NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
     from typing import Final
 
     from typing_extensions import TypeVar
@@ -171,35 +176,51 @@ def is_ignored_block_opening(config: Config, item: str) -> bool:
     return ignored_block_opening(config, item) is not None
 
 
+@lru_cache(maxsize=_SPAN_CACHE_SIZE)
+def _trans_block_ends(
+    html: str, /, *, non_trimmed: re.Pattern[str], trimmed: re.Pattern[str]
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    return (
+        tuple(x.end() for x in non_trimmed.finditer(html)),
+        tuple(x.end() for x in trimmed.finditer(html)),
+    )
+
+
 def inside_protected_trans_block(config: Config, html: str, match: re.Match[str]) -> bool:
     """Whether the match closes a trans block whose contents keep their form.
 
     True means the match sits inside a non trimmed trans block, which is
     not indentable. False means it is indentable: either inside a trimmed
-    trans block, or nowhere near one. Only the html up to the end of the
-    match is read, and it is cut only for a match that closes a block: doing
-    it for every line of a document grows with its square.
+    trans block, or nowhere near one. Only the blocks that end by the end
+    of the match count.
     """
     close_block = config.ignored_trans_blocks_closing_pattern.search(match.group())
 
     if not close_block:
         return False
 
-    html = html[: match.end()]
+    non_trimmed_ends, trimmed_ends = _trans_block_ends(
+        html,
+        non_trimmed=config.ignored_trans_blocks_pattern,
+        trimmed=config.trans_trimmed_blocks_pattern,
+    )
+    non_trimmed_count = bisect_right(non_trimmed_ends, match.end())
+    trimmed_count = bisect_right(trimmed_ends, match.end())
+    non_trimmed_end = non_trimmed_ends[non_trimmed_count - 1] if non_trimmed_count else 0
+    trimmed_end = trimmed_ends[trimmed_count - 1] if trimmed_count else 0
 
-    non_trimmed = _last_item(config.ignored_trans_blocks_pattern.finditer(html))
-    trimmed = _last_item(config.trans_trimmed_blocks_pattern.finditer(html))
-
-    if non_trimmed and (not trimmed or non_trimmed.end() > trimmed.end()):
+    if non_trimmed_end > trimmed_end:
         if config.ignored_trans_blocks_pattern.search(match.group()):
             return bool(
-                config.ignored_trans_blocks_closing_pattern.search(html[non_trimmed.end() :])
+                config.ignored_trans_blocks_closing_pattern.search(
+                    html, non_trimmed_end, match.end()
+                )
             )
 
-        return close_block.end() <= non_trimmed.end()
+        return close_block.end() <= non_trimmed_end
 
-    if trimmed:
-        return close_block.end() > trimmed.end()
+    if trimmed_end:
+        return close_block.end() > trimmed_end
     return False
 
 
@@ -841,89 +862,112 @@ def read_django_template(html: str) -> DjangoTemplate:
     )
 
 
+# A tag in a string or a comment, as in `{{t "{{#if}}"}}`, is text.
 _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
     r"""
-      \{%[-+]?\s*(?P<statement>endif|endfor|elseif|elif|else|empty|if|for)\b
-    | \{\{-?\s*(?P<section>[#^/])?(?P<name>if|unless|each|with|range|block|else|end)\b
-    """,
-    re.X,
-)
-_BLOCK_OPENINGS: Final = frozenset(("if", "for"))
-_BLOCK_ENDINGS: Final = frozenset(("endif", "endfor"))
-_MUSTACHE_OPENINGS: Final = frozenset(("if", "range", "with", "block"))
-
-
-def _block_role(match: re.Match[str]) -> str:
-    """Whether the tag opens a block, closes one, or starts a branch.
-
-    Handlebars marks a section with `#` and its close with `/`; go writes
-    neither and closes with `end`. A `{{ end }}` with nothing open is not
-    a close, and the caller drops it.
+      \{%[-+]?\s*(?:
+          (?P<statement>if|for|ifchanged|ifequal|ifnotequal|unless|case)\b
+        | end(?P<statement_end>if|for|ifchanged|ifequal|ifnotequal|unless|case)\b
+        | (?P<statement_branch>else|elif|elsif|elseif|empty|when)\b
+      )
+    | (?<!\{)\{\{[-~]?\s*(?:
+          [\#^][*>]?\s*(?P<section>[^\s~}]++)
+        | /(?!\*)\s*(?P<section_end>[^\s~}]++)
+        | (?P<action>if|range|with|block|define)\s+(?=[^\s}|])
+        | (?P<action_end>end)(?=[\s}-])
+        | (?P<action_branch>else(?=[\s~}-])|\^(?=\s*~?\}\}))
+      )
     """
-    statement = match.group("statement")
-    if statement:
-        if statement in _BLOCK_OPENINGS:
-            return "open"
-        return "close" if statement in _BLOCK_ENDINGS else "branch"
-
-    section, name = match.group("section"), match.group("name")
-    if section == "/":
-        return "close"
-    if section:
-        return "branch" if section == "^" and name == "else" else "open"
-    if name == "else":
-        return "branch"
-    if name == "end":
-        return "close"
-    return "open" if name in _MUSTACHE_OPENINGS else "branch"
+    rf"{TEMPLATE_EXPRESSION_REST}|(?:{TEMPLATE_COMMENT}|{TEMPLATE_EXPRESSION})(*SKIP)(*FAIL)",
+    re.S | re.X,
+)
 
 
 def branched_blocks(html: str) -> tuple[tuple[tuple[int, int], ...], ...]:
-    """Branch spans of every complete conditional or loop block.
+    """Branch spans of every complete block, conditional or not.
 
     A for block takes branches of its own, since jinja spells its empty
     case {% else %} and django spells it {% empty %}. Without that, the
-    else of a for nested in an if would end the if's own branch.
+    else of a for nested in an if would end the if's own branch. For the
+    same reason every Handlebars section counts, whatever its helper is
+    named, as any of them can hold an {{else}}.
 
-    Handlebars `{{#if}}...{{else}}...{{/if}}` and go
-    `{{if}}...{{else}}...{{end}}` are read the same way, so a wrapper
-    opened in one branch and closed in another is not an orphan there
-    either.
+    An end tag closes the last block open under its name, and a block left
+    open inside that one is dropped. Go's {{end}} names none, so it closes
+    the innermost block if that is Go's.
     """
     complete: list[tuple[tuple[int, int], ...]] = []
-    open_blocks: list[tuple[list[tuple[int, int]], int]] = []
+    open_blocks: list[tuple[str | None, list[tuple[int, int]], int]] = []
     for match in _BRANCHED_BLOCK_PATTERN.finditer(html):
-        role = _block_role(match)
-        if role == "open":
-            open_blocks.append(([], match.end()))
+        if match["action"]:
+            open_blocks.append((None, [], match.end()))
+        elif opened := match["statement"] or match["section"]:
+            open_blocks.append((opened, [], match.end()))
         elif not open_blocks:
             continue
-        elif role == "close":
-            branches, start = open_blocks.pop()
+        elif match["statement_branch"] or match["action_branch"]:
+            name, branches, start = open_blocks[-1]
+            branches.append((start, match.start()))
+            open_blocks[-1] = (name, branches, match.end())
+        else:
+            closed = match["statement_end"] or match["section_end"]
+            index = len(open_blocks) - 1
+            while closed and index >= 0 and open_blocks[index][0] != closed:
+                index -= 1
+            if index < 0 or open_blocks[index][0] != closed:
+                continue
+            _, branches, start = open_blocks[index]
             branches.append((start, match.start()))
             complete.append(tuple(branches))
-        else:
-            branches, start = open_blocks[-1]
-            branches.append((start, match.start()))
-            open_blocks[-1] = (branches, match.end())
+            del open_blocks[index:]
     return tuple(complete)
 
 
-def branch_context(blocks: tuple[tuple[tuple[int, int], ...], ...], pos: int) -> dict[int, int]:
-    """Map each block containing pos to the branch pos is in.
+@final
+class _Branch(NamedTuple):
+    """A branch of a block, inside a branch of the block around it."""
 
-    Branches run in order and do not overlap, so a block that does not
-    span pos at all is skipped without looking at its branches.
+    block: int
+    branch: int
+    outer: _Branch | None
+
+
+def branch_contexts(html: str) -> Callable[[int], dict[int, int]]:
+    """Look up the blocks around a position, each with the branch it is in.
+
+    Blocks nest, so which branches a position is in changes only where one
+    starts or ends, and the last such place before the position tells it.
     """
-    context: dict[int, int] = {}
-    for index, branches in enumerate(blocks):
-        if not branches[0][0] <= pos < branches[-1][1]:
-            continue
-        for branch, (start, end) in enumerate(branches):
-            if start <= pos < end:
-                context[index] = branch
-                break
-    return context
+    edges = sorted(
+        edge
+        for block, branches in enumerate(branched_blocks(html))
+        for branch, (start, end) in enumerate(branches)
+        if start < end
+        for edge in ((start, block, branch), (end, block, -1))
+    )
+    positions = tuple(position for position, _, _ in edges)
+    innermost: list[_Branch | None] = [None]
+    for _, block, branch in edges:
+        current = innermost[-1]
+        if branch >= 0:
+            innermost.append(_Branch(block, branch, current))
+        else:
+            innermost.append(current.outer if current else None)
+
+    contexts: dict[int, dict[int, int]] = {}
+
+    def context_at(position: int) -> dict[int, int]:
+        edge_count = bisect_right(positions, position)
+        context = contexts.get(edge_count)
+        if context is None:
+            context = contexts[edge_count] = {}
+            current = innermost[edge_count]
+            while current:
+                context[current.block] = current.branch
+                current = current.outer
+        return context
+
+    return context_at
 
 
 def mutually_exclusive(a: dict[int, int], b: dict[int, int]) -> bool:
