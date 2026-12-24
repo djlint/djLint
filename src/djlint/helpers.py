@@ -6,7 +6,7 @@ import itertools
 import sys
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from functools import lru_cache, partial
+from functools import cache, lru_cache, partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
 
@@ -21,7 +21,7 @@ else:  # pragma: <3.13 cover
     from typing_extensions import NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
     from typing import Final
 
     from typing_extensions import TypeVar
@@ -966,21 +966,47 @@ def branched_blocks(html: str) -> tuple[tuple[tuple[int, int], ...], ...]:
     return tuple(complete)
 
 
-def branch_context(blocks: tuple[tuple[tuple[int, int], ...], ...], pos: int) -> dict[int, int]:
-    """Map each block containing pos to the branch pos is in.
+@final
+class _Branch(NamedTuple):
+    """A branch of a block, inside a branch of the block around it."""
 
-    Branches run in order and do not overlap, so a block that does not
-    span pos at all is skipped without looking at its branches.
+    block: int
+    branch: int
+    outer: _Branch | None
+
+
+def branch_contexts(html: str) -> Callable[[int], dict[int, int]]:
+    """Look up the blocks around a position, each with the branch it is in.
+
+    Blocks nest, so which branches a position is in changes only where one
+    starts or ends, and the last such place before the position tells it.
     """
-    context: dict[int, int] = {}
-    for index, branches in enumerate(blocks):
-        if not branches[0][0] <= pos < branches[-1][1]:
-            continue
-        for branch, (start, end) in enumerate(branches):
-            if start <= pos < end:
-                context[index] = branch
-                break
-    return context
+    edges = sorted(
+        edge
+        for block, branches in enumerate(branched_blocks(html))
+        for branch, (start, end) in enumerate(branches)
+        if start < end
+        for edge in ((start, block, branch), (end, block, -1))
+    )
+    positions = tuple(position for position, _, _ in edges)
+    innermost: list[_Branch | None] = [None]
+    for _, block, branch in edges:
+        current = innermost[-1]
+        if branch >= 0:
+            innermost.append(_Branch(block, branch, current))
+        else:
+            innermost.append(current.outer if current else None)
+
+    @cache
+    def context_after(edge_count: int) -> dict[int, int]:
+        context: dict[int, int] = {}
+        current = innermost[edge_count]
+        while current:
+            context[current.block] = current.branch
+            current = current.outer
+        return context
+
+    return lambda position: context_after(bisect_right(positions, position))
 
 
 def mutually_exclusive(a: dict[int, int], b: dict[int, int]) -> bool:

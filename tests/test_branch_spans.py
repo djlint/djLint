@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 def _context(markup: str, marker: str) -> dict[int, int]:
-    return helpers.branch_context(helpers.branched_blocks(markup), markup.index(marker))
+    return helpers.branch_contexts(markup)(markup.index(marker))
 
 
 # Blocks are numbered in the order they close, so an inner block comes
