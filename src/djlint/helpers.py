@@ -884,69 +884,60 @@ def read_django_template(html: str) -> DjangoTemplate:
 
 _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
     r"""
-      \{%[-+]?\s*(?P<statement>endif|endfor|elseif|elif|else|empty|if|for)\b
-    | \{\{[-~]?\s*(?P<section>[#^/])?(?P<name>if|unless|each|with|range|block|else|end)\b
+      \{%[-+]?\s*(?:
+          (?P<statement>if|for|ifchanged|ifequal|ifnotequal|unless|case)\b
+        | end(?P<statement_end>if|for|ifchanged|ifequal|ifnotequal|unless|case)\b
+        | (?P<statement_branch>else|elif|elsif|elseif|empty|when)\b
+      )
+    | (?<!\{)\{\{[-~]?\s*(?:
+          [\#^][*>]?\s*(?P<section>[^\s~}]+)
+        | /(?!\*)\s*(?P<section_end>[^\s~}]+)
+        | (?P<action>if|range|with|block|define)\s+(?=[^\s}|])
+        | (?P<action_end>end)(?=[\s}-])
+        | (?P<action_branch>else(?=[\s~}-])|\^\s*~?\}\})
+      )
     """,
     re.X,
 )
-_BLOCK_OPENINGS: Final = frozenset(("if", "for"))
-_BLOCK_ENDINGS: Final = frozenset(("endif", "endfor"))
-_MUSTACHE_OPENINGS: Final = frozenset(("if", "range", "with", "block"))
-
-
-def _block_role(match: re.Match[str]) -> str:
-    """Whether the tag opens a block, closes one, or starts a branch.
-
-    Handlebars marks a section with `#` and its close with `/`; go writes
-    neither and closes with `end`. A `{{ end }}` with nothing open is not
-    a close, and the caller drops it.
-    """
-    statement = match.group("statement")
-    if statement:
-        if statement in _BLOCK_OPENINGS:
-            return "open"
-        return "close" if statement in _BLOCK_ENDINGS else "branch"
-
-    section, name = match.group("section"), match.group("name")
-    if section == "/":
-        return "close"
-    if section:
-        return "branch" if section == "^" and name == "else" else "open"
-    if name == "else":
-        return "branch"
-    if name == "end":
-        return "close"
-    return "open" if name in _MUSTACHE_OPENINGS else "branch"
 
 
 def branched_blocks(html: str) -> tuple[tuple[tuple[int, int], ...], ...]:
-    """Branch spans of every complete conditional or loop block.
+    """Branch spans of every complete block, conditional or not.
 
     A for block takes branches of its own, since jinja spells its empty
     case {% else %} and django spells it {% empty %}. Without that, the
-    else of a for nested in an if would end the if's own branch.
+    else of a for nested in an if would end the if's own branch. For the
+    same reason every Handlebars section counts, whatever its helper is
+    named, as any of them can hold an {{else}}.
 
-    Handlebars `{{#if}}...{{else}}...{{/if}}` and go
-    `{{if}}...{{else}}...{{end}}` are read the same way, so a wrapper
-    opened in one branch and closed in another is not an orphan there
-    either.
+    An end tag closes the last block open under its name, and a block left
+    open inside that one is dropped. Go's {{end}} names none, so it closes
+    the innermost block if that is Go's.
     """
     complete: list[tuple[tuple[int, int], ...]] = []
-    open_blocks: list[tuple[list[tuple[int, int]], int]] = []
+    open_blocks: list[tuple[str | None, list[tuple[int, int]], int]] = []
     for match in _BRANCHED_BLOCK_PATTERN.finditer(html):
-        role = _block_role(match)
-        if role == "open":
-            open_blocks.append(([], match.end()))
+        if match["action"]:
+            open_blocks.append((None, [], match.end()))
+        elif opened := match["statement"] or match["section"]:
+            open_blocks.append((opened, [], match.end()))
         elif not open_blocks:
             continue
-        elif role == "close":
-            branches, start = open_blocks.pop()
+        elif match["statement_branch"] or match["action_branch"]:
+            name, branches, start = open_blocks[-1]
+            branches.append((start, match.start()))
+            open_blocks[-1] = (name, branches, match.end())
+        else:
+            closed = match["statement_end"] or match["section_end"]
+            index = len(open_blocks) - 1
+            while closed and index >= 0 and open_blocks[index][0] != closed:
+                index -= 1
+            if index < 0 or open_blocks[index][0] != closed:
+                continue
+            _, branches, start = open_blocks[index]
             branches.append((start, match.start()))
             complete.append(tuple(branches))
-        else:
-            branches, start = open_blocks[-1]
-            branches.append((start, match.start()))
-            open_blocks[-1] = (branches, match.end())
+            del open_blocks[index:]
     return tuple(complete)
 
 

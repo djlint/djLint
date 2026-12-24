@@ -469,10 +469,17 @@ SKIP_TEMPLATE_TAG: Final = (
     r"|\{%(?:(?!%\}|\{[{%]).)*%\}(*SKIP)(*FAIL)"
 )
 
-# Each comment gives up at the next opener, which keeps a run of unclosed ones
-# linear.
-HANDLEBARS_COMMENT: Final = (
+# A Handlebars or Go comment. Each gives up at the next opener, which keeps a
+# run of unclosed ones linear.
+TEMPLATE_COMMENT: Final = (
     r"\{\{~?!--(?:(?!--~?\}\}|\{\{~?!--).)*+--~?\}\}|\{\{~?!(?!--)(?:(?!\}\}|\{\{~?!).)*+\}\}"
+    r"|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"
+)
+
+# A "{{ }}" tag read whole, its strings included. An escaped quote outside a
+# string opens none.
+TEMPLATE_EXPRESSION: Final = (
+    r"""\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!\}\}|\{\{).)*+\}\}"""
 )
 
 # A template tag read whole, its strings included, so neither a quote nor a
@@ -482,10 +489,8 @@ HANDLEBARS_COMMENT: Final = (
 # Each tag gives up at the next opener of its kind, which keeps a run of
 # unclosed ones linear. Free of spaces and "#", for verbose patterns.
 TEMPLATE_TAG_WHOLE: Final = (
-    rf"{HANDLEBARS_COMMENT}"
-    r"""|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"""
-    r"""|\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}"""
-    r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%\}|\{%).)*+%\}"""
+    rf"{TEMPLATE_COMMENT}|{TEMPLATE_EXPRESSION}"
+    r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!%\}|\{%).)*+%\}"""
     r"""|\{\#(?:(?!\#\}|\{\#).)*+\#\}"""
 )
 

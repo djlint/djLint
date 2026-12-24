@@ -8,7 +8,9 @@ from __future__ import annotations
 import time
 
 import pytest
+import regex as re
 
+from djlint.const import TEMPLATE_TAG_WHOLE
 from djlint.formatter.class_attributes import (
     encode_template_string_newlines,
     multiline_template_tag_spans,
@@ -114,5 +116,15 @@ open_expressions = [
 def test_tags_across_lines_are_found_in_linear_time(source: str) -> None:
     started = time.perf_counter()
     multiline_template_tag_spans(source)
+
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize("opening", ["{{#a ", "{% a "])
+def test_an_escaped_quote_opens_no_string(opening: str) -> None:
+    source = f'{opening}\\"' * 20000
+
+    started = time.perf_counter()
+    assert re.search(TEMPLATE_TAG_WHOLE, source, flags=re.S) is None
 
     assert time.perf_counter() - started < 1

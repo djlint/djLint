@@ -274,6 +274,10 @@ handlebars_test_data = [
         ("{{~!-- {{#if x}} --~}}\n"), ([]), id="block_tag_inside_whitespace_control_comment"
     ),
     pytest.param(
+        ('{{a "{{~#if x}}"}}{{a "{{~/if}}"}}{{a "{{#if x}}"}}\n'), ([]), id="tags_in_expressions"
+    ),
+    pytest.param(("{{/* it's */}}{{#if x}}{{/if}}{{/* it's */}}\n"), ([]), id="golang_comment"),
+    pytest.param(
         ('{{~#with (lookup a "}}") b="{{~/if}}" c="\\"}}"}}{{~/with}}\n'),
         ([]),
         id="tags_in_strings",
