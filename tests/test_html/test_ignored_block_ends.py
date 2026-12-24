@@ -62,6 +62,21 @@ test_data = [
         "liquid",
         id="a trimming comment",
     ),
+    pytest.param(
+        "{% filter a %}{% filter b %}x{% endfilter %}\n   c   \n  {% endfilter %}",
+        "jinja",
+        id="text after a nested filter",
+    ),
+    pytest.param(
+        "{% filter a %}\n   {# {% filter b %} #} c\n  {% endfilter %}",
+        "jinja",
+        id="a commented out filter in a filter",
+    ),
+    pytest.param(
+        "{% filter a %}\n   {# {% endfilter %} #} <p>c\n  {% endfilter %}",
+        "jinja",
+        id="a commented out end of a filter",
+    ),
     pytest.param("{%- filter a -%}\n  a\n   b\n{%- endfilter -%}", "jinja", id="a trimming filter"),
 ]
 

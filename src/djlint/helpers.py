@@ -131,23 +131,26 @@ class IgnoredBlockKind(NamedTuple):
 
     opening: re.Pattern[str]
     closing: re.Pattern[str]
-    # Whether one inside another of its kind ends on its own.
-    nests: bool
+    # For a kind whose blocks nest, what opens or closes one, or is a comment
+    # that hides such a tag.
+    nesting: re.Pattern[str] | None
 
     def end(self, item: str, start: int, depth: int = 0) -> tuple[int, int]:
         """Where the block ends in the line, or -1, and how many are open in it.
 
         What it holds is text, so only its own end counts.
         """
-        while closing := self.closing.search(item, start):
-            if self.nests:
-                depth += len(self.opening.findall(item, start, closing.start()))
-            if not depth:
-                return closing.end(), 0
-            depth -= 1
-            start = closing.end()
-        if self.nests:
-            depth += len(self.opening.findall(item, start))
+        if self.nesting is None:
+            closing = self.closing.search(item, start)
+            return (closing.end() if closing else -1), 0
+
+        for tag in self.nesting.finditer(item, start):
+            if tag["opening"]:
+                depth += 1
+            elif tag["closing"]:
+                if not depth:
+                    return tag.end(), 0
+                depth -= 1
         return -1, depth
 
 

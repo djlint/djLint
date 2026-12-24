@@ -1266,7 +1266,28 @@ _OPTIONAL_SINGLE_LINE_TEMPLATE_TAGS: Final = r"""
     | asyncAll
 """
 
-_IGNORED_INLINE_BLOCKS_TAIL: Final = r"""
+_FILTER_OPENING: Final = r"{%[-+]?[ ]*filter\b(?:(?!%}).)*?%}"
+_FILTER_CLOSING: Final = r"{%[-+]?[ ]*endfilter\b(?:(?!%}).)*?%}"
+
+
+def _filter_block(depth: int) -> str:
+    """Match a filter block that holds others up to depth deep, commented out tags aside."""
+    nested = f"{_filter_block(depth - 1)}|" if depth else ""
+    return (
+        _FILTER_OPENING
+        + r"(?:(?<!\{){\#.*?\#}|"
+        + nested
+        + r"(?!{%[-+]?[ ]*(?:end)?filter\b).)*+"
+        + _FILTER_CLOSING
+    )
+
+
+# Deeper than anyone nests them. A recursive pattern would take a group, and so
+# shift the numbered ones of the patterns this one is a part of.
+_FILTER_BLOCK: Final = _filter_block(3)
+
+_IGNORED_INLINE_BLOCKS_TAIL: Final = (
+    r"""
       <!--.*?-->
     | {\*.*?\*}
     | (?<!\{){\#(?!.*djlint:[ ]*(?:off|on)\b).*?\#}
@@ -1276,13 +1297,16 @@ _IGNORED_INLINE_BLOCKS_TAIL: Final = r"""
     | <\?php.*?\?>
     | <%(?!\w).*?%>
     | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?{%[-+]?[ ]*endcomment[ ]*[-+]?%}
-    | {%[-+]?[ ]*filter\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endfilter[ ]*[-+]?%}
+    | """
+    + _FILTER_BLOCK
+    + r"""
     # liquid/shopify blocks whose bodies are json, css or js
     | {%[-+]?[ ]*(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
       .*?
       {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
     | {%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans(?:late)?[ ]*[-+]?%}
 """
+)
 
 
 def _build_ignored_inline_blocks(*, for_linting: bool) -> str:
@@ -1331,7 +1355,9 @@ _IGNORED_BLOCKS_TAIL: Final = (
     | {{~?!(?!--).*?}}
     | <\?php.*?\?>
     | <%(?!\w).*?%>
-    | {%[-+]?[ ]*filter\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endfilter[ ]*[-+]?%}
+    | """
+    + _FILTER_BLOCK
+    + r"""
     # liquid/shopify blocks whose bodies are json, css or js
     | {%[-+]?[ ]*(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
       .*?
@@ -1396,8 +1422,11 @@ _LINT_IGNORED_BLOCKS: Final = _build_ignored_blocks(for_linting=True)
 
 
 def _ignored_block_kind(opening: str, closing: str, /, *, nests: bool = False) -> IgnoredBlockKind:
+    nesting = rf"(?<!\{{){{\#.*?(?:\#}}|$)|(?P<opening>{opening})|(?P<closing>{closing})"
     return IgnoredBlockKind(
-        compile_pattern(opening, RE_FLAGS_IX), compile_pattern(closing, RE_FLAGS_IX), nests=nests
+        compile_pattern(opening, RE_FLAGS_IX),
+        compile_pattern(closing, RE_FLAGS_IX),
+        compile_pattern(nesting, RE_FLAGS_IX) if nests else None,
     )
 
 
@@ -1431,9 +1460,7 @@ _IGNORED_BLOCK_KINDS: Final = (
     _ignored_block_kind(r"{\*", r"\*}"),
     _ignored_block_kind(r"<\?php", r"\?>"),
     _ignored_block_kind(r"<%(?!\w)", r"%>"),
-    _ignored_block_kind(
-        r"{%[-+]?[ ]*filter\b(?:(?!%}).)*?%}", r"{%[-+]?[ ]*endfilter\b(?:(?!%}).)*?%}", nests=True
-    ),
+    _ignored_block_kind(_FILTER_OPENING, _FILTER_CLOSING, nests=True),
     _ignored_block_kind(
         r"{%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}",
         r"{%[-+]?[ ]*endblocktrans(?:late)?\b(?:(?!%}).)*?%}",

@@ -7,6 +7,7 @@
 ### Bug fixes
 
 - A comment, `<pre>`, `<script>` or another block the formatter leaves as it is now ends only at its own end. Before, the end of any such block counted: a `-->` in a `<pre>`, or a `</script>` in a comment, ended the block early, and the text after it was indented again, in a `<pre>` too. A whole block after the end on the same line, as in `two #}{# c #}` or `--> <pre>x</pre>`, hid the end, and the rest of the file was left unformatted.
+- The text after a `{% filter %}` nested in another one keeps its whitespace, and a filter tag in a `{# #}` comment no longer counts as one.
 - The formatter leaves the text of a multi-line `{{/* */}}`, `{{!-- --}}` or `{{! }}` comment as it is. Before, it indented the text of a Go comment again on every run, so `--check` never passed, and laid out HTML written in a Handlebars comment.
 - `{%- comment -%}`, `{%- filter -%}` and `{%- blocktrans -%}`, with `-` or `+` on either side of the tags, are left alone like the same blocks without them, by the formatter and the linter.
 
