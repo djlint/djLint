@@ -159,6 +159,14 @@ def _without_template_quotes(line: str) -> str:
     return _LINE_TEMPLATE_TAG_PATTERN.sub(_blank_quotes, line)
 
 
+def _without_template_strings(line: str) -> str:
+    """The line with the strings inside its template tags blanked out."""
+    return _LINE_TEMPLATE_TAG_PATTERN.sub(
+        lambda tag: _TAG_STRING_PATTERN.sub(lambda string: " " * len(string.group()), tag.group()),
+        line,
+    )
+
+
 def _attribute_quote_at(html: str, start: int) -> str | None:
     """Return the surrounding HTML attribute quote at start, if any."""
     tag_start = html.rfind("<", 0, start)
@@ -1115,7 +1123,10 @@ def indent_html(rawcode: str, config: Config) -> str:
                 if was_block_raw and ("<" in item or "{" in item):
                     tail = ""
                     tail_end = ignored_block_opening_start_ if reopens else len(item)
-                    for close in config.ignored_block_closing_pattern.finditer(item, 0, tail_end):
+                    # A string in a template tag, as in `{{ "?>" }}`, closes nothing.
+                    for close in config.ignored_block_closing_pattern.finditer(
+                        _without_template_strings(item), 0, tail_end
+                    ):
                         tail = item[close.end() : tail_end]
                     opened, closed = scan_html_tags(tail)
                     if closed:

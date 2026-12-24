@@ -328,6 +328,27 @@ test_data = [
     ),
     pytest.param(
         (
+            "<div>\n"
+            "{% if a %}\n"
+            "{# one\n"
+            'two #}{% if b %}{{ "?>" }}{% endif %}\n'
+            "<p>x</p>\n"
+            "{% endif %}\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if a %}\n"
+            "        {# one\n"
+            'two #}{% if b %}{{ "?>" }}{% endif %}\n'
+            "        <p>x</p>\n"
+            "    {% endif %}\n"
+            "</div>\n"
+        ),
+        id="block_end_in_a_string_closes_nothing",
+    ),
+    pytest.param(
+        (
             "<style>@media print{#nav{display:none}}</style>\n"
             "<div>\n"
             '<script>var x="{#";</script>\n'
