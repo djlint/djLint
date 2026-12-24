@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from importlib.metadata import files
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -92,6 +93,11 @@ def package(tmp_path: Path) -> Path:
     shutil.copytree(
         Path(djlint.__file__).parent, copy, ignore=shutil.ignore_patterns("__pycache__")
     )
+    # A compiled djLint has its code in a library beside the package, and takes
+    # its modules to be where that is.
+    for file in files("djlint") or ():
+        if "__mypyc" in file.name:
+            shutil.copy(str(file.locate()), tmp_path)
     return copy
 
 
