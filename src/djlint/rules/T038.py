@@ -98,7 +98,7 @@ def run(
         if tag.startswith(("{{{{", "{{!")):
             continue
 
-        if config.template_unindent_ix_pattern.match(tag):
+        if config.template_end_ix_pattern.match(tag):
             end_name = _END_NAME_PATTERN.match(tag)
             if end_name is None:
                 continue

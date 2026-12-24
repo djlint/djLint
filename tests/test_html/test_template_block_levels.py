@@ -1,0 +1,198 @@
+"""Test the level of the lines in and after template blocks.
+
+uv run pytest tests/test_html/test_template_block_levels.py
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from djlint.reformat import formatter
+from tests.conftest import config_builder, printer
+
+if TYPE_CHECKING:
+    from typing import Any
+
+test_data = [
+    pytest.param(
+        """\
+{{#if a }}
+    <p>b</p>
+{{else if c}}
+    <p>d</p>
+{{else}}
+    <p>e</p>
+{{/if}}
+""",
+        {"profile": "handlebars"},
+        id="a chained else",
+    ),
+    pytest.param(
+        """\
+<div>
+    {{#unless a}}
+        {{#tr}}
+            b
+            {{#*inline "c"}}<b>d</b>{{/inline}}
+        {{/tr}}
+        {{^items}}
+            <p>e</p>
+        {{/items}}
+        {{#> layout}}
+            <p>f</p>
+        {{/layout}}
+    {{/unless}}
+    <p>g</p>
+</div>
+""",
+        {"profile": "handlebars"},
+        id="handlebars blocks of any name",
+    ),
+    pytest.param(
+        """\
+<div>
+    {{~#if a~}}
+        <p>b</p>
+    {{~else~}}
+        <p>c</p>
+    {{~/if~}}
+</div>
+""",
+        {"profile": "handlebars"},
+        id="handlebars whitespace control",
+    ),
+    pytest.param(
+        """\
+<div>
+    {{#if a }}
+        {{#tr}}
+        b
+        {{/tr}}
+        <p>c</p>
+    {{/if}}
+</div>
+""",
+        {"profile": "handlebars", "ignore_blocks": "tr"},
+        id="an ignored handlebars block",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% if a %}
+        {% element p %}
+        <b>b</b>
+        {% endelement %}
+        <p>c</p>
+    {% endif %}
+    <p>d</p>
+</div>
+""",
+        {"profile": "django"},
+        id="an end tag of an unknown block",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% if a %}
+        {% element p %}
+            <b>b</b>
+        {% endelement %}
+        <p>c</p>
+    {% endif %}
+</div>
+""",
+        {"profile": "django", "custom_blocks": "element"},
+        id="a custom block",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% asyncAll a in b %}
+        <p>c</p>
+    {% endall %}
+</div>
+""",
+        {"profile": "nunjucks"},
+        id="a block whose end has another name",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% for a in b %}
+        c {% if d %}
+        e {% endif %}
+        <p>f</p>
+    {% endfor %}
+</div>
+""",
+        {"profile": "jinja"},
+        id="a block opened after text",
+    ),
+    pytest.param(
+        """\
+<div>
+    <div>
+        {% if a %} <a href="b">c</a>
+            <p>d</p>
+        {% endif %}
+    </div>
+</div>
+""",
+        {"profile": "jinja"},
+        id="a tag with attributes after a block opens",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% if a %}
+        {% trans count=b %}
+        c
+        {% pluralize %}
+        d
+        {% endtrans %}
+    {% endif %}
+</div>
+""",
+        {"profile": "jinja"},
+        id="a branch of a block that is not indented",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% trans count=b %}
+        c
+    {% pluralize %}
+        d
+    {% endtrans %}
+</div>
+""",
+        {"profile": "jinja", "custom_blocks": "trans"},
+        id="a branch of a custom trans block",
+    ),
+    pytest.param(
+        """\
+<div>
+    {% if a %}
+        b
+    {% elseif c %}
+        d
+    {% endif %}
+</div>
+""",
+        {"profile": "html"},
+        id="an elseif",
+    ),
+]
+
+
+@pytest.mark.parametrize(("expected", "args"), test_data)
+def test_level(expected: str, args: dict[str, Any]) -> None:
+    source = "".join(line.lstrip() for line in expected.splitlines(keepends=True))
+    config = config_builder(args)
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert formatter(config, output) == output

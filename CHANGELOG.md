@@ -12,6 +12,9 @@
 - `{%- comment -%}`, `{%- filter -%}` and `{%- blocktrans -%}`, with `-` or `+` on either side of the tags, are left alone like the same blocks without them, by the formatter and the linter.
 - HTML between two Handlebars or Go comments with an apostrophe, as in `{{!-- it's --}}`, no longer gets more blank lines around it on every run. The same goes for a string with both HTML and `{{` in it, such as `{{ '<p>{{ x }}</p>' }}`.
 - More templates come out the same on a second run: ones with a template block in an inline element, such as `<li><strong>{% blocktranslate trimmed %}`, with a block after another tag in a `<button>`, or with a Handlebars `{{else}}` among the attributes of a tag.
+- The contents of every Handlebars block are indented, whatever its helper is named: `{{#tr}}`, `{{#*inline "x"}}`, `{{#> layout}}` and `{{^items}}`, also with whitespace control as in `{{~#if a~}}`. `{{else if x}}` lines up with its `{{#if}}`. Before, such a block took back a level it never gave, and the rest of the file came out misaligned. List a helper in `ignore_blocks` to leave its contents at the level of the block.
+- The end tag of a block djLint does not know, such as `{% endelement %}`, no longer takes a level from what it is in, and neither does `{% pluralize %}`. Name the block in `custom_blocks` to have its contents indented.
+- What follows a template block opened after other text on its line, such as `text {% if a %}`, or before a tag with attributes, such as `{% if a %} <a href="b">c</a>`, is no longer a level off.
 
 ## [1.54.13] - 2026-12-24
 
