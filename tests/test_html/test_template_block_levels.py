@@ -223,6 +223,40 @@ b</pre> {{#tr}}
         {"profile": "handlebars"},
         id="a block right after a comment",
     ),
+    pytest.param(
+        """\
+{{#with (lookup a "}}") b="{{/with}}"}}
+    c
+{{/with}}
+""",
+        {"profile": "handlebars"},
+        id="tags in strings",
+    ),
+    pytest.param(
+        """\
+<div>
+    {{#tr
+        value}}{{/tr}}
+    <p>a</p>
+</div>
+""",
+        {"profile": "handlebars"},
+        id="a tag across lines closed on its last one",
+    ),
+    pytest.param(
+        """\
+{{#if a }}
+    {{# tr}}
+    {{#> layout}}
+    b
+    {{/layout}}
+    {{/ tr}}
+    <p>c</p>
+{{/if}}
+""",
+        {"profile": "handlebars", "ignore_blocks": "tr,layout"},
+        id="ignored blocks",
+    ),
 ]
 
 

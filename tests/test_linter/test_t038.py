@@ -257,6 +257,20 @@ handlebars_test_data = [
         ]),
         id="orphan_close",
     ),
+    pytest.param(
+        ("{{~#if a}}\n    b\n"),
+        ([
+            {
+                "code": "T038",
+                "line": "1:0",
+                "match": "{{~#if a}}",
+                "message": "Block tag has no matching end tag.",
+            }
+        ]),
+        id="unclosed_with_whitespace_control",
+    ),
+    pytest.param(("{{~#if a~}}\n    b\n{{~/if~}}\n"), ([]), id="closed_with_whitespace_control"),
+    pytest.param(("{{~!-- {{#if x}} --~}}\n"), ([]), id="block_tag_inside_whitespace_control"),
     pytest.param(("{{!-- {{#if x}} --}}\n"), ([]), id="block_tag_inside_comment"),
     pytest.param(("{{! {{#if x}} }}\n"), ([]), id="block_tag_inside_inline_comment"),
     pytest.param(("{{{{raw}}}}{{{{/raw}}}}\n"), ([]), id="raw_block"),

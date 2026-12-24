@@ -27,22 +27,22 @@ MISMATCH_MESSAGE: Final = "Endblock name should match opening block name."
 _HANDLEBARS_RAW_BLOCK: Final = (
     r"\{\{\{\{#?\s*([\w.-]+)(?:(?!\}\}\}\}).)*\}\}\}\}(?:(?!\{\{\{\{/).)*?\{\{\{\{/\s*\1\s*\}\}\}\}"
 )
-_HANDLEBARS_COMMENT: Final = r"\{\{!--(?:(?!--\}\}).)*--\}\}|\{\{!(?:(?!\}\}).)*\}\}"
+_HANDLEBARS_COMMENT: Final = r"\{\{~?!--(?:(?!--~?\}\}).)*--~?\}\}|\{\{~?!(?:(?!\}\}).)*\}\}"
 # A second opener means the first tag never closed, as no template
 # language nests them, so a run of unclosed tags is read once. A string is
 # stepped over whole, so an opener written inside one, as in
 # `{% with a="{%" %}`, is text; a string left open is read as plain text.
 _BLOCK_TAG: Final = (
     r"\{%(?>\"(?:(?!%\})[^\"])*\"|'(?:(?!%\})[^'])*'|(?!%\}|\{%).)*%\}"
-    r"|\{\{[#^/](?>\"(?:(?!\}\})[^\"])*\"|'(?:(?!\}\})[^'])*'"
+    r"|\{\{~?[#^/](?>\"(?:(?!\}\})[^\"])*\"|'(?:(?!\}\})[^'])*'"
     r"|(?!\}\}|\{\{).)*\}\}"
 )
 
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     f"{_HANDLEBARS_RAW_BLOCK}|{_HANDLEBARS_COMMENT}|{_BLOCK_TAG}", re.S
 )
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{/\s*([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
 _BLOCK_LABEL_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end)?block\s+([^\s%+-](?:[^\s%]*[^\s%+-])?)"
 )
@@ -95,7 +95,7 @@ def run(
     for match in _TEMPLATE_TAG_PATTERN.finditer(html):
         tag = match.group()
 
-        if tag.startswith(("{{{{", "{{!")):
+        if tag.startswith(("{{{{", "{{!", "{{~!")):
             continue
 
         if config.template_end_ix_pattern.match(tag):
@@ -134,7 +134,12 @@ def run(
                 if name not in opened_names:
                     errors.append(_error(rule, match, line_ends, ORPHAN_END_MESSAGE))
 
-        elif config.template_indent_ix_pattern.match(tag) or tag.startswith(("{{#", "{{^")):
+        elif config.template_indent_ix_pattern.match(tag) or tag.startswith((
+            "{{#",
+            "{{^",
+            "{{~#",
+            "{{~^",
+        )):
             open_name = _OPEN_NAME_PATTERN.match(tag)
             if open_name is None or _ignored(rule, config, html, match):
                 continue

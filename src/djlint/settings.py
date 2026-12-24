@@ -998,7 +998,7 @@ _PROFILE_ONLY_BLOCKS: Final[dict[str, str]] = {
 # Whatever its helper is named, a tag that starts with "{{#" or "{{^" has to be
 # closed, as in `{{#t}}`, `{{#*inline "a"}}`, `{{#> layout}}` or `{{^items}}`,
 # while a bare `{{^}}` is an else.
-_HANDLEBARS_BLOCK_OPEN: Final = r"\{\{~?[\#^][*>]?[ ]*IGNORED(?=[^\s~}])"
+_HANDLEBARS_BLOCK_OPEN: Final = r"\{\{~?[\#^][*>]?+[ ]*+IGNORED(?=[^\s~}])"
 _GOLANG_BLOCK_OPEN: Final = r"|\{\{-?[ ]*(?:if|range|with|block|define)\b"
 _GOLANG_BLOCK_CLOSE: Final = r"|(?:\{\{-?[ ]*end(?![\w]))"
 _GOLANG_BRANCH: Final = r"|(?:\{\{-?[ ]*else(?![\w]))"
@@ -2134,7 +2134,7 @@ class Config:
         )
         # handlebars block close {{/name}}, but not a golang comment
         # {{/* ... */}}, which closes nothing
-        handlebars_block_close = r"\{\{~?/(?!\*)[ ]*"
+        handlebars_block_close = r"\{\{~?/(?!\*)[ ]*+"
         self.template_end_ix_pattern = compile_pattern(
             rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}",
             RE_FLAGS_IX,

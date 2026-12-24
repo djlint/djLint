@@ -102,10 +102,13 @@ _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
 )
 # A tag or a comment ends at its first closing delimiter, whatever it holds, and
 # one without any goes on past the line, which keeps a line of unclosed ones to
-# one pass.
-_TEMPLATE_TAG_PATTERN: Final = compile_pattern(r"\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)")
+# one pass. In Handlebars and Go a string may hold the delimiter.
 _TEMPLATE_TAG_OR_COMMENT_PATTERN: Final = compile_pattern(
     r"\{#.*?(?:#\}|$)|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
+)
+_HANDLEBARS_OR_GOLANG_TAG_PATTERN: Final = compile_pattern(
+    r"\{\{~?!--.*?(?:--~?\}\}|$)|\{\{~?!.*?(?:\}\}|$)|\{\{-?\s*/\*.*?(?:\*/\s*-?\}\}|$)"
+    r"|\{\{(?:\"(?:\\.|[^\"\\])*+\"|'(?:\\.|[^'\\])*+'|(?!\}\}).)*+(?:\}\}|$)"
 )
 _SET_CONTENT_PATTERN: Final = compile_pattern(
     r"""
@@ -688,7 +691,7 @@ def indent_html(rawcode: str, config: Config) -> str:
         `{# #}` comments.
         """
         pattern = (
-            _TEMPLATE_TAG_PATTERN
+            _HANDLEBARS_OR_GOLANG_TAG_PATTERN
             if config.profile in {"handlebars", "golang"}
             else _TEMPLATE_TAG_OR_COMMENT_PATTERN
         )
@@ -752,6 +755,10 @@ def indent_html(rawcode: str, config: Config) -> str:
                 tag_close = _MULTILINE_TAG_CLOSE_PATTERN.search(item)
                 blocks_start = tag_close.end() if tag_close else len(item)
             closed_blocks, opened_blocks = template_blocks(item, blocks_start)
+            if closed_blocks and in_multiline_tag and multiline_tag_is_block:
+                # The first closes the block of that tag, as in `b %}{% endif %}`.
+                multiline_tag_is_block = False
+                closed_blocks -= 1
             closed_blocks = min(closed_blocks, len(template_block_stack))
             if not template_unindent_pattern.match(item.lstrip()):
                 for _ in range(closed_blocks):
