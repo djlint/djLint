@@ -7,6 +7,8 @@ first run, and saved then.
 
 from __future__ import annotations
 
+from tempfile import TemporaryDirectory
+
 # For the patterns they compile.
 import djlint.github_output
 import djlint.output
@@ -28,8 +30,10 @@ TEMPLATE = """<!DOCTYPE html>
 </body></html>
 """
 
-for profile in sorted(_PROFILES):
-    config = load_config(profile=profile)
-    lint_text(config, TEMPLATE)
-    format_text(config, TEMPLATE)
+# An empty folder has no settings or rules of its own.
+with TemporaryDirectory() as folder:
+    for profile in sorted(_PROFILES):
+        config = load_config(folder, python_rules=False, profile=profile)
+        lint_text(config, TEMPLATE)
+        format_text(config, TEMPLATE)
 save_patterns()

@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from binascii import crc32
 from importlib.metadata import files
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +22,7 @@ import djlint
 from djlint import helpers, patterns
 
 if TYPE_CHECKING:
-    from typing import Final
+    from typing import Any, Final
 
 
 def _regex_accepts_cache_pattern() -> bool:
@@ -101,6 +102,11 @@ def package(tmp_path: Path) -> Path:
     return copy
 
 
+def _with_checksum(content: tuple[Any, ...]) -> bytes:
+    data = marshal.dumps(content)
+    return crc32(data).to_bytes(4, "little") + data
+
+
 def _saved_file(package: Path) -> Path:
     return package / "__pycache__" / f"patterns.{sys.implementation.cache_tag}.bin"
 
@@ -141,7 +147,7 @@ def test_the_next_run_compiles_nothing(package: Path) -> None:
 
 def test_a_saved_pattern_is_the_compiled_one(package: Path) -> None:
     _run(package)
-    _, saved = marshal.loads(_saved_file(package).read_bytes())  # noqa: S302
+    _, saved = marshal.loads(_saved_file(package).read_bytes()[4:])  # noqa: S302
     assert saved
     for (pattern, flags), arguments in saved.items():
         restored = patterns._restore(*arguments)  # noqa: SLF001
@@ -158,10 +164,9 @@ def test_a_saved_pattern_is_the_compiled_one(package: Path) -> None:
     [
         b"",
         b"not marshal",
-        marshal.dumps(None),
-        marshal.dumps((("another regex", 0, sys.byteorder), {("a", 0): ("b",)})),
+        _with_checksum((("another regex", 0, sys.byteorder), {("a", 0): ("b",)})),
     ],
-    ids=("empty", "garbage", "another shape", "another regex"),
+    ids=("empty", "garbage", "another regex"),
 )
 def test_a_file_that_cannot_be_used_is_replaced(package: Path, content: bytes) -> None:
     first = _run(package)
@@ -169,6 +174,21 @@ def test_a_file_that_cannot_be_used_is_replaced(package: Path, content: bytes) -
 
     _saved_file(package).write_bytes(content)
 
+    assert _run(package) == first
+    assert len(_saved_file(package).read_bytes()) == len(saved)
+
+
+@pytest.mark.parametrize("where", [0.1, 0.5, 0.9])
+def test_a_damaged_file_is_replaced(package: Path, where: float) -> None:
+    first = _run(package)
+    saved = _saved_file(package).read_bytes()
+
+    start = int(len(saved) * where)
+    _saved_file(package).write_bytes(saved[:start] + bytes(64) + saved[start + 64 :])
+    assert _run(package) == first
+    assert len(_saved_file(package).read_bytes()) == len(saved)
+
+    _saved_file(package).write_bytes(saved[:start])
     assert _run(package) == first
     assert len(_saved_file(package).read_bytes()) == len(saved)
 

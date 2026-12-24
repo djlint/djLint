@@ -12,6 +12,7 @@ import copyreg
 import marshal
 import os
 import sys
+from binascii import crc32
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -52,13 +53,23 @@ _FILE: Final = (
 _MADE_BY: Final = (re.__version__, int(re.DEFAULT_VERSION), sys.byteorder)
 # A run needs around 300. Settings that keep changing add to them.
 _MAX_SAVED: Final = 2000
+_CHECKSUM_SIZE: Final = 4
+
+
+def _checksum(data: bytes) -> bytes:
+    return crc32(data).to_bytes(_CHECKSUM_SIZE, "little")
 
 
 def _load() -> dict[tuple[str, int], tuple[Any, ...]]:
     try:
-        made_by, patterns = marshal.loads(_FILE.read_bytes())  # noqa: S302
-    except (EOFError, OSError, TypeError, ValueError):
+        content = _FILE.read_bytes()
+    except OSError:
         return {}
+    # regex trusts what it makes a pattern from, and a damaged one can crash Python.
+    checksum, data = content[:_CHECKSUM_SIZE], content[_CHECKSUM_SIZE:]
+    if checksum != _checksum(data):
+        return {}
+    made_by, patterns = marshal.loads(data)  # noqa: S302
     return patterns if made_by == _MADE_BY else {}
 
 
@@ -108,7 +119,7 @@ def save_patterns() -> None:
         data = marshal.dumps((_MADE_BY, patterns))
         try:
             _FILE.parent.mkdir(exist_ok=True)
-            temporary.write_bytes(data)
+            temporary.write_bytes(_checksum(data) + data)
             temporary.replace(_FILE)
         except OSError:
             temporary.unlink(missing_ok=True)
