@@ -54,6 +54,7 @@ _CONTEXTS: Final[tuple[tuple[str, dict[str, dict[int, int]]], ...]] = (
     ('{{#if a}}{{b "{{#get}}"}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
     ('{{#if (a "}}{{/if}}")}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
     ("{{#if a}}{{!-- it's {{#get}} --}}A{{else}}B{{/if}}", {"A": {0: 0}, "B": {0: 1}}),
+    ("{{#if a}}A{{!-- {{#get}} {{!-- b --}}{{else}}B{{/if}}", {"A": {0: 0}, "B": {0: 1}}),
     # A block left open does not hide the end of the one around it.
     ("{% if a %}A{% for i in b %}{% else %}{% endif %}B", {"A": {0: 0}, "B": {}}),
     # An end with nothing open is dropped.
