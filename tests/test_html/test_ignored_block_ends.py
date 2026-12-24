@@ -58,7 +58,9 @@ test_data = [
     pytest.param("{{~!-- a\n   <p>c\n --~}}", "handlebars", id="a trimming handlebars comment"),
     pytest.param("{{! a\n      b\n   <p>c }}", "handlebars", id="a short handlebars comment"),
     pytest.param(
-        "{%- comment -%}\n      a\n   <p>b\n    {%- endcomment -%}", "liquid", id="a trimming comment"
+        "{%- comment -%}\n      a\n   <p>b\n    {%- endcomment -%}",
+        "liquid",
+        id="a trimming comment",
     ),
     pytest.param("{%- filter a -%}\n  a\n   b\n{%- endfilter -%}", "jinja", id="a trimming filter"),
 ]
@@ -67,9 +69,7 @@ test_data = [
 @pytest.mark.parametrize(("block", "profile"), test_data)
 def test_block_is_left_alone(block: str, profile: str) -> None:
     source = f"<div>\n{block}\n<div>\n<p>x</p>\n</div>\n</div>\n"
-    expected = (
-        f"<div>\n    {block}\n    <div>\n        <p>x</p>\n    </div>\n</div>\n"
-    )
+    expected = f"<div>\n    {block}\n    <div>\n        <p>x</p>\n    </div>\n</div>\n"
     config = config_builder({"profile": profile})
     output = formatter(config, source)
 
