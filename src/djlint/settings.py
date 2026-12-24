@@ -978,20 +978,14 @@ _TEMPLATE_TAGS: Final = r"""
 _TEMPLATE_TAGS_IMX_PATTERN: Final = compile_pattern(_TEMPLATE_TAGS, RE_FLAGS_IMX)
 
 _TAG_UNINDENT_LINE_TEMPLATE: Final = r"""
-      (?:\{%[-+]?[ ]*(?:BRANCHES))
-    | (?:
-        \{\{[ ]*
-        (
-            (?:else|\^)
-            [ ]*\}\}
-        )
-      )
+      (?:\{%[-+]?[ ]*(?:BRANCHES)\b)
+    | (?:\{\{~?[ ]*(?:else(?=[\s~}])(?:(?!\}\}).)*|\^[ ]*~?)\}\})
 """
 _TAG_UNINDENT_LINE: Final = _TAG_UNINDENT_LINE_TEMPLATE.replace(
-    "BRANCHES", "elif|else|empty|plural"
+    "BRANCHES", "elif|else|elseif|empty|plural"
 )
 _LIQUID_TAG_UNINDENT_LINE: Final = _TAG_UNINDENT_LINE_TEMPLATE.replace(
-    "BRANCHES", "elif|elsif|else|empty|plural|when"
+    "BRANCHES", "elif|elsif|else|elseif|empty|plural|when"
 )
 
 _BREAK_BEFORE: Final = r"(?<!\n[ \t]*?)"
@@ -1001,6 +995,10 @@ _PROFILE_ONLY_BLOCKS: Final[dict[str, str]] = {
     "liquid": "case,capture,tablerow,form,paginate,highlight",
 }
 
+# Whatever its helper is named, a tag that starts with "{{#" or "{{^" has to be
+# closed, as in `{{#t}}`, `{{#*inline "a"}}`, `{{#> layout}}` or `{{^items}}`,
+# while a bare `{{^}}` is an else.
+_HANDLEBARS_BLOCK_OPEN: Final = r"\{\{~?[\#^][*>]?+[ ]*+IGNORED(?=[^\s~}])"
 _GOLANG_BLOCK_OPEN: Final = r"|\{\{-?[ ]*(?:if|range|with|block|define)\b"
 _GOLANG_BLOCK_CLOSE: Final = r"|(?:\{\{-?[ ]*end(?![\w]))"
 _GOLANG_BRANCH: Final = r"|(?:\{\{-?[ ]*else(?![\w]))"
@@ -1050,47 +1048,6 @@ _INDENT_TEMPLATE_TAGS: Final = r""" (?:if
     | partialdef
     | thumbnail
     | set(?!(?:(?!%}).)*=)
-"""
-
-_START_TEMPLATE_TAGS: Final = r"""
-      (?:if
-    | ifchanged
-    | unless
-    | embed
-    | apply
-    | sandbox
-    | guard
-    | ifequal
-    | ifnotequal
-    | for
-    | asyncEach
-    | asyncAll
-    | block(?!trans)
-    | spaceless
-    | compress
-    | cache
-    | localize
-    | localtime
-    | timezone
-    | load
-    | assets
-    | addto
-    | language
-    | with
-    | assets
-    | autoescape
-    | filter
-    | verbatim
-    | each
-    | macro
-    | call
-    | raw
-    | blocktrans(?!late)
-    | blocktranslate
-    | partialdef
-    | thumbnail
-    | set(?!(?:(?!%}).)*=)
-
 """
 
 _BREAK_TEMPLATE_TAGS: Final = r"""
@@ -1577,12 +1534,7 @@ _SAFE_CLOSING_TAG_PATTERN: Final = compile_pattern(
 _SAFE_CLOSING_BLOCK_PATTERN: Final = compile_pattern(
     _IGNORED_INLINE_BLOCKS + r" | " + _IGNORED_BLOCKS, RE_FLAGS_IMSX
 )
-_TEMPLATE_BLOCKS_PATTERN: Final = compile_pattern(
-    r"""
-    {%((?!%}|{%).)+%}|{{((?!}}|{{).)+}}
-    """,
-    RE_FLAGS_IMSX,
-)
+_TEMPLATE_BLOCKS_PATTERN: Final = compile_pattern(TEMPLATE_TAG_WHOLE, RE_FLAGS_IMSX)
 _OPTIONAL_SINGLE_LINE_HTML_PATTERN: Final = compile_pattern(
     rf"^(?:{_OPTIONAL_SINGLE_LINE_HTML_TAGS})$", RE_FLAGS_IX
 )
@@ -1684,7 +1636,6 @@ class Config:
         "skipped_rules",
         "sort_attributes",
         "sort_load_tags",
-        "start_template_tags",
         "statistics",
         "stdin",
         "stdin_filename",
@@ -1693,6 +1644,7 @@ class Config:
         "tag_unindent_line",
         "tag_unindent_line_ix_pattern",
         "template_blocks_pattern",
+        "template_end_ix_pattern",
         "template_indent",
         "template_indent_imx_pattern",
         "template_indent_ix_pattern",
@@ -2159,9 +2111,11 @@ class Config:
         not_self_closed = r"\b(?!(?:(?!%\}).)*/\s*-?%\})"
         custom_block_openers = self.custom_blocks.replace(r"\b", not_self_closed)
         is_golang = self.profile == "golang"
+        handlebars_block_open = _HANDLEBARS_BLOCK_OPEN.replace("IGNORED", ignore_blocks_guard)
         self.template_indent = (
-            r"""
-            (?:\{\{\#|\{%[-+]?)[ ]*
+            handlebars_block_open
+            + r"""
+            | \{%[-+]?[ ]*
                 ("""
             + ignore_blocks_guard
             + _INDENT_TEMPLATE_TAGS
@@ -2178,30 +2132,32 @@ class Config:
         end_tag_guard = (
             r"(?!comment)" if trans_is_a_custom_block else r"(?!comment|trans(?:late)?\b)"
         )
+        # handlebars block close {{/name}}, but not a golang comment
+        # {{/* ... */}}, which closes nothing
+        handlebars_block_close = r"\{\{~?/(?!\*)[ ]*+"
+        self.template_end_ix_pattern = compile_pattern(
+            rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}",
+            RE_FLAGS_IX,
+        )
+        # The end tag of a block djLint does not know, as `{% endtoc %}`, closes
+        # nothing, since its opening tag opens nothing. Tornado ends every block
+        # with `{% end %}`, and Nunjucks an `asyncAll` with `{% endall %}`.
         self.template_unindent = (
-            r"""
+            rf"""
                 (?:
-                  # handlebars block close {{/name}}, but not a golang
-                  # comment {{/* ... */}}, which closes nothing
-                  (?:\{\{\/(?!\*))
-                | (?:\{%[-+]?[ ]*end"""
-            + end_tag_guard
+                  (?:{handlebars_block_close}{ignore_blocks_guard})
+                | (?:\{{%[-+]?[ ]*end(?:(?!\w)|"""
             + ignore_blocks_guard
-            + r""")
+            + r"(?:all|"
+            + _INDENT_TEMPLATE_TAGS
+            + self.custom_blocks
+            + r"""))\b))
                 | (?:\{{-?[ ]*form_end)
             """
             + (_GOLANG_BLOCK_CLOSE if is_golang else "")
             + r"""
               )
             """
-        )
-        self.start_template_tags = (
-            ignore_blocks_guard
-            + _START_TEMPLATE_TAGS
-            + custom_block_openers
-            + r""")
-        """
-            + (_GOLANG_BLOCK_OPEN if is_golang else "")
         )
         self.single_line_template_tags = (
             ignore_blocks_guard + _INDENT_TEMPLATE_TAGS + custom_block_openers + r")"
@@ -2278,6 +2234,8 @@ class Config:
         )
         if is_golang:
             self.tag_unindent_line += _GOLANG_BRANCH
+        if trans_is_a_custom_block:
+            self.tag_unindent_line += r"|(?:\{%[-+]?[ ]*pluralize\b)"
         self.tag_unindent_line_ix_pattern = compile_pattern(self.tag_unindent_line, RE_FLAGS_IX)
         self.break_before = _BREAK_BEFORE
         self.ignored_attributes = _IGNORED_ATTRIBUTES

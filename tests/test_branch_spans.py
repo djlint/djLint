@@ -36,8 +36,27 @@ _CONTEXTS: Final[tuple[tuple[str, dict[str, dict[int, int]]], ...]] = (
     ),
     ("{{#if a}}A{{else if b}}B{{else}}C{{/if}}", {"A": {0: 0}, "B": {0: 1}, "C": {0: 2}}),
     ("{{#unless a}}A{{else}}B{{/unless}}", {"A": {0: 0}, "B": {0: 1}}),
+    ("{{~#if a~}}A{{~else~}}B{{~/if~}}", {"A": {0: 0}, "B": {0: 1}}),
     ("{{if a}}A{{else}}B{{end}}", {"A": {0: 0}, "B": {0: 1}}),
     ("{{- range .items }}A{{- else }}B{{- end }}", {"A": {0: 0}, "B": {0: 1}}),
+    # The else of any block inside an if is not the if's own.
+    (
+        "{{#if a}}A{{#get b}}B{{else}}C{{/get}}{{else}}D{{/if}}",
+        {"A": {1: 0}, "B": {0: 0, 1: 0}, "C": {0: 1, 1: 0}, "D": {1: 1}},
+    ),
+    (
+        "{% if a %}A{% unless b %}B{% else %}C{% endunless %}{% else %}D{% endif %}",
+        {"A": {1: 0}, "B": {0: 0, 1: 0}, "C": {0: 1, 1: 0}, "D": {1: 1}},
+    ),
+    ("{{#a}}A{{/a}}{{^a}}B{{/a}}{{#a}}C{{^}}D{{/a}}", {"B": {1: 0}, "C": {2: 0}, "D": {2: 1}}),
+    ("{% if a %}A{{ block.super }}{% else %}B{% endif %}", {"A": {0: 0}, "B": {0: 1}}),
+    ("{{{{raw}}}}{{/if}}{{{{/raw}}}}{{#if a}}A{{/if}}", {"A": {0: 0}}),
+    ('{{#if a}}{{b "{{#get}}"}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
+    ('{{#if (a "}}{{/if}}")}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
+    ("{{#if a}}{{!-- it's {{#get}} --}}A{{else}}B{{/if}}", {"A": {0: 0}, "B": {0: 1}}),
+    ("{{#if a}}A{{!-- {{#get}} {{!-- b --}}{{else}}B{{/if}}", {"A": {0: 0}, "B": {0: 1}}),
+    # A block left open does not hide the end of the one around it.
+    ("{% if a %}A{% for i in b %}{% else %}{% endif %}B", {"A": {0: 0}, "B": {}}),
     # An end with nothing open is dropped.
     ("{{ end }}{% if a %}A{% else %}B{% endif %}", {"A": {0: 0}, "B": {0: 1}}),
     # Outside of a complete block a position is in no branch.

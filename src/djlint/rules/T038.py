@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.const import TEMPLATE_COMMENT, TEMPLATE_EXPRESSION
 from djlint.helpers import (
     compile_pattern,
     inside_ignored_linter_block,
@@ -27,22 +28,19 @@ MISMATCH_MESSAGE: Final = "Endblock name should match opening block name."
 _HANDLEBARS_RAW_BLOCK: Final = (
     r"\{\{\{\{#?\s*([\w.-]+)(?:(?!\}\}\}\}).)*\}\}\}\}(?:(?!\{\{\{\{/).)*?\{\{\{\{/\s*\1\s*\}\}\}\}"
 )
-_HANDLEBARS_COMMENT: Final = r"\{\{!--(?:(?!--\}\}).)*--\}\}|\{\{!(?:(?!\}\}).)*\}\}"
 # A second opener means the first tag never closed, as no template
 # language nests them, so a run of unclosed tags is read once. A string is
 # stepped over whole, so an opener written inside one, as in
 # `{% with a="{%" %}`, is text; a string left open is read as plain text.
-_BLOCK_TAG: Final = (
-    r"\{%(?>\"(?:(?!%\})[^\"])*\"|'(?:(?!%\})[^'])*'|(?!%\}|\{%).)*%\}"
-    r"|\{\{[#^/](?>\"(?:(?!\}\})[^\"])*\"|'(?:(?!\}\})[^'])*'"
-    r"|(?!\}\}|\{\{).)*\}\}"
-)
+_STATEMENT: Final = r"\{%(?>\"(?:(?!%\})[^\"])*\"|'(?:(?!%\})[^'])*'|(?!%\}|\{%).)*%\}"
 
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
-    f"{_HANDLEBARS_RAW_BLOCK}|{_HANDLEBARS_COMMENT}|{_BLOCK_TAG}", re.S
+    f"{_HANDLEBARS_RAW_BLOCK}|{TEMPLATE_COMMENT}|{TEMPLATE_EXPRESSION}|{_STATEMENT}", re.S
 )
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{/\s*([\w.-]+)")
+_HANDLEBARS_BLOCK_OPEN_PATTERN: Final = compile_pattern(r"\{\{~?[#^]")
+_HANDLEBARS_BLOCK_CLOSE_PATTERN: Final = compile_pattern(r"\{\{~?/(?!\*)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
 _BLOCK_LABEL_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end)?block\s+([^\s%+-](?:[^\s%]*[^\s%+-])?)"
 )
@@ -79,9 +77,9 @@ def run(
 ) -> tuple[LintError, ...]:
     """Check that template block tags have matching end tags.
 
-    Handlebars raw blocks and comments are matched whole, so the tags
-    nested inside them are never scanned as real tags and nothing in them
-    needs pairing.
+    Handlebars raw blocks, comments and expressions are matched whole, so
+    the tags nested inside them are never scanned as real tags and nothing
+    in them needs pairing.
 
     An end tag whose name was opened earlier by a tag djLint does not
     model, as a project's own `{% mytag %}...{% endmytag %}`, is left
@@ -95,10 +93,15 @@ def run(
     for match in _TEMPLATE_TAG_PATTERN.finditer(html):
         tag = match.group()
 
-        if tag.startswith(("{{{{", "{{!")):
+        opens_handlebars_block = _HANDLEBARS_BLOCK_OPEN_PATTERN.match(tag)
+        if (
+            tag.startswith("{{")
+            and not opens_handlebars_block
+            and not _HANDLEBARS_BLOCK_CLOSE_PATTERN.match(tag)
+        ):
             continue
 
-        if config.template_unindent_ix_pattern.match(tag):
+        if config.template_end_ix_pattern.match(tag):
             end_name = _END_NAME_PATTERN.match(tag)
             if end_name is None:
                 continue
@@ -134,7 +137,7 @@ def run(
                 if name not in opened_names:
                     errors.append(_error(rule, match, line_ends, ORPHAN_END_MESSAGE))
 
-        elif config.template_indent_ix_pattern.match(tag) or tag.startswith(("{{#", "{{^")):
+        elif config.template_indent_ix_pattern.match(tag) or opens_handlebars_block:
             open_name = _OPEN_NAME_PATTERN.match(tag)
             if open_name is None or _ignored(rule, config, html, match):
                 continue
