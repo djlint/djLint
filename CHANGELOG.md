@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.13] - 2026-12-24
+
 ### Bug fixes
 
 - The formatter leaves the text of a multi-line `{# #}` comment alone when the comment starts right after a template tag, as in `{% if a %}{# note`. Before, it indented those lines again on every run, so `--check` never passed.
