@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.const import HANDLEBARS_COMMENT
 from djlint.helpers import (
     compile_pattern,
     inside_ignored_linter_block,
@@ -27,19 +28,19 @@ MISMATCH_MESSAGE: Final = "Endblock name should match opening block name."
 _HANDLEBARS_RAW_BLOCK: Final = (
     r"\{\{\{\{#?\s*([\w.-]+)(?:(?!\}\}\}\}).)*\}\}\}\}(?:(?!\{\{\{\{/).)*?\{\{\{\{/\s*\1\s*\}\}\}\}"
 )
-_HANDLEBARS_COMMENT: Final = r"\{\{~?!--(?:(?!--~?\}\}).)*--~?\}\}|\{\{~?!(?:(?!\}\}).)*\}\}"
 # A second opener means the first tag never closed, as no template
 # language nests them, so a run of unclosed tags is read once. A string is
 # stepped over whole, so an opener written inside one, as in
-# `{% with a="{%" %}`, is text; a string left open is read as plain text.
+# `{% with a="{%" %}`, is text; a string left open is read as plain text. In
+# Handlebars, unlike Django, a string may hold the closing delimiter too.
 _BLOCK_TAG: Final = (
     r"\{%(?>\"(?:(?!%\})[^\"])*\"|'(?:(?!%\})[^'])*'|(?!%\}|\{%).)*%\}"
-    r"|\{\{~?[#^/](?>\"(?:(?!\}\})[^\"])*\"|'(?:(?!\}\})[^'])*'"
-    r"|(?!\}\}|\{\{).)*\}\}"
+    r"|\{\{~?[#^/](?:\"(?:\\.|[^\"\\])*+\"|'(?:\\.|[^'\\])*+'"
+    r"|(?!\}\}|\{\{).)*+\}\}"
 )
 
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
-    f"{_HANDLEBARS_RAW_BLOCK}|{_HANDLEBARS_COMMENT}|{_BLOCK_TAG}", re.S
+    f"{_HANDLEBARS_RAW_BLOCK}|{HANDLEBARS_COMMENT}|{_BLOCK_TAG}", re.S
 )
 _OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
 _END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
