@@ -110,7 +110,9 @@ def save_patterns() -> None:
     # Another process may have saved some since, and the ones made from what was
     # loaded are gone from it.
     patterns = _load()
-    unsaved = {key: _reduce(pattern)[1] for key, pattern in list(_unsaved.items())}
+    unsaved = {key: _reduce(pattern)[1] for key, pattern in list(_unsaved.items())[:_MAX_SAVED]}
+    # Even if the write below fails: the language server would try again, and
+    # fail again, after every message.
     _unsaved.clear()
     if len(patterns) + len(unsaved) > _MAX_SAVED:
         patterns.clear()

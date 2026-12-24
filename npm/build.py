@@ -527,7 +527,7 @@ def _build_platform(
     ):
         msg = f"some of Python's modules for {name} did not compile"
         raise RuntimeError(msg)
-    shutil.copy(patterns, site / "djlint/__pycache__")
+    shutil.copy(patterns, site / "djlint/__pycache__" / patterns.name)
     (python / "licenses").mkdir()
     for license_name, text in licenses.items():
         (python / "licenses" / license_name).write_bytes(text)
