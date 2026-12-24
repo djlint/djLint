@@ -51,6 +51,9 @@ _CONTEXTS: Final[tuple[tuple[str, dict[str, dict[int, int]]], ...]] = (
     ("{{#a}}A{{/a}}{{^a}}B{{/a}}{{#a}}C{{^}}D{{/a}}", {"B": {1: 0}, "C": {2: 0}, "D": {2: 1}}),
     ("{% if a %}A{{ block.super }}{% else %}B{% endif %}", {"A": {0: 0}, "B": {0: 1}}),
     ("{{{{raw}}}}{{/if}}{{{{/raw}}}}{{#if a}}A{{/if}}", {"A": {0: 0}}),
+    ('{{#if a}}{{b "{{#get}}"}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
+    ('{{#if (a "}}{{/if}}")}}A{{else}}B{{/if}}', {"A": {0: 0}, "B": {0: 1}}),
+    ("{{#if a}}{{!-- it's {{#get}} --}}A{{else}}B{{/if}}", {"A": {0: 0}, "B": {0: 1}}),
     # A block left open does not hide the end of the one around it.
     ("{% if a %}A{% for i in b %}{% else %}{% endif %}B", {"A": {0: 0}, "B": {}}),
     # An end with nothing open is dropped.

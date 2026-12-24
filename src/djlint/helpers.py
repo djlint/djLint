@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
-from djlint.const import TAG_ATTRIBUTES
+from djlint.const import (
+    TAG_ATTRIBUTES,
+    TEMPLATE_COMMENT,
+    TEMPLATE_EXPRESSION,
+    TEMPLATE_EXPRESSION_REST,
+)
 from djlint.formatter.tokenizer import tokenize_tags
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
@@ -882,6 +887,7 @@ def read_django_template(html: str) -> DjangoTemplate:
     )
 
 
+# A tag in a string or a comment, as in `{{t "{{#if}}"}}`, is text.
 _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
     r"""
       \{%[-+]?\s*(?:
@@ -894,10 +900,11 @@ _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
         | /(?!\*)\s*(?P<section_end>[^\s~}]+)
         | (?P<action>if|range|with|block|define)\s+(?=[^\s}|])
         | (?P<action_end>end)(?=[\s}-])
-        | (?P<action_branch>else(?=[\s~}-])|\^\s*~?\}\})
+        | (?P<action_branch>else(?=[\s~}-])|\^(?=\s*~?\}\}))
       )
-    """,
-    re.X,
+    """
+    rf"{TEMPLATE_EXPRESSION_REST}|(?:{TEMPLATE_COMMENT}|{TEMPLATE_EXPRESSION})(*SKIP)(*FAIL)",
+    re.S | re.X,
 )
 
 
