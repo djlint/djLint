@@ -1418,8 +1418,7 @@ _IGNORED_BLOCK_OPENING_PATTERN: Final = compile_pattern(
     | <%(?!\w)
     | <script
     | <!--
-    | [^\{]{\#(?!\s*djlint\:\s*(?:on|off))
-    | ^{\#(?!\s*djlint\:\s*(?:on|off))
+    | (?<!\{){\#(?!\s*djlint\:\s*(?:on|off))
     | <pre
     | <textarea
     | {%[ ]*blocktrans(?:late)?(?:(?!%}|\btrimmed\b).)*?%}

@@ -236,6 +236,113 @@ test_data = [
         ("<div>\n    {% for a in b %}{# one\n    two #}<p>x</p>{% endfor %}\n</div>\n"),
         id="block_closed_on_the_last_line_of_a_comment",
     ),
+    pytest.param(
+        ("<div>\n{% if a %} <!-- one\ntwo -->\n<p>x</p>\n{% endif %}\n</div>\n"),
+        ("<div>\n    {% if a %} <!-- one\ntwo -->\n        <p>x</p>\n    {% endif %}\n</div>\n"),
+        id="html_comment_opened_after_a_block_tag",
+    ),
+    pytest.param(
+        ("<div>\n{% if a %} {# one\ntwo #}\n<p>x</p>\n{% endif %}\n</div>\n"),
+        ("<div>\n    {% if a %} {# one\ntwo #}\n        <p>x</p>\n    {% endif %}\n</div>\n"),
+        id="comment_opened_after_a_block_tag",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if a %} {% comment %} one\n"
+            "two {% endcomment %}\n"
+            "<p>x</p>\n"
+            "{% endif %}\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if a %} {% comment %} one\n"
+            "        two {% endcomment %}\n"
+            "        <p>x</p>\n"
+            "    {% endif %}\n"
+            "</div>\n"
+        ),
+        id="comment_tag_opened_after_a_block_tag",
+    ),
+    pytest.param(
+        ("<div>\n{% if a %} <pre> one\ntwo </pre>\n<p>x</p>\n{% endif %}\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% if a %} <pre> one\n"
+            "two </pre>\n"
+            "        <p>x</p>\n"
+            "    {% endif %}\n"
+            "</div>\n"
+        ),
+        id="pre_opened_after_a_block_tag",
+    ),
+    pytest.param(
+        ("<div>\n{% for a in b %}\n<p>x</p>\n{% endfor %} {# one\ntwo #}\n<p>y</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% for a in b %}\n"
+            "        <p>x</p>\n"
+            "    {% endfor %} {# one\n"
+            "two #}\n"
+            "    <p>y</p>\n"
+            "</div>\n"
+        ),
+        id="comment_opened_after_an_end_tag",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if a %}\n"
+            "<p>x</p>\n"
+            "{% endif %}{% if b %} {# one\n"
+            "two #}\n"
+            "<p>y</p>\n"
+            "{% endif %}\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if a %}\n"
+            "        <p>x</p>\n"
+            "    {% endif %}{% if b %} {# one\n"
+            "two #}\n"
+            "        <p>y</p>\n"
+            "    {% endif %}\n"
+            "</div>\n"
+        ),
+        id="comment_opened_after_a_block_closed_and_another_opened",
+    ),
+    pytest.param(
+        ("<div>\n{% if a %}\n{# one\ntwo #}{% endif %}{# three\nfour #}\n<p>x</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% if a %}\n"
+            "        {# one\n"
+            "two #}{% endif %}{# three\n"
+            "four #}\n"
+            "    <p>x</p>\n"
+            "</div>\n"
+        ),
+        id="block_closed_between_two_comments",
+    ),
+    pytest.param(
+        (
+            "<style>@media print{#nav{display:none}}</style>\n"
+            "<div>\n"
+            '<script>var x="{#";</script>\n'
+            "<p>x</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<style>@media print{#nav{display:none}}</style>\n"
+            "<div>\n"
+            '    <script>var x="{#";</script>\n'
+            "    <p>x</p>\n"
+            "</div>\n"
+        ),
+        id="comment_marker_in_a_style_or_script_opens_nothing",
+    ),
 ]
 
 
@@ -245,3 +352,4 @@ def test_base(source: str, expected: str, django_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+    assert formatter(django_config, output) == output

@@ -144,9 +144,7 @@ def _ignored_block_opening_start(
 
     An opening that is not part of a block closed on this line leaves a
     block open, even when a self-contained one follows it, as in
-    `<pre>a<!--b-->`. Only the marker's last character is probed for
-    containment: some alternatives start one character early, so `[^{]{#`
-    matches the quote in `class="{# x #}"`.
+    `<pre>a<!--b-->`.
 
     A line holding neither a `<` nor a `{` carries no markup and no
     template syntax, so it opens nothing, and ruling it out that way costs
@@ -159,7 +157,7 @@ def _ignored_block_opening_start(
     for match in opening.finditer(item):
         if inline is None:
             inline = tuple(block.span() for block in inline_blocks.finditer(item))
-        if not _inside_non_overlapping_span(inline, match.end() - 1, match.end()):
+        if not _inside_non_overlapping_span(inline, match.start(), match.end()):
             return match.start()
     return -1
 
