@@ -36,6 +36,7 @@ _CONTEXTS: Final[tuple[tuple[str, dict[str, dict[int, int]]], ...]] = (
     ),
     ("{{#if a}}A{{else if b}}B{{else}}C{{/if}}", {"A": {0: 0}, "B": {0: 1}, "C": {0: 2}}),
     ("{{#unless a}}A{{else}}B{{/unless}}", {"A": {0: 0}, "B": {0: 1}}),
+    ("{{~#if a~}}A{{~else~}}B{{~/if~}}", {"A": {0: 0}, "B": {0: 1}}),
     ("{{if a}}A{{else}}B{{end}}", {"A": {0: 0}, "B": {0: 1}}),
     ("{{- range .items }}A{{- else }}B{{- end }}", {"A": {0: 0}, "B": {0: 1}}),
     # An end with nothing open is dropped.

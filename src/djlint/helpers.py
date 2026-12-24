@@ -901,7 +901,7 @@ def read_django_template(html: str) -> DjangoTemplate:
 _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
     r"""
       \{%[-+]?\s*(?P<statement>endif|endfor|elseif|elif|else|empty|if|for)\b
-    | \{\{-?\s*(?P<section>[#^/])?(?P<name>if|unless|each|with|range|block|else|end)\b
+    | \{\{[-~]?\s*(?P<section>[#^/])?(?P<name>if|unless|each|with|range|block|else|end)\b
     """,
     re.X,
 )
