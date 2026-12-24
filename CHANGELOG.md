@@ -6,7 +6,7 @@
 
 ### Performance
 
-- A run on a few files takes about 40% less time: 0.26 seconds instead of 0.49 to lint and check a small template. djLint now saves its compiled regular expressions beside Python's own bytecode, in the `__pycache__` of the installed package, and the next run reads them from there. Before, every run, and each of its worker processes, compiled around 300 of them again. Nothing is saved where Python itself writes no bytecode, as with `PYTHONDONTWRITEBYTECODE`, or where the folder is read-only. The npm packages come with them saved, so the first run is faster too.
+- A run on a few files takes about half the time. Linting and checking one small template went from 0.24 to 0.09 seconds on Linux and from 0.49 to 0.26 on Windows. djLint now saves its compiled regular expressions beside Python's own bytecode, in the `__pycache__` of the installed package, and the next run reads them from there. Before, every run, and each of its worker processes, compiled around 300 of them again. Nothing is saved where Python itself writes no bytecode, as with `PYTHONDONTWRITEBYTECODE`, or where the folder is read-only. The npm packages come with them saved, so the first run is faster too.
 - The language server reads the settings again after a change in half the time.
 
 ### Bug fixes
