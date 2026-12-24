@@ -192,12 +192,9 @@ const wheels = await Promise.all(
   }),
 );
 pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "${WORKER}", "/packages.zip")`);
-// The archive's name leaves the patterns out: they come out in another order in every build, and
-// the ones a browser already has work just as well.
-const packagesHash = sha256(pyodide.FS.readFile("/packages.zip"));
 const demoCheck = readFileSync(path.join(DOCS, "demo_check.py"), "utf8");
 pyodide.runPython(demoCheck);
-pyodide.runPython('add_patterns("/packages.zip")');
+const packagesHash = String(pyodide.runPython('add_patterns("/packages.zip")'));
 
 // The standard library of the npm package's Pyodide, cut down.
 const kept = /** @type {string[]} */ (
