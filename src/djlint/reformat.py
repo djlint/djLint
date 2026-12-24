@@ -21,7 +21,8 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
-from djlint.helpers import compile_pattern, mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from pathlib import Path

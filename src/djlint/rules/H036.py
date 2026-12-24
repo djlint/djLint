@@ -23,7 +23,6 @@ import regex as re
 
 from djlint.helpers import (
     Span,
-    compile_pattern,
     inside_html_attribute,
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -31,6 +30,7 @@ from djlint.helpers import (
     overlaps_ignored_block,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple

@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.helpers import (
-    compile_pattern,
     inside_html_attribute,
     inside_ignored_linter_block,
     inside_ignored_rule,
     inside_template_block,
     overlaps_ignored_block,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -196,7 +196,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     ignored_rules: set[str] = set()
 
     for pattern, rules in config.per_file_ignores.items():
-        if re.search(pattern, filepath, flags=re.X):
+        if compile_pattern(pattern, re.X).search(filepath):
             ignored_rules.update(x.strip() for x in rules.split(","))
 
     for rule in config.linter_rules:

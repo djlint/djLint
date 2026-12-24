@@ -29,11 +29,10 @@ from djlint.helpers import (
     RE_FLAGS_IX,
     YAML_FRONT_MATTER,
     IgnoredBlockKind,
-    compile_pattern,
-    compile_rule_pattern,
     split_option_list,
 )
 from djlint.lint import build_flags
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Set as AbstractSet
@@ -316,9 +315,9 @@ class _EditorConfigGlob:
         pattern = "".join(out)
         pattern = pattern.removeprefix("/") if "/" in glob else f"(?:.*/)?{pattern}"
         try:
-            self.pattern = re.compile(pattern)
+            self.pattern = compile_pattern(pattern)
         except re.error:
-            self.pattern = re.compile(r"(?!)")
+            self.pattern = compile_pattern(r"(?!)")
         self.ranges = tuple(ranges)
 
     def matches(self, path: str) -> bool:
@@ -1173,7 +1172,8 @@ _BREAK_HTML_TAGS: Final = r"""
     | summary
     | """
 
-_ALWAYS_SELF_CLOSING_HTML_TAGS: Final = "|".join(HTML_VOID_ELEMENTS)
+# Sorted, a set makes the same pattern in every process, which saving them needs.
+_ALWAYS_SELF_CLOSING_HTML_TAGS: Final = "|".join(sorted(HTML_VOID_ELEMENTS))
 
 _OPTIONAL_SINGLE_LINE_HTML_TAGS: Final = r"""
       button
@@ -2037,7 +2037,9 @@ class Config:
 
         self.entity_pattern = next(
             (
-                re.compile(x["rule"]["patterns"][0], build_flags(x["rule"].get("flags", "re.S")))
+                compile_pattern(
+                    x["rule"]["patterns"][0], build_flags(x["rule"].get("flags", "re.S"))
+                )
                 for x in rule_set
                 if x["rule"]["name"] == "H023" and "patterns" in x["rule"]
             ),
@@ -2055,7 +2057,7 @@ class Config:
             if "patterns" in linter_rule:
                 rule_flags = build_flags(linter_rule.get("flags", "re.S"))
                 linter_rule["compiled_patterns"] = tuple(
-                    compile_rule_pattern(pattern, rule_flags) for pattern in linter_rule["patterns"]
+                    compile_pattern(pattern, rule_flags) for pattern in linter_rule["patterns"]
                 )
 
         if self.lint:
@@ -2105,7 +2107,7 @@ class Config:
         indenting_html_tags = (
             HTML_TAG_NAMES - {"html"} if self.no_indent_inner_html else HTML_TAG_NAMES
         )
-        self.indent_html_tags = "|".join(indenting_html_tags) + self.custom_html
+        self.indent_html_tags = "|".join(sorted(indenting_html_tags)) + self.custom_html
         self.always_self_closing_html_tags = _ALWAYS_SELF_CLOSING_HTML_TAGS
 
         not_self_closed = r"\b(?!(?:(?!%\}).)*/\s*-?%\})"

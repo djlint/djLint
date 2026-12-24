@@ -5,13 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from djlint.const import QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
-from djlint.helpers import (
-    RE_FLAGS_ISX,
-    RE_FLAGS_IX,
-    compile_pattern,
-    inside_template_block,
-    overlaps_ignored_block,
-)
+from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, inside_template_block, overlaps_ignored_block
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final

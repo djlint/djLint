@@ -694,11 +694,13 @@ def main(
     _use_utf8(sys.stdout)
     _use_utf8(sys.stderr)
 
+    from djlint.patterns import save_patterns  # noqa: PLC0415
     from djlint.settings import Config  # noqa: PLC0415
     from djlint.src import get_src, has_pragma, is_excluded, print_no_files_to_check  # noqa: PLC0415
 
     if os.getenv("NO_COLOR") is not None:
         click.get_current_context().color = False
+    click.get_current_context().call_on_close(save_patterns)
 
     if github_output is None:
         github_output = bool(os.getenv("GITHUB_ACTIONS"))
@@ -938,7 +940,13 @@ def _process_in_worker(this_file: Path) -> ProcessResult | tuple[str, str]:
     if _worker_config is None:
         msg = "The worker was started without a configuration."
         raise RuntimeError(msg)
-    return _process_or_report(_worker_config, this_file)
+    outcome = _process_or_report(_worker_config, this_file)
+    # A worker exits without a chance to. Past its first files, there is
+    # nothing new to save.
+    from djlint.patterns import save_patterns  # noqa: PLC0415
+
+    save_patterns()
+    return outcome
 
 
 def _process_or_report(config: Config, this_file: Path) -> ProcessResult | tuple[str, str]:

@@ -11,11 +11,11 @@ from djlint.formatter.mako import holds_mako
 from djlint.helpers import (
     RE_FLAGS_IS,
     child_of_unformatted_block,
-    compile_pattern,
     mask_raw_text_bodies,
     mask_template_tags,
     restore_template_tags,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

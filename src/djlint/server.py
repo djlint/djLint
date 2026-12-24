@@ -24,6 +24,7 @@ from urllib.parse import unquote, urlparse
 
 from djlint._cli import main
 from djlint.api import format_text, lint_text, load_config
+from djlint.patterns import save_patterns
 from djlint.src import is_excluded
 
 if TYPE_CHECKING:
@@ -372,6 +373,7 @@ class Server:
                     self._handle(message)
             except Exception as error:
                 self._log(_LOG_ERROR, f"Dropped a message: {error!r}")
+            save_patterns()
         return self._exit_code
 
     def _read_message(self) -> bytes | None:
