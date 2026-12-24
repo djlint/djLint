@@ -83,6 +83,11 @@ test_data = [
         id="filter tags in a comment over several lines",
     ),
     pytest.param(
+        "{% filter a %}\n {# {% endfilter %} {# b #}\n   c   \n  {% endfilter %}",
+        "jinja",
+        id="a comment opener in a comment",
+    ),
+    pytest.param(
         '{% filter a %}\n   b  \n{{ "{% filter c %}" }}\n   d  \n  {% endfilter %}',
         "jinja",
         id="a filter tag in a string",

@@ -132,7 +132,7 @@ class IgnoredBlockKind(NamedTuple):
     opening: re.Pattern[str]
     closing: re.Pattern[str]
     # For a kind whose blocks nest, what opens or closes one, another tag that
-    # may hold such a tag in a string, or the start of a comment left open.
+    # may hold such a tag in a string, or a comment, with a group where one is left open.
     nesting: re.Pattern[str] | None
 
     def end(
@@ -158,7 +158,7 @@ class IgnoredBlockKind(NamedTuple):
                 if not depth:
                     return tag.end(), 0, False
                 depth -= 1
-            elif tag["comment"]:
+            elif tag["comment"] is not None:
                 return -1, depth, True
         return -1, depth, False
 

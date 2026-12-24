@@ -1278,7 +1278,8 @@ def _filter_block(depth: int) -> str:
     nested = f"{_filter_block(depth - 1)}|" if depth else ""
     return (
         rf"{_FILTER_OPENING}"
-        rf"(?:{nested}(?!{{%[-+]?[ ]*(?:end)?filter\b)(?:{TEMPLATE_TAG_WHOLE}|.))*+"
+        rf"(?:(?<!\{{){{\#.*?\#}}|{nested}"
+        rf"(?!{{%[-+]?[ ]*(?:end)?filter\b)(?:{TEMPLATE_TAG_WHOLE}|.))*+"
         rf"{_FILTER_CLOSING}"
     )
 
@@ -1425,7 +1426,7 @@ _LINT_IGNORED_BLOCKS: Final = _build_ignored_blocks(for_linting=True)
 def _ignored_block_kind(opening: str, closing: str, /, *, nests: bool = False) -> IgnoredBlockKind:
     nesting = (
         rf"(?P<opening>{opening})|(?P<closing>{closing})"
-        rf"|{TEMPLATE_TAG_WHOLE}|(?P<comment>(?<!\{{){{\#)"
+        rf"|(?<!\{{){{\#.*?(?:\#}}|(?P<comment>$))|{TEMPLATE_TAG_WHOLE}"
     )
     return IgnoredBlockKind(
         compile_pattern(opening, RE_FLAGS_IX),
