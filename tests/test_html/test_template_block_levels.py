@@ -184,6 +184,45 @@ test_data = [
         {"profile": "html"},
         id="an elseif",
     ),
+    pytest.param(
+        """\
+<div>
+    text {{#tr
+        value}}
+    <p>a</p>
+    {{/tr}}
+    <p>b</p>
+</div>
+""",
+        {"profile": "handlebars"},
+        id="a tag across lines after text",
+    ),
+    pytest.param(
+        """\
+<div>
+    <pre>a
+b</pre> {{#tr}}
+    <p>c</p>
+    {{/tr}}
+    <p>d</p>
+</div>
+""",
+        {"profile": "handlebars"},
+        id="a block after the end of a pre",
+    ),
+    pytest.param(
+        """\
+<div>
+    <!--
+-->{{#tr}}
+        <p>c</p>
+    {{/tr}}
+    <p>d</p>
+</div>
+""",
+        {"profile": "handlebars"},
+        id="a block right after a comment",
+    ),
 ]
 
 
@@ -196,3 +235,20 @@ def test_level(expected: str, args: dict[str, Any]) -> None:
     printer(expected, source, output)
     assert expected == output
     assert formatter(config, output) == output
+
+
+@pytest.mark.parametrize(
+    ("comment", "profile"),
+    [
+        ("{{!-- it's --}}", "handlebars"),
+        ("{{! it's }}", "handlebars"),
+        ("{{/* it's */}}", "golang"),
+    ],
+)
+def test_quotes_in_comments(comment: str, profile: str) -> None:
+    source = f"{comment}\n<div><div>x</div></div>\n{comment}\n"
+    expected = f"{comment}\n<div>\n    <div>x</div>\n</div>\n{comment}\n"
+    output = formatter(config_builder({"profile": profile}), source)
+
+    printer(expected, source, output)
+    assert expected == output

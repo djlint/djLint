@@ -2134,7 +2134,7 @@ class Config:
         )
         # handlebars block close {{/name}}, but not a golang comment
         # {{/* ... */}}, which closes nothing
-        handlebars_block_close = rf"\{{\{{~?/(?!\*)[ ]*{ignore_blocks_guard}"
+        handlebars_block_close = r"\{\{~?/(?!\*)[ ]*"
         self.template_end_ix_pattern = compile_pattern(
             rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}",
             RE_FLAGS_IX,
@@ -2145,7 +2145,7 @@ class Config:
         self.template_unindent = (
             rf"""
                 (?:
-                  (?:{handlebars_block_close})
+                  (?:{handlebars_block_close}{ignore_blocks_guard})
                 | (?:\{{%[-+]?[ ]*end(?:(?!\w)|"""
             + ignore_blocks_guard
             + r"(?:all|"

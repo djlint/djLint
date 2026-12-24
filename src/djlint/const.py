@@ -471,11 +471,15 @@ SKIP_TEMPLATE_TAG: Final = (
 
 # A template tag read whole, its strings included, so neither a quote nor a
 # ">" written in one, as in "{{ "a > b" }}", is read as the html around it.
-# A closer in a string does not end it; a quote left open is a character.
+# A closer in a string does not end it; a quote left open is a character, and
+# so is every quote in a Handlebars or Go comment.
 # Each tag gives up at the next opener of its kind, which keeps a run of
 # unclosed ones linear. Free of spaces and "#", for verbose patterns.
 TEMPLATE_TAG_WHOLE: Final = (
-    r"""\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}"""
+    r"""\{\{~?!--(?:(?!--~?\}\}|\{\{~?!--).)*+--~?\}\}"""
+    r"""|\{\{~?!(?!--)(?:(?!\}\}|\{\{~?!).)*+\}\}"""
+    r"""|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"""
+    r"""|\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}"""
     r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%\}|\{%).)*+%\}"""
     r"""|\{\#(?:(?!\#\}|\{\#).)*+\#\}"""
 )

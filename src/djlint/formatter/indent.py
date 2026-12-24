@@ -521,6 +521,7 @@ def indent_html(rawcode: str, config: Config) -> str:
     in_multiline_tag = False
     multiline_tag_level = 0
     multiline_tag_is_block = False
+    multiline_tag_opens_line = False
     # For each bracket the multiline tag's value has open, the level of the line that
     # opened it, and the quote of a string a line left open.
     multiline_brackets: list[int] = []
@@ -669,10 +670,15 @@ def indent_html(rawcode: str, config: Config) -> str:
             target += delta
         return min(max(level - block.inner_level + block.level, 0), max(target, 0))
 
-    def open_template_block(level: int) -> int:
-        """Push a template block whose lines are a level in, and return that level."""
-        template_block_stack.append(_TemplateBlock(level, level + 1))
-        return level + 1
+    def open_template_block(level: int, *, opens_line: bool = True) -> int:
+        """Push a template block, and return the level of the lines in it.
+
+        They are a level in, unless the block is opened after something else
+        on its line, as in `text {% if x %}`.
+        """
+        inner_level = level + 1 if opens_line else level
+        template_block_stack.append(_TemplateBlock(level, inner_level))
+        return inner_level
 
     def template_blocks(text: str, start: int = 0) -> tuple[int, list[int]]:
         """Count the blocks the text closes but does not open, and find those it leaves open.
@@ -855,9 +861,11 @@ def indent_html(rawcode: str, config: Config) -> str:
             tmp = multiline_close_indent + formatted_item(item) + "\n"
             # Brackets of a tag the line opens are counted from that tag's opener.
             multiline_opened = 0
-            indent_level = multiline_tag_level + (1 if multiline_tag_is_block else 0)
+            indent_level = multiline_tag_level
             if multiline_tag_is_block:
-                open_template_block(multiline_tag_level)
+                indent_level = open_template_block(
+                    multiline_tag_level, opens_line=multiline_tag_opens_line
+                )
             closes_an_html_tag_too = bool(tag_unindent_pattern.search(item.lstrip()))
             if closes_an_html_tag_too:
                 indent_level = max(indent_level - 1, 0)
@@ -868,6 +876,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 )
                 multiline_brackets = [multiline_tag_level] * (opened - lowest)
                 multiline_tag_is_block = multiline_open.start() in opened_blocks
+                multiline_tag_opens_line = False
                 if multiline_tag_is_block:
                     opened_blocks.pop()
                 indent_level += 1
@@ -974,6 +983,7 @@ def indent_html(rawcode: str, config: Config) -> str:
             )
             multiline_brackets = [multiline_tag_level] * (opened - lowest)
             multiline_tag_is_block = multiline_open.start() in opened_blocks
+            multiline_tag_opens_line = not item[: multiline_open.start()].strip()
             if multiline_tag_is_block:
                 opened_blocks.pop()
             indent_level += 1
@@ -1060,13 +1070,11 @@ def indent_html(rawcode: str, config: Config) -> str:
         if dedent_after:
             indent_level = max(indent_level - dedent_after, 0)
 
-        # A block opened after something else on the line, as in
-        # `text {% if x %}`, leaves the lines in it at the level of the line.
         for start in opened_blocks:
             level = multiline_tag_level if in_multiline_tag else indent_level
             if opened_tag_takes_level and scan_html_tags(item[start:])[0] == left_open:
                 level -= 1
-            template_block_stack.append(_TemplateBlock(level, level))
+            open_template_block(level, opens_line=False)
 
         if ignored_block:
             before = tmp.removesuffix("\n")
@@ -1091,8 +1099,12 @@ def indent_html(rawcode: str, config: Config) -> str:
             closed_blocks, opened_blocks = template_blocks(markup)
             for _ in range(min(closed_blocks, len(template_block_stack))):
                 indent_level = close_template_block(indent_level)
-            for _ in opened_blocks:
-                indent_level = open_template_block(indent_level)
+            # The end of the block stays where it is, so what comes right after
+            # it, as in `-->{% if x %}`, is the start of the line that is laid out.
+            for start in opened_blocks:
+                indent_level = open_template_block(
+                    indent_level, opens_line=not markup[:start].strip()
+                )
 
         if opening:
             open_block, open_block_depth = opening.kind, opening.depth

@@ -317,3 +317,16 @@ def test_custom_blocks(source: str, expected: list[LintError]) -> None:
         *(x for x in expected if x not in output[filename]),
     )
     assert not mismatch
+
+
+@pytest.mark.parametrize(
+    ("source", "profile"),
+    [("{{#tr}}x{{/tr}}\n", "handlebars"), ("{% if a %}x{% endif %}\n", "django")],
+)
+def test_ignored_blocks_are_paired(source: str, profile: str) -> None:
+    config = Config("dummy/source.html", profile=profile, ignore_blocks="tr,if")
+    filename = "test.html"
+    output = linter(config, source, filename, filename)
+
+    lint_printer(source, [], output[filename])
+    assert not output[filename]
