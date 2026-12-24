@@ -346,7 +346,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
     inline_slt_attrs_pattern = re.compile(
         rf"(^<({slt_html})\b[^>]+?>)(.*?)(</(\2)>)", flags=RE_FLAGS_IMX
     )
-    tag_unindent_line_pattern = re.compile(r"^" + str(config.tag_unindent_line), flags=RE_FLAGS_IMX)
+    tag_unindent_line_pattern = re.compile(rf"^(?:{config.tag_unindent_line})", flags=RE_FLAGS_IMX)
     tag_indent_pattern = re.compile(r"^(?:" + str(config.tag_indent) + r")", flags=RE_FLAGS_IMX)
     custom_html_pattern = (
         re.compile(rf"^(?:{config.custom_html})$", flags=RE_FLAGS_IX)
@@ -921,7 +921,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 indent_level = max(indent_level - 1, floor)
                 tmp = (indent * indent_level) + formatted_item(item) + "\n"
 
-        elif not is_block_raw and tag_unindent_line_pattern.search(item):
+        elif not is_block_raw and tag_unindent_line_pattern.match(item.lstrip()):
             if template_block_stack:
                 saved_level, branch_delta, consistent = template_block_stack[-1]
                 delta = indent_level - saved_level - 1

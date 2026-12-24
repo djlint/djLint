@@ -1577,12 +1577,7 @@ _SAFE_CLOSING_TAG_PATTERN: Final = compile_pattern(
 _SAFE_CLOSING_BLOCK_PATTERN: Final = compile_pattern(
     _IGNORED_INLINE_BLOCKS + r" | " + _IGNORED_BLOCKS, RE_FLAGS_IMSX
 )
-_TEMPLATE_BLOCKS_PATTERN: Final = compile_pattern(
-    r"""
-    {%((?!%}|{%).)+%}|{{((?!}}|{{).)+}}
-    """,
-    RE_FLAGS_IMSX,
-)
+_TEMPLATE_BLOCKS_PATTERN: Final = compile_pattern(TEMPLATE_TAG_WHOLE, RE_FLAGS_IMSX)
 _OPTIONAL_SINGLE_LINE_HTML_PATTERN: Final = compile_pattern(
     rf"^(?:{_OPTIONAL_SINGLE_LINE_HTML_TAGS})$", RE_FLAGS_IX
 )

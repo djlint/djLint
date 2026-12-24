@@ -241,6 +241,57 @@ option_sets = [
 ]
 
 
+profile_templates = [
+    pytest.param(
+        "django",
+        "<li><strong>{% blocktranslate trimmed %}a b{% endblocktranslate %}</strong></li>\n",
+        id="trimmed translation in an inline element",
+    ),
+    pytest.param(
+        "django",
+        '<p><em>{% if a %}{% trans "b" %} {% endif %}<a href="?">{% trans "c" %}</a></em></p>\n',
+        id="template block in an inline element",
+    ),
+    pytest.param(
+        "django",
+        '<button type="button">{% icon "a" %}{% block b %}{% endblock %}</button>\n',
+        id="empty block after a tag in a button",
+    ),
+    pytest.param(
+        "handlebars",
+        "{{!-- it's --}}\n<p>a</p>\n{{!-- it's --}}\n",
+        id="html between apostrophes in handlebars comments",
+    ),
+    pytest.param(
+        "handlebars",
+        "{{! it's }}\n<p>a</p>\n{{! it's }}\n",
+        id="html between apostrophes in short handlebars comments",
+    ),
+    pytest.param(
+        "golang",
+        "{{/* it's */}}\n<p>a</p>\n{{/* it's */}}\n",
+        id="html between apostrophes in golang comments",
+    ),
+    pytest.param(
+        "handlebars",
+        '{{#if a}}\n<button type="button" {{#if b}} c {{else}} d {{/if}}>\n  {{ e }}\n</button>\n{{/if}}\n',
+        id="else among the attributes of a tag",
+    ),
+    pytest.param("handlebars", "{{'<div>{{'}}\n", id="tags in a string"),
+    pytest.param("jinja", "<div>\n{{ '<p>{{ x }}</p>' }}\n</div>\n", id="output tag in a string"),
+]
+
+
+@pytest.mark.parametrize(("profile", "source"), profile_templates)
+def test_formatting_is_a_fixed_point_with_a_profile(profile: str, source: str) -> None:
+    config = config_builder({"profile": profile})
+    once = formatter(config, source)
+    twice = formatter(config, once)
+
+    printer(once, source, twice)
+    assert once == twice
+
+
 @pytest.mark.parametrize("args", option_sets)
 @pytest.mark.parametrize("source", templates)
 def test_formatting_is_a_fixed_point(source: str, args: dict[str, Any]) -> None:

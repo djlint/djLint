@@ -452,6 +452,8 @@ def expand_html(html: str, config: Config) -> str:
             index, back=False
         )
 
+    kept_an_inline_body = True
+
     def add_html_line(out_format: str, match: re.Match[str]) -> str:
         """Add whitespace.
 
@@ -462,6 +464,7 @@ def expand_html(html: str, config: Config) -> str:
         Do not add whitespace if the tag is in an html attribute string,
         or if its ">" is: the pattern stopped at one in a template string.
         """
+        nonlocal kept_an_inline_body
         if out_format == _BREAK_AFTER_TAG:
             if breaks_an_ignored_block(config, html, match.end(1)):
                 return match.group(1)
@@ -478,6 +481,7 @@ def expand_html(html: str, config: Config) -> str:
             return match.group(1)
 
         if should_preserve_inline_body(out_format, match):
+            kept_an_inline_body = True
             return match.group(1)
 
         if splits_inline_boxes(out_format, match):
@@ -495,20 +499,6 @@ def expand_html(html: str, config: Config) -> str:
 
     html_tag = (
         rf"</(?:{html_tags})\b(?:{_CLOSING_TAG_PART})*+>|<(?:{html_tags})\b(?:{_ATTRIBUTE_PART})*+>"
-    )
-
-    # A tag read whole and not broken is stepped over whole, so that a tag
-    # written inside it, as the "<p" in the closing tag `</p <p x="a">`, is
-    # not broken out of it, nor read again up to the same ">" from each of
-    # the tag starts inside a long one.
-    html = _sub_tags(
-        rf"(?<=\n[ \t]*)(?:{html_tag})(*SKIP)(*FAIL)|{break_char}\K({html_tag})",
-        break_before_html_tag,
-        html,
-    )
-
-    html = _sub_tags(
-        rf"({html_tag})(?:(?!\s*?\n)(?=[^\n])|(*SKIP)(*FAIL))", break_after_html_tag, html
     )
 
     def should_i_move_template_tag(out_format: str, match: re.Match[str]) -> str:
@@ -547,24 +537,45 @@ def expand_html(html: str, config: Config) -> str:
     break_before_template_tag = partial(should_i_move_template_tag, _BREAK_BEFORE_TAG)
     break_after_template_tag = partial(should_i_move_template_tag, _BREAK_AFTER_TAG)
 
-    # A tag left open ends at the next opener, or each of a run of unclosed
-    # ones is read to the end of the file.
-    html = re.sub(
-        break_char
-        + r"\K((?:{%|{{\#)[ ]*?(?:"
-        + config.break_template_tags
-        + r")(?:(?!\{[{%])[^}])+?[%}]})",
-        break_before_template_tag,
-        html,
-        flags=RE_FLAGS_IMX,
-    )
+    # A body kept on the line of its tag stays there only while it has no line
+    # break of its own, which one before or after a template tag in it adds.
+    while kept_an_inline_body:
+        kept_an_inline_body = False
+        # A tag read whole and not broken is stepped over whole, so that a tag
+        # written inside it, as the "<p" in the closing tag `</p <p x="a">`, is
+        # not broken out of it, nor read again up to the same ">" from each of
+        # the tag starts inside a long one.
+        html = _sub_tags(
+            rf"(?<=\n[ \t]*)(?:{html_tag})(*SKIP)(*FAIL)|{break_char}\K({html_tag})",
+            break_before_html_tag,
+            html,
+        )
 
-    html = re.sub(
-        rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])+?[%}}]}})(?=[^\n])",
-        break_after_template_tag,
-        html,
-        flags=RE_FLAGS_IMX,
-    )
+        html = _sub_tags(
+            rf"({html_tag})(?:(?!\s*?\n)(?=[^\n])|(*SKIP)(*FAIL))", break_after_html_tag, html
+        )
+
+        before_template_breaks = html
+        # A tag left open ends at the next opener, or each of a run of unclosed
+        # ones is read to the end of the file.
+        html = re.sub(
+            break_char
+            + r"\K((?:{%|{{\#)[ ]*?(?:"
+            + config.break_template_tags
+            + r")(?:(?!\{[{%])[^}])+?[%}]})",
+            break_before_template_tag,
+            html,
+            flags=RE_FLAGS_IMX,
+        )
+
+        html = re.sub(
+            rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])+?[%}}]}})(?=[^\n])",
+            break_after_template_tag,
+            html,
+            flags=RE_FLAGS_IMX,
+        )
+        if html == before_template_breaks:
+            break
 
     if protected_lines:
         html = re.sub(

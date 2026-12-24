@@ -10,6 +10,8 @@
 - The text after a `{% filter %}` nested in another one keeps its whitespace, and a filter tag in a `{# #}` comment or in a string no longer counts as one.
 - The formatter leaves the text of a multi-line `{{/* */}}`, `{{!-- --}}` or `{{! }}` comment as it is. Before, it indented the text of a Go comment again on every run, so `--check` never passed, and laid out HTML written in a Handlebars comment.
 - `{%- comment -%}`, `{%- filter -%}` and `{%- blocktrans -%}`, with `-` or `+` on either side of the tags, are left alone like the same blocks without them, by the formatter and the linter.
+- HTML between two Handlebars or Go comments with an apostrophe, as in `{{!-- it's --}}`, no longer gets more blank lines around it on every run. The same goes for a string with both HTML and `{{` in it, such as `{{ '<p>{{ x }}</p>' }}`.
+- More templates come out the same on a second run: ones with a template block in an inline element, such as `<li><strong>{% blocktranslate trimmed %}`, with a block after another tag in a `<button>`, or with a Handlebars `{{else}}` among the attributes of a tag.
 
 ## [1.54.13] - 2026-12-24
 
