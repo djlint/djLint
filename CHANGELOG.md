@@ -10,6 +10,7 @@
 - The text after a `{% filter %}` nested in another one keeps its whitespace, and a filter tag in a `{# #}` comment or in a string no longer counts as one.
 - The formatter leaves the text of a multi-line `{{/* */}}`, `{{!-- --}}` or `{{! }}` comment as it is. Before, it indented the text of a Go comment again on every run, so `--check` never passed, and laid out HTML written in a Handlebars comment.
 - `{%- comment -%}`, `{%- filter -%}` and `{%- blocktrans -%}`, with `-` or `+` on either side of the tags, are left alone like the same blocks without them, by the formatter and the linter.
+- Formatting a file with many trimmed translations inside inline tags, such as `<strong>{% blocktranslate trimmed %}text{% endblocktranslate %}</strong>`, no longer takes time that grows with the square of their number: 2,000 of them take 0.8 seconds instead of 50.
 
 ## [1.54.13] - 2026-12-24
 

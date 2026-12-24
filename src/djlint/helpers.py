@@ -212,35 +212,51 @@ def is_ignored_block_opening(config: Config, item: str) -> bool:
     return ignored_block_opening(config, item) is not None
 
 
+@lru_cache(maxsize=_SPAN_CACHE_SIZE)
+def _trans_block_ends(
+    html: str, /, *, non_trimmed: re.Pattern[str], trimmed: re.Pattern[str]
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    return (
+        tuple(x.end() for x in non_trimmed.finditer(html)),
+        tuple(x.end() for x in trimmed.finditer(html)),
+    )
+
+
 def inside_protected_trans_block(config: Config, html: str, match: re.Match[str]) -> bool:
     """Whether the match closes a trans block whose contents keep their form.
 
     True means the match sits inside a non trimmed trans block, which is
     not indentable. False means it is indentable: either inside a trimmed
-    trans block, or nowhere near one. Only the html up to the end of the
-    match is read, and it is cut only for a match that closes a block: doing
-    it for every line of a document grows with its square.
+    trans block, or nowhere near one. Only the blocks that end by the end
+    of the match count.
     """
     close_block = config.ignored_trans_blocks_closing_pattern.search(match.group())
 
     if not close_block:
         return False
 
-    html = html[: match.end()]
+    non_trimmed_ends, trimmed_ends = _trans_block_ends(
+        html,
+        non_trimmed=config.ignored_trans_blocks_pattern,
+        trimmed=config.trans_trimmed_blocks_pattern,
+    )
+    non_trimmed_count = bisect_right(non_trimmed_ends, match.end())
+    trimmed_count = bisect_right(trimmed_ends, match.end())
+    non_trimmed_end = non_trimmed_ends[non_trimmed_count - 1] if non_trimmed_count else 0
+    trimmed_end = trimmed_ends[trimmed_count - 1] if trimmed_count else 0
 
-    non_trimmed = _last_item(config.ignored_trans_blocks_pattern.finditer(html))
-    trimmed = _last_item(config.trans_trimmed_blocks_pattern.finditer(html))
-
-    if non_trimmed and (not trimmed or non_trimmed.end() > trimmed.end()):
+    if non_trimmed_end > trimmed_end:
         if config.ignored_trans_blocks_pattern.search(match.group()):
             return bool(
-                config.ignored_trans_blocks_closing_pattern.search(html[non_trimmed.end() :])
+                config.ignored_trans_blocks_closing_pattern.search(
+                    html, non_trimmed_end, match.end()
+                )
             )
 
-        return close_block.end() <= non_trimmed.end()
+        return close_block.end() <= non_trimmed_end
 
-    if trimmed:
-        return close_block.end() > trimmed.end()
+    if trimmed_end:
+        return close_block.end() > trimmed_end
     return False
 
 
