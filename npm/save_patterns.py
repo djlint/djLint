@@ -7,6 +7,7 @@ first run, and saved then.
 
 from __future__ import annotations
 
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 # For the patterns they compile.
@@ -30,8 +31,9 @@ TEMPLATE = """<!DOCTYPE html>
 </body></html>
 """
 
-# An empty folder has no settings or rules of its own.
 with TemporaryDirectory() as folder:
+    # Without it, djLint looks for settings and rules in the folders above.
+    Path(folder, "djlint.toml").touch()
     for profile in sorted(_PROFILES):
         config = load_config(folder, python_rules=False, profile=profile)
         lint_text(config, TEMPLATE)

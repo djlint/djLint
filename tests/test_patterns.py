@@ -111,7 +111,9 @@ def _saved_file(package: Path) -> Path:
     return package / "__pycache__" / f"patterns.{sys.implementation.cache_tag}.bin"
 
 
-def _run(package: Path, *python_options: str, seed: int = 0) -> tuple[int, str]:
+def _run(
+    package: Path, *python_options: str, seed: int = 0, program: tuple[str, ...] = ("-m", "djlint")
+) -> tuple[int, str]:
     env = {
         name: value
         for name, value in os.environ.items()
@@ -119,7 +121,7 @@ def _run(package: Path, *python_options: str, seed: int = 0) -> tuple[int, str]:
     }
     env |= {"PYTHONPATH": str(package.parent), "PYTHONHASHSEED": str(seed), "PYTHONUTF8": "1"}
     result = subprocess.run(  # noqa: S603
-        [sys.executable, *python_options, "-m", "djlint", "--lint", "--check", "-"],
+        [sys.executable, *python_options, *program, "--lint", "--check", "-"],
         input=_TEMPLATE,
         capture_output=True,
         check=False,
@@ -131,6 +133,18 @@ def _run(package: Path, *python_options: str, seed: int = 0) -> tuple[int, str]:
     return result.returncode, result.stdout
 
 
+# djLint, failing on the first pattern it would compile.
+_COMPILES_NOTHING: Final = """
+import runpy
+from unittest.mock import patch
+
+from djlint import patterns
+
+with patch.object(patterns.re, "compile", side_effect=AssertionError):
+    runpy.run_module("djlint", run_name="__main__")
+"""
+
+
 def test_the_next_run_compiles_nothing(package: Path) -> None:
     first = _run(package, seed=1)
     saved = _saved_file(package).read_bytes()
@@ -138,7 +152,7 @@ def test_the_next_run_compiles_nothing(package: Path) -> None:
 
     # A set has another order under another seed, and a pattern made of one
     # would be compiled and saved again.
-    assert _run(package, seed=2) == first
+    assert _run(package, seed=2, program=("-c", _COMPILES_NOTHING)) == first
     assert _saved_file(package).read_bytes() == saved
     assert [path.name for path in _saved_file(package).parent.glob("patterns.*.bin*")] == [
         _saved_file(package).name
@@ -164,9 +178,10 @@ def test_a_saved_pattern_is_the_compiled_one(package: Path) -> None:
     [
         b"",
         b"not marshal",
+        bytes(4),
         _with_checksum((("another regex", 0, sys.byteorder), {("a", 0): ("b",)})),
     ],
-    ids=("empty", "garbage", "another regex"),
+    ids=("empty", "garbage", "zeros", "another regex"),
 )
 def test_a_file_that_cannot_be_used_is_replaced(package: Path, content: bytes) -> None:
     first = _run(package)

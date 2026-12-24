@@ -169,9 +169,9 @@ _RELEASE_URL: Final = f"https://github.com/astral-sh/python-build-standalone/rel
 _REPOSITORY: Final = {"type": "git", "url": "git+https://github.com/djlint/djLint.git"}
 
 
-def _run(*args: str | Path, cwd: Path = _ROOT) -> str:
+def _run(*args: str | Path, cwd: Path = _ROOT, env: Mapping[str, str] | None = None) -> str:
     result = subprocess.run(  # noqa: S603
-        [str(arg) for arg in args], cwd=cwd, check=False, capture_output=True, text=True
+        [str(arg) for arg in args], cwd=cwd, env=env, check=False, capture_output=True, text=True
     )
     if result.returncode:
         msg = f"{' '.join(map(str, args))} failed:\n{result.stdout}{result.stderr}"
@@ -416,12 +416,14 @@ def _requirements() -> dict[str, str]:
     return {entry.partition("==")[0]: entry for entry in entries}
 
 
-def _saved_patterns() -> Path:
-    # One file serves every platform, but for the one with another byte order,
-    # where djLint finds that it can't use it and makes its own.
-    path = _ROOT / f"src/djlint/__pycache__/patterns.{sys.implementation.cache_tag}.bin"
-    # A file that is there already keeps its patterns, the ones of old code too.
-    path.unlink(missing_ok=True)
+def _saved_patterns(folder: Path) -> Path:
+    # A copy of djLint, as any run of the one in src saves its patterns there too.
+    shutil.copytree(
+        _ROOT / "src/djlint", folder / "djlint", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    # With either of these set, djLint saves nothing.
+    unset = {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}
+    env = {name: value for name, value in os.environ.items() if name not in unset}
     _run(
         os.environ.get("UV", "uv"),
         "run",
@@ -431,8 +433,11 @@ def _saved_patterns() -> Path:
         "--python",
         sys.executable,
         "npm/save_patterns.py",
+        env=env | {"PYTHONPATH": str(folder)},
     )
-    return path
+    # One file serves every platform, but for the one with another byte order,
+    # where djLint finds that it can't use it and makes its own.
+    return folder / f"djlint/__pycache__/patterns.{sys.implementation.cache_tag}.bin"
 
 
 def _install_locked(site: Path, tag: str, requirements: Iterable[str]) -> None:
@@ -611,21 +616,22 @@ def main(wheels: Path, platforms: list[str]) -> None:
     python_version, hashes = _python_archives()
     licenses = _licenses()
     requirements = _requirements()
-    patterns = _saved_patterns()
     packed = [_build_launcher(version)]
-    packed.extend(
-        _build_platform(
-            name,
-            wheels=wheels.resolve(),
-            requirements=requirements,
-            version=version,
-            python_version=python_version,
-            hashes=hashes,
-            licenses=licenses,
-            patterns=patterns,
+    with tempfile.TemporaryDirectory() as folder:
+        patterns = _saved_patterns(Path(folder))
+        packed.extend(
+            _build_platform(
+                name,
+                wheels=wheels.resolve(),
+                requirements=requirements,
+                version=version,
+                python_version=python_version,
+                hashes=hashes,
+                licenses=licenses,
+                patterns=patterns,
+            )
+            for name in platforms
         )
-        for name in platforms
-    )
     # Zopfli takes minutes for a package, and lets other threads run meanwhile.
     with ThreadPoolExecutor() as pool:
         list(pool.map(_recompress, packed))

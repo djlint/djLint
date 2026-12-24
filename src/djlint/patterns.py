@@ -69,7 +69,10 @@ def _load() -> dict[tuple[str, int], tuple[Any, ...]]:
     checksum, data = content[:_CHECKSUM_SIZE], content[_CHECKSUM_SIZE:]
     if checksum != _checksum(data):
         return {}
-    made_by, patterns = marshal.loads(data)  # noqa: S302
+    try:
+        made_by, patterns = marshal.loads(data)  # noqa: S302
+    except (EOFError, TypeError, ValueError):
+        return {}
     return patterns if made_by == _MADE_BY else {}
 
 
