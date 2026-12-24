@@ -896,8 +896,8 @@ _BRANCHED_BLOCK_PATTERN: Final = compile_pattern(
         | (?P<statement_branch>else|elif|elsif|elseif|empty|when)\b
       )
     | (?<!\{)\{\{[-~]?\s*(?:
-          [\#^][*>]?\s*(?P<section>[^\s~}]+)
-        | /(?!\*)\s*(?P<section_end>[^\s~}]+)
+          [\#^][*>]?\s*(?P<section>[^\s~}]++)
+        | /(?!\*)\s*(?P<section_end>[^\s~}]++)
         | (?P<action>if|range|with|block|define)\s+(?=[^\s}|])
         | (?P<action_end>end)(?=[\s}-])
         | (?P<action_branch>else(?=[\s~}-])|\^(?=\s*~?\}\}))

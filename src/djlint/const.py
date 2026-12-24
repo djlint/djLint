@@ -469,12 +469,22 @@ SKIP_TEMPLATE_TAG: Final = (
     r"|\{%(?:(?!%\}|\{[{%]).)*%\}(*SKIP)(*FAIL)"
 )
 
-# A Handlebars or Go comment. Each gives up at the next opener, which keeps a
-# run of unclosed ones linear.
-TEMPLATE_COMMENT: Final = (
-    r"\{\{~?!--(?:(?!--~?\}\}|\{\{~?!--).)*+--~?\}\}|\{\{~?!(?!--)(?:(?!\}\}|\{\{~?!).)*+\}\}"
-    r"|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"
-)
+
+def _template_comment(opening: str, closing: str) -> str:
+    """Match a comment up to its first closing delimiter.
+
+    An opener in it is text. Reading on past any number of them would read a
+    run of comments never closed again from each one, so two are the limit.
+    """
+    return rf"(?:{opening}(?:(?!{closing}|{opening}).)*+){{1,3}}+{closing}"
+
+
+# A Handlebars or Go comment.
+TEMPLATE_COMMENT: Final = "|".join((
+    _template_comment(r"\{\{~?!--", r"--~?\}\}"),
+    _template_comment(r"\{\{~?!(?!--)", r"\}\}"),
+    _template_comment(r"\{\{-?\s*/\*", r"\*/\s*-?\}\}"),
+))
 
 # A "{{ }}" tag read whole, its strings included, and what follows its "{{". An
 # escaped quote outside a string opens none.

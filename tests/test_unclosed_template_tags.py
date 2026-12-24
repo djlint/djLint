@@ -15,6 +15,7 @@ from djlint.formatter.class_attributes import (
     encode_template_string_newlines,
     multiline_template_tag_spans,
 )
+from djlint.helpers import branched_blocks
 from djlint.reformat import formatter
 from djlint.settings import Config
 from tests.conftest import linter
@@ -126,5 +127,13 @@ def test_an_escaped_quote_opens_no_string(opening: str) -> None:
 
     started = time.perf_counter()
     assert re.search(TEMPLATE_TAG_WHOLE, source, flags=re.S) is None
+
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize("opening", ["{{#", "{{/"])
+def test_a_long_name_is_read_once(opening: str) -> None:
+    started = time.perf_counter()
+    assert not branched_blocks(opening + "a" * 100000)
 
     assert time.perf_counter() - started < 1
