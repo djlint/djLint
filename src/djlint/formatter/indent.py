@@ -35,13 +35,10 @@ from djlint.helpers import (
     RE_FLAGS_IS,
     RE_FLAGS_IX,
     compile_pattern,
-    ignored_block_opening_start,
+    ignored_block_opening,
     inside_html_attribute,
     inside_ignored_block,
     inside_ignored_linter_block,
-    is_ignored_block_closing,
-    is_raw_text_block_closing,
-    is_raw_text_block_opening,
     is_safe_closing_tag,
 )
 
@@ -53,6 +50,7 @@ else:  # pragma: <3.13 cover
 if TYPE_CHECKING:
     from typing import Final
 
+    from djlint.helpers import IgnoredBlockKind
     from djlint.settings import Config
 
 
@@ -96,11 +94,6 @@ _MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(r"(?:\{\{|\{%)(?:(?!\}\}|%\
 _MULTILINE_TAG_CLOSE_PATTERN: Final = compile_pattern(r"^(?:(?!\{\{|\{%).)*?(?:\}\}|%\})")
 _LEADING_CLOSE_BRACKET_PATTERN: Final = compile_pattern(r"[ ]*[)\]}]")
 _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_IX)
-# A string without its closing quote runs to the end of the tag, which keeps a
-# tag full of escaped quotes to one pass.
-_TAG_STRING_OR_REST_PATTERN: Final = compile_pattern(
-    r"\"(?:\\.|[^\"\\])*+(?:\"|$)|'(?:\\.|[^'\\])*+(?:'|$)"
-)
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
@@ -110,12 +103,6 @@ _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(r"\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)")
 _TEMPLATE_TAG_OR_COMMENT_PATTERN: Final = compile_pattern(
     r"\{#.*?(?:#\}|$)|\{%.*?(?:%\}|$)|\{\{.*?(?:\}\}|$)"
-)
-_TRIMMED_TRANS_OPEN_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*blocktrans(?:late)?\b(?:(?!%\}).)*?\btrimmed\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
-)
-_TRANS_CLOSE_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*endblocktrans(?:late)?\b(?:(?!%\}).)*?%\}", RE_FLAGS_IS
 )
 _SET_CONTENT_PATTERN: Final = compile_pattern(
     r"""
@@ -162,17 +149,6 @@ def _without_template_quotes(line: str) -> str:
     ):
         return line
     return _LINE_TEMPLATE_TAG_PATTERN.sub(_blank_quotes, line)
-
-
-def _without_template_strings(line: str) -> str:
-    """The line with the strings inside its template tags blanked out."""
-
-    def blank_strings(tag: re.Match[str]) -> str:
-        return _TAG_STRING_OR_REST_PATTERN.sub(
-            lambda string: " " * len(string.group()), tag.group()
-        )
-
-    return _LINE_TEMPLATE_TAG_PATTERN.sub(blank_strings, line)
 
 
 def _attribute_quote_at(html: str, start: int) -> str | None:
@@ -545,18 +521,15 @@ def indent_html(rawcode: str, config: Config) -> str:
     # opened it, and the quote of a string a line left open.
     multiline_brackets: list[int] = []
     multiline_quote = ""
-    is_raw_first_line = False
-    in_raw_text_tag = False
-    is_block_raw = False
-
-    ignored_level = 0
-    # Trimmed blocktrans blocks opened inside the current ignored block.
-    open_trimmed_trans = 0
+    # The ignored block the line starts in, and how many of its kind are open
+    # inside it.
+    open_block: IgnoredBlockKind | None = None
+    open_block_depth = 0
+    in_open_block_comment = False
 
     template_block_stack: list[tuple[int, int | None, bool]] = []
-    # How many template blocks are open. The tags inside an ignored block
-    # are not counted, but the ones that open and close it are, as a pair.
-    # At zero an end tag closes nothing.
+    # How many template blocks are open, ignored ones aside. At zero an end
+    # tag closes nothing.
     open_template_blocks = 0
 
     open_html_indents: list[bool] = []
@@ -581,8 +554,9 @@ def indent_html(rawcode: str, config: Config) -> str:
             custom_html_pattern and custom_html_pattern.match(name)
         )
 
-    def format_html_attributes(value: str) -> str:
-        output: list[str] = []
+    def format_html_attributes(value: str, before: str = "") -> str:
+        """Spread the attributes of the tags in value, which follows before."""
+        output: list[str] = [before]
         previous_end = 0
         for token in tokenize_tags(value):
             if token.closing or token.declaration or not is_html_tag(token.name):
@@ -602,26 +576,24 @@ def indent_html(rawcode: str, config: Config) -> str:
         output.append(value[previous_end:])
         return "".join(output)
 
-    def format_raw_text_opening(line: str, start: int) -> str:
-        """Spread the attributes of a raw text element opening at start.
+    def format_ignored_block_opening(line: str, start: int) -> str:
+        """Spread the attributes of a line up to the ignored block at start.
 
-        Its body is left as written, but its opening tag is markup like any
-        other. Left alone, a long one stayed on one line while its body was
-        written on lines of its own, and was spread once the body was
-        joined to it, so formatting the script a second time changed it.
+        The body of a script or a style is left as written, but its opening
+        tag is markup like any other. Left alone, a long one stayed on one
+        line while its body was written on lines of its own, and was spread
+        once the body was joined to it, so formatting it again changed it.
         """
-        for token in tokenize_tags(line):
-            if token.start >= start:
-                break
-        else:
-            return line
+        token = next((token for token in tokenize_tags(line) if token.start >= start), None)
+        end = start
         if (
-            token.start != start
-            or token.closing
-            or token.name.lower() not in _RAW_TEXT_OPENINGS_SPREAD
+            token
+            and token.start == start
+            and not token.closing
+            and token.name.lower() in _RAW_TEXT_OPENINGS_SPREAD
         ):
-            return line
-        return format_html_attributes(line[: token.end]) + line[token.end :]
+            end = token.end
+        return format_html_attributes(line[:end]) + line[end:]
 
     @cache
     def starts_unclosed_html_tag(item: str) -> bool:
@@ -730,17 +702,25 @@ def indent_html(rawcode: str, config: Config) -> str:
         # As for any other tag, one inside a template tag written across lines
         # is part of its text, and spreading it would change that.
         in_template_text = markup_start < 0 or "<" in line[:markup_start]
-        ignored_block_opening_start_ = ignored_block_opening_start(config, line)
-        is_ignored_block_opening_ = ignored_block_opening_start_ >= 0
+        was_block_raw = open_block is not None
+        block_end = 0
+        if open_block:
+            block_end, open_block_depth, in_open_block_comment = open_block.end(
+                line, 0, open_block_depth, in_comment=in_open_block_comment
+            )
+        opening = ignored_block_opening(config, line, block_end) if block_end >= 0 else None
+        # What the line holds outside the blocks it ends and opens.
+        markup = line[block_end : opening.start if opening else None] if block_end >= 0 else ""
         # What a line has before the ignored block it opens, as the tag in
         # `{% if x %}<!-- a`, is laid out like any other line.
         ignored_block = ""
-        if not is_block_raw and line[: max(ignored_block_opening_start_, 0)].strip():
-            item = line[:ignored_block_opening_start_]
-            ignored_block = line[ignored_block_opening_start_:]
-            is_ignored_block_opening_ = False
-        is_safe_closing_tag_ = is_safe_closing_tag(config, item)
-        was_block_raw = is_block_raw
+        is_safe_closing_tag_ = block_end >= 0 and is_safe_closing_tag(
+            config, line[: opening.start] if opening else line
+        )
+        is_block_raw = was_block_raw and not is_safe_closing_tag_
+        if opening and not is_block_raw and line[: opening.start].strip():
+            item = line[: opening.start]
+            ignored_block = line[opening.start :]
         dedent_after = 0
         indent_level_before = indent_level
         opened_html = 0
@@ -750,24 +730,12 @@ def indent_html(rawcode: str, config: Config) -> str:
         closes_nothing_indented = False
         closed_a_template_block = False
 
-        if not is_block_raw and is_ignored_block_opening_:
-            is_raw_first_line = True
-
-        if is_ignored_block_opening_:
+        is_raw_first_line = opening is not None and not ignored_block and not is_block_raw
+        if is_raw_first_line:
             is_block_raw = True
-            ignored_level += 1
-
-        if is_raw_text_block_opening(config, item):
-            in_raw_text_tag = True
-
-        marker_is_shown_as_text = (
-            is_safe_closing_tag_ and in_raw_text_tag and not is_raw_text_block_closing(config, item)
-        )
-        if marker_is_shown_as_text:
-            is_safe_closing_tag_ = False
 
         if (
-            not is_block_raw
+            not (is_block_raw or was_block_raw)
             and ("{%" in item or "{{" in item)
             and not template_unindent_pattern.match(item.lstrip())
         ):
@@ -778,7 +746,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 if dedent_after:
                     del template_block_stack[-dedent_after:]
 
-        if not is_block_raw and "<" in item:
+        if not (is_block_raw or was_block_raw) and "<" in item:
             opened_html, unclosed_closes = scan_html_tags(item)
 
             if unclosed_closes:
@@ -788,11 +756,6 @@ def indent_html(rawcode: str, config: Config) -> str:
                     indented_closes += open_html_indents.pop()
                 closes_nothing_indented = bool(popped) and not indented_closes
                 html_dedent = max(unclosed_closes - opened_html, 0)
-
-        if is_safe_closing_tag_:
-            ignored_level = max(ignored_level - 1, 0)
-            if is_block_raw and ignored_level == 0:
-                is_block_raw = False
 
         set_leading_closes = set_depth_change = 0
         starts_in_set_string = False
@@ -816,15 +779,22 @@ def indent_html(rawcode: str, config: Config) -> str:
             del multiline_brackets[max(len(multiline_brackets) + lowest, 0) :]
             multiline_opened = depth_change - lowest
 
-        if (not is_block_raw and ignored_inline_start_pattern.search(item)) or (
-            not is_block_raw
-            and single_line_tag_pattern.search(_without_template_quotes(item.lstrip()))
-            and not starts_unclosed_html_tag(item)
-            and not template_unindent_pattern.match(item.lstrip())
-            and not tag_unindent_line_pattern.match(item.lstrip())
-            and not (
-                template_indent_pattern.match(item.lstrip())
-                and not template_unindent_pattern.search(item)
+        if was_block_raw and not is_block_raw:
+            tmp = (indent * indent_level) + item.lstrip() + "\n"
+
+        elif (
+            is_raw_first_line
+            or (not is_block_raw and ignored_inline_start_pattern.search(item))
+            or (
+                not is_block_raw
+                and single_line_tag_pattern.search(_without_template_quotes(item.lstrip()))
+                and not starts_unclosed_html_tag(item)
+                and not template_unindent_pattern.match(item.lstrip())
+                and not tag_unindent_line_pattern.match(item.lstrip())
+                and not (
+                    template_indent_pattern.match(item.lstrip())
+                    and not template_unindent_pattern.search(item)
+                )
             )
         ):
             tmp = (indent * indent_level) + formatted_item(item) + "\n"
@@ -1014,7 +984,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 template_block_stack.append((indent_level, None, True))
             indent_level += 1
 
-        elif is_raw_first_line or (is_safe_closing_tag_ and not is_block_raw):
+        elif is_safe_closing_tag_ and not is_block_raw:
             tmp = (indent * indent_level) + formatted_item(item) + "\n"
 
         elif is_block_raw or not item.strip():
@@ -1080,82 +1050,42 @@ def indent_html(rawcode: str, config: Config) -> str:
         if dedent_after:
             indent_level = max(indent_level - dedent_after, 0)
 
-        if is_ignored_block_opening_:
-            opening_tail = item[ignored_block_opening_start_:] + "\n"
-            if is_raw_first_line and not in_template_text and tmp.endswith(opening_tail):
-                tmp = format_raw_text_opening(tmp, len(tmp) - len(opening_tail))
-            is_block_raw = True
-            is_raw_first_line = False
-
-        elif ignored_block:
-            is_block_raw = True
-            ignored_level += 1
-            in_raw_text_tag = is_raw_text_block_opening(config, ignored_block)
+        if ignored_block:
             before = tmp.removesuffix("\n")
             tmp = before + ignored_block + "\n"
             if not in_template_text:
-                tmp = (
-                    format_raw_text_opening(tmp, len(before))
-                    if in_raw_text_tag
-                    else format_html_attributes(before) + ignored_block + "\n"
-                )
-
+                tmp = format_ignored_block_opening(tmp, len(before))
+        elif is_raw_first_line:
+            if not in_template_text:
+                tmp = format_ignored_block_opening(tmp, len(tmp) - len(tmp.lstrip()))
         elif not is_block_raw and not in_template_text:
-            tmp = format_html_attributes(tmp)
+            # What a line holds before the end of the block is still its text.
+            layout_start = len(tmp) - len(markup) - 1 if was_block_raw else 0
+            tmp = format_html_attributes(tmp[layout_start:], tmp[:layout_start])
 
-        # A trimmed blocktrans is formatted rather than left alone, so it
-        # opens no ignored block, but its endblocktrans looks like the close
-        # of one: inside a `{% filter %}` it ended the filter early. Each one
-        # opened in an ignored block claims the next endblocktrans there.
-        closing_item = ignored_block or item
-        if is_block_raw:
-            trimmed_trans_opens = len(_TRIMMED_TRANS_OPEN_PATTERN.findall(closing_item))
-            trans_closes = len(_TRANS_CLOSE_PATTERN.findall(closing_item))
-            claimed = min(trans_closes, open_trimmed_trans + trimmed_trans_opens)
-            open_trimmed_trans += trimmed_trans_opens - claimed
-            if claimed:
-                closing_item = _TRANS_CLOSE_PATTERN.sub("", closing_item, count=claimed)
+        if was_block_raw and block_end >= 0:
+            opened, closed = scan_html_tags(markup)
+            if closed:
+                kept = max(len(open_html_indents) - closed, 0)
+                indent_level = max(indent_level - sum(open_html_indents[kept:]), 0)
+                del open_html_indents[kept:]
+            open_html_indents.extend([False] * opened)
+            for change in template_block_changes(markup):
+                if change > 0:
+                    template_block_stack.append((indent_level, None, True))
+                    indent_level += 1
+                elif template_block_stack:
+                    indent_level = close_template_block(indent_level)
 
-        if (
-            not in_raw_text_tag or is_raw_text_block_closing(config, ignored_block or item)
-        ) and is_ignored_block_closing(config, closing_item):
-            in_raw_text_tag = False
-            if ignored_block or not is_safe_closing_tag_:
-                ignored_level = max(ignored_level - 1, 0)
-            # A line can close one block and open the next, as in `#}{# a`.
-            reopens = was_block_raw and is_ignored_block_opening_
-            if ignored_level == int(reopens):
-                if not reopens:
-                    is_block_raw = False
-                    open_trimmed_trans = 0
-                if was_block_raw and ("<" in item or "{" in item):
-                    tail = ""
-                    tail_end = ignored_block_opening_start_ if reopens else len(item)
-                    closing_pattern = config.ignored_block_closing_pattern
-                    if first_close := closing_pattern.search(item, 0, tail_end):
-                        # What precedes it is text. After it, a string in a
-                        # template tag, as in `{{ "?>" }}`, closes nothing.
-                        start = first_close.end()
-                        tail = item[start:tail_end]
-                        markup = item[:start] + _without_template_strings(tail)
-                        for close in closing_pattern.finditer(markup, start):
-                            tail = item[close.end() : tail_end]
-                    opened, closed = scan_html_tags(tail)
-                    if closed:
-                        kept = max(len(open_html_indents) - closed, 0)
-                        indent_level = max(indent_level - sum(open_html_indents[kept:]), 0)
-                        del open_html_indents[kept:]
-                    open_html_indents.extend([False] * opened)
-                    for change in template_block_changes(tail):
-                        if change > 0:
-                            template_block_stack.append((indent_level, None, True))
-                            indent_level += 1
-                        elif template_block_stack:
-                            indent_level = close_template_block(indent_level)
+        if opening:
+            open_block, open_block_depth = opening.kind, opening.depth
+            in_open_block_comment = opening.in_comment
+        elif block_end >= 0:
+            open_block = None
 
-        if "{" in item and not (was_block_raw and is_block_raw):
-            opened = 0 if was_block_raw else len(template_indent_pattern.findall(item))
-            closed = len(template_unindent_pattern.findall(item))
+        if "{" in markup:
+            opened = len(template_indent_pattern.findall(markup))
+            closed = len(template_unindent_pattern.findall(markup))
             open_template_blocks = max(open_template_blocks + opened - closed, 0)
 
         beautified_lines.append(tmp)

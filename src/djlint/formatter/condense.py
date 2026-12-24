@@ -105,8 +105,7 @@ def clean_whitespace(html: str, config: Config) -> str:
     def strip_space(config: Config, html: str, match: re.Match[str]) -> str:
         """Trim the whitespace on a line that is layout rather than content.
 
-        A line inside an ignored block keeps everything, unless it is a
-        closing tag safe to indent. One that starts inside a verbatim block
+        A line inside an ignored block keeps everything. One that starts inside a verbatim block
         but runs past its end, as in "  x  </pre> tail", opens with the
         block's own content rather than with indentation, so that
         whitespace stays; a block whose closing tag is safe to indent
@@ -115,9 +114,7 @@ def clean_whitespace(html: str, config: Config) -> str:
         opening tag, so only its leading indentation goes and the line can
         still be re-indented.
         """
-        if inside_ignored_block(config, html, match) and not is_safe_closing_tag(
-            config, match.group()
-        ):
+        if inside_ignored_block(config, html, match):
             return match.group()
 
         leading = ""

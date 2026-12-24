@@ -34,6 +34,11 @@ sources = [
     pytest.param("<p>\n" + "{% set a = 'a\n" * 400 + "</p>", id="lines each opening a set"),
     pytest.param("<p>\n" + "{{ f('a\n" * 400 + "</p>", id="lines each opening a call"),
     pytest.param("<p>\n" + "{% include 'a\n" * 2000 + "</p>", id="lines each opening an include"),
+    pytest.param("<p>" + "{% filter a %} " * 3000 + "</p>", id="filters"),
+    pytest.param(
+        "<p>" + "{% filter a %}{% filter b %}x{% endfilter %}\n" * 1000 + "</p>",
+        id="every other filter",
+    ),
     # `{%a%}` reads both as a template tag and as a braced run, and trying
     # the other reading of each made an opening tag never ended quadratic.
     pytest.param("<script " + "{%a%}" * 8000 + ">x", id="a script tag of tags never closed"),
