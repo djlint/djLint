@@ -1131,11 +1131,15 @@ def indent_html(rawcode: str, config: Config) -> str:
                 if was_block_raw and ("<" in item or "{" in item):
                     tail = ""
                     tail_end = ignored_block_opening_start_ if reopens else len(item)
-                    # A string in a template tag, as in `{{ "?>" }}`, closes nothing.
-                    for close in config.ignored_block_closing_pattern.finditer(
-                        _without_template_strings(item), 0, tail_end
-                    ):
-                        tail = item[close.end() : tail_end]
+                    closing_pattern = config.ignored_block_closing_pattern
+                    if first_close := closing_pattern.search(item, 0, tail_end):
+                        # What precedes it is text. After it, a string in a
+                        # template tag, as in `{{ "?>" }}`, closes nothing.
+                        start = first_close.end()
+                        tail = item[start:tail_end]
+                        markup = item[:start] + _without_template_strings(tail)
+                        for close in closing_pattern.finditer(markup, start):
+                            tail = item[close.end() : tail_end]
                     opened, closed = scan_html_tags(tail)
                     if closed:
                         kept = max(len(open_html_indents) - closed, 0)

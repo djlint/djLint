@@ -349,6 +349,44 @@ test_data = [
     ),
     pytest.param(
         (
+            "<div>\n"
+            "{% if a %}\n"
+            "{# one\n"
+            'two #}{% if b %}{{ "#}" }}{% endif %}\n'
+            "<p>x</p>\n"
+            "{% endif %}\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if a %}\n"
+            "        {# one\n"
+            'two #}{% if b %}{{ "#}" }}{% endif %}\n'
+            "        <p>x</p>\n"
+            "    {% endif %}\n"
+            "</div>\n"
+        ),
+        id="comment_end_in_a_string_closes_nothing",
+    ),
+    pytest.param(
+        ('<div>\n{% if a %}\n{# one\ntwo {{ " #}{% endif %} " }}\n<p>x</p>\n</div>\n'),
+        (
+            "<div>\n"
+            "    {% if a %}\n"
+            "        {# one\n"
+            'two {{ " #}{% endif %} " }}\n'
+            "    <p>x</p>\n"
+            "</div>\n"
+        ),
+        id="tag_text_in_a_comment_hides_no_end",
+    ),
+    pytest.param(
+        ('<section>\n<div>\n<pre>\n{{ " </pre></div> }}\n<p>x</p>\n</section>\n'),
+        ('<section>\n    <div>\n        <pre>\n{{ " </pre></div> }}\n    <p>x</p>\n</section>\n'),
+        id="unmatched_quote_in_a_pre_hides_no_end",
+    ),
+    pytest.param(
+        (
             "<style>@media print{#nav{display:none}}</style>\n"
             "<div>\n"
             '<script>var x="{#";</script>\n'
