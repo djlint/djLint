@@ -476,11 +476,12 @@ TEMPLATE_COMMENT: Final = (
     r"|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"
 )
 
-# A "{{ }}" tag read whole, its strings included. An escaped quote outside a
-# string opens none.
-TEMPLATE_EXPRESSION: Final = (
-    r"""\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!\}\}|\{\{).)*+\}\}"""
+# A "{{ }}" tag read whole, its strings included, and what follows its "{{". An
+# escaped quote outside a string opens none.
+TEMPLATE_EXPRESSION_REST: Final = (
+    r"""(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!\}\}|\{\{).)*+\}\}"""
 )
+TEMPLATE_EXPRESSION: Final = rf"\{{\{{{TEMPLATE_EXPRESSION_REST}"
 
 # A template tag read whole, its strings included, so neither a quote nor a
 # ">" written in one, as in "{{ "a > b" }}", is read as the html around it.
