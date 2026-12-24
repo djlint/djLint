@@ -125,10 +125,45 @@ def _inside_non_overlapping_span(
     return span_start <= match_start and match_end <= span_end
 
 
-def ignored_block_opening_start(config: Config, item: str) -> int:
-    """Where the line opens an ignored block it does not close, or -1."""
-    return _ignored_block_opening_start(
-        item, config.ignored_block_opening_pattern, config.ignored_blocks_inline_pattern
+@final
+class IgnoredBlockKind(NamedTuple):
+    """A kind of block djLint leaves alone."""
+
+    opening: re.Pattern[str]
+    closing: re.Pattern[str]
+    # Whether one inside another of its kind ends on its own.
+    nests: bool
+
+    def end(self, item: str, start: int, depth: int = 0) -> tuple[int, int]:
+        """Where the block ends in the line, or -1, and how many are open in it.
+
+        What it holds is text, so only its own end counts.
+        """
+        while closing := self.closing.search(item, start):
+            if self.nests:
+                depth += len(self.opening.findall(item, start, closing.start()))
+            if not depth:
+                return closing.end(), 0
+            depth -= 1
+            start = closing.end()
+        if self.nests:
+            depth += len(self.opening.findall(item, start))
+        return -1, depth
+
+
+@final
+class IgnoredBlockOpening(NamedTuple):
+    """Where a line opens an ignored block it does not end."""
+
+    start: int
+    kind: IgnoredBlockKind
+    depth: int
+
+
+def ignored_block_opening(config: Config, item: str, start: int = 0) -> IgnoredBlockOpening | None:
+    """Find the ignored block the line opens from start on and does not end."""
+    return _ignored_block_opening(
+        item, start, config.ignored_block_opening_pattern, config.ignored_block_kinds
     )
 
 
@@ -137,58 +172,31 @@ def ignored_block_opening_start(config: Config, item: str) -> int:
 # server builds on every change, finds the lines of the last, and an old
 # Config isn't held alive by them.
 @lru_cache(maxsize=_LINE_CACHE_SIZE)
-def _ignored_block_opening_start(
-    item: str, opening: re.Pattern[str], inline_blocks: re.Pattern[str], /
-) -> int:
-    """Where the line opens an ignored block it does not close, or -1.
-
-    An opening that is not part of a block closed on this line leaves a
-    block open, even when a self-contained one follows it, as in
-    `<pre>a<!--b-->`.
+def _ignored_block_opening(
+    item: str, start: int, opening: re.Pattern[str], kinds: tuple[IgnoredBlockKind, ...], /
+) -> IgnoredBlockOpening | None:
+    """Find the ignored block the line opens from start on and does not end.
 
     A line holding neither a `<` nor a `{` carries no markup and no
     template syntax, so it opens nothing, and ruling it out that way costs
     far less than asking the pattern.
     """
     if "<" not in item and "{" not in item:
-        return -1
+        return None
 
-    inline = None
-    for match in opening.finditer(item):
-        if inline is None:
-            inline = tuple(block.span() for block in inline_blocks.finditer(item))
-        if not _inside_non_overlapping_span(inline, match.start(), match.end()):
-            return match.start()
-    return -1
+    while match := opening.search(item, start):
+        for kind in kinds:
+            if opened := kind.opening.match(item, match.start()):
+                start, depth = kind.end(item, opened.end())
+                if start < 0:
+                    return IgnoredBlockOpening(match.start(), kind, depth)
+                break
+    return None
 
 
 def is_ignored_block_opening(config: Config, item: str) -> bool:
     """Whether the line opens an ignored block it does not close."""
-    return ignored_block_opening_start(config, item) >= 0
-
-
-def _past_inline_blocks(item: str, inline_blocks: re.Pattern[str], /) -> str:
-    """What is left of the line beyond every block it opens and closes.
-
-    A marker inside such a block belongs to it, so it leaves nothing open.
-    """
-    last_inline = _last_item(inline_blocks.finditer(item))
-    return item[last_inline.end() :] if last_inline else item
-
-
-@lru_cache(maxsize=_LINE_CACHE_SIZE)
-def _marker_past_inline_blocks(
-    item: str, inline_blocks: re.Pattern[str], marker: re.Pattern[str], /
-) -> bool:
-    """Whether a marker sits past every block the line opens and closes."""
-    return bool(marker.search(_past_inline_blocks(item, inline_blocks)))
-
-
-def is_raw_text_block_opening(config: Config, item: str) -> bool:
-    """Whether the line opens a raw text element it does not close."""
-    return _marker_past_inline_blocks(
-        item, config.raw_text_inline_imsx_pattern, config.raw_text_opening_pattern
-    )
+    return ignored_block_opening(config, item) is not None
 
 
 def inside_protected_trans_block(config: Config, html: str, match: re.Match[str]) -> bool:
@@ -223,50 +231,24 @@ def inside_protected_trans_block(config: Config, html: str, match: re.Match[str]
     return False
 
 
-def is_ignored_block_closing(config: Config, item: str) -> bool:
-    """Whether the line closes an ignored block opened on an earlier one."""
-    return _is_ignored_block_closing(
-        item,
-        config.ignored_inline_blocks_ix_pattern,
-        config.ignored_block_closing_anywhere_pattern,
-        config.ignored_block_closing_at_start_pattern,
+def is_safe_closing_tag(config: Config, item: str) -> bool:
+    """Whether the line closes an ignored block and can still be indented."""
+    return _is_safe_closing_tag(
+        item, config.safe_closing_block_pattern, config.safe_closing_tag_pattern
     )
 
 
 @lru_cache(maxsize=_LINE_CACHE_SIZE)
-def _is_ignored_block_closing(
-    item: str,
-    inline_blocks: re.Pattern[str],
-    anywhere: re.Pattern[str],
-    at_start: re.Pattern[str],
-    /,
+def _is_safe_closing_tag(
+    item: str, inline_blocks: re.Pattern[str], closing: re.Pattern[str], /
 ) -> bool:
-    """Whether the line closes an ignored block opened on an earlier one.
+    """Whether the line closes an ignored block and can still be indented.
 
-    The markers that only reach a match from where the rest of the line
-    starts are looked for on their own: alongside the others they cost the
-    whole search its literal prefilter, for a tenfold slowdown. Each of
-    them needs a `-->` or a `#}`, which is far cheaper to rule out than to
-    match.
+    A closing tag inside a block the line both opens and closes belongs to
+    that block.
     """
-    rest = _past_inline_blocks(item, inline_blocks)
-    if anywhere.search(rest):
-        return True
-    return ("-->" in rest or "#}" in rest) and bool(at_start.match(rest))
-
-
-def is_raw_text_block_closing(config: Config, item: str) -> bool:
-    """Whether the line closes a raw text element opened on an earlier one."""
-    return _marker_past_inline_blocks(
-        item, config.raw_text_inline_ix_pattern, config.raw_text_closing_pattern
-    )
-
-
-def is_safe_closing_tag(config: Config, item: str) -> bool:
-    """Whether the line closes an ignored block and can still be indented."""
-    return _marker_past_inline_blocks(
-        item, config.safe_closing_block_pattern, config.safe_closing_tag_pattern
-    )
+    last_inline = _last_item(inline_blocks.finditer(item))
+    return bool(closing.search(item, last_inline.end() if last_inline else 0))
 
 
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)

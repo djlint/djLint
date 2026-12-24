@@ -28,6 +28,7 @@ from djlint.helpers import (
     RE_FLAGS_ISX,
     RE_FLAGS_IX,
     YAML_FRONT_MATTER,
+    IgnoredBlockKind,
     compile_pattern,
     compile_rule_pattern,
     split_option_list,
@@ -1269,15 +1270,18 @@ _IGNORED_INLINE_BLOCKS_TAIL: Final = r"""
       <!--.*?-->
     | {\*.*?\*}
     | (?<!\{){\#(?!.*djlint:[ ]*(?:off|on)\b).*?\#}
+    # handlebars comments
+    | {{~?!--(?!\s*djlint\:\s*(?:off|on)).*?--~?}}
+    | {{~?!(?!--).*?}}
     | <\?php.*?\?>
     | <%(?!\w).*?%>
-    | {%[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?{%[ ]*endcomment[ ]*%}
-    | {%[ ]*filter\b(?:(?!%}).)*?%}.*?{%[ ]*endfilter[ ]*%}
+    | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?{%[-+]?[ ]*endcomment[ ]*[-+]?%}
+    | {%[-+]?[ ]*filter\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endfilter[ ]*[-+]?%}
     # liquid/shopify blocks whose bodies are json, css or js
     | {%[-+]?[ ]*(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
       .*?
       {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
-    | {%[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktrans(?:late)?[ ]*%}
+    | {%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans(?:late)?[ ]*[-+]?%}
 """
 
 
@@ -1322,16 +1326,19 @@ _IGNORED_BLOCKS_TAIL: Final = (
     # inline golang comments
     | {{-?\s*/\*(?!\s*djlint\:\s*(?:off|on)).*?\*/\s*-?}}
     | <!--.*?-->
+    # handlebars comments
+    | {{~?!--(?!\s*djlint\:\s*(?:off|on)).*?--~?}}
+    | {{~?!(?!--).*?}}
     | <\?php.*?\?>
     | <%(?!\w).*?%>
-    | {%[ ]*filter\b(?:(?!%}).)*?%}.*?{%[ ]*endfilter[ ]*%}
+    | {%[-+]?[ ]*filter\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endfilter[ ]*[-+]?%}
     # liquid/shopify blocks whose bodies are json, css or js
     | {%[-+]?[ ]*(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
       .*?
       {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
-    | {%[ ]*blocktranslate\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktranslate[ ]*%}
-    | {%[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktrans[ ]*%}
-    | {%[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?(?={%[ ]*endcomment[ ]*%})
+    | {%[-+]?[ ]*blocktranslate\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktranslate[ ]*[-+]?%}
+    | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
+    | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?(?={%[-+]?[ ]*endcomment[ ]*[-+]?%})
     |"""
     + YAML_FRONT_MATTER
 )
@@ -1387,126 +1394,65 @@ def _build_ignored_blocks(*, for_linting: bool) -> str:
 _IGNORED_BLOCKS: Final = _build_ignored_blocks(for_linting=False)
 _LINT_IGNORED_BLOCKS: Final = _build_ignored_blocks(for_linting=True)
 
-_RAW_TEXT_INLINE: Final = r"""
-    <(script|style|pre|textarea).*?</(?:\1)>
-"""
-_RAW_TEXT_OPENING_PATTERN: Final = compile_pattern(
-    r"""
-      <style
-    | <script
-    | <pre
-    | <textarea
-    """,
-    RE_FLAGS_IX,
+
+def _ignored_block_kind(opening: str, closing: str, /, *, nests: bool = False) -> IgnoredBlockKind:
+    return IgnoredBlockKind(
+        compile_pattern(opening, RE_FLAGS_IX), compile_pattern(closing, RE_FLAGS_IX), nests=nests
+    )
+
+
+# Each kind of block djLint leaves alone, with what opens it and what ends it.
+# The first that matches is the one: a djlint:off before the comment it is in.
+_IGNORED_BLOCK_KINDS: Final = (
+    *(
+        _ignored_block_kind(rf"<{tag}(?![-.:\w])", rf"</{tag}(?![-.:\w])")
+        for tag in ("script", "style", "pre", "textarea")
+    ),
+    _ignored_block_kind(r"<!--\s*djlint\:off\s*-->", r"<!--\s*djlint\:on\s*-->"),
+    _ignored_block_kind(r"<!--", r"-->"),
+    _ignored_block_kind(r"{\#\s*djlint\:\s*off\s*\#}", r"{\#\s*djlint\:\s*on\s*\#}"),
+    # "{{#" opens a handlebars section, not a comment
+    _ignored_block_kind(r"(?<!\{){\#(?!\s*djlint\:\s*on\b)", r"\#}"),
+    _ignored_block_kind(
+        r"{%\s*comment\s*%}\s*djlint\:off\s*{%\s*endcomment\s*%}",
+        r"{%\s*comment\s*%}\s*djlint\:on\s*{%\s*endcomment\s*%}",
+    ),
+    _ignored_block_kind(
+        r"{%[-+]?[ ]*comment\b(?!(?:(?!%}).)*?%}\s*djlint\:on\b)(?:(?!%}).)*?%}",
+        r"{%[-+]?[ ]*endcomment[ ]*[-+]?%}",
+    ),
+    _ignored_block_kind(r"{{!--\s*djlint\:off\s*--}}", r"{{!--\s*djlint\:on\s*--}}"),
+    _ignored_block_kind(
+        r"{{-?\s*/\*\s*djlint\:off\s*\*/\s*-?}}", r"{{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}}"
+    ),
+    _ignored_block_kind(r"{{-?\s*/\*(?!\s*djlint\:\s*on\b)", r"\*/\s*-?}}"),
+    _ignored_block_kind(r"{{~?!--(?!\s*djlint\:\s*on\b)", r"--~?}}"),
+    _ignored_block_kind(r"{{~?!(?!--)", r"}}"),
+    _ignored_block_kind(r"{\*", r"\*}"),
+    _ignored_block_kind(r"<\?php", r"\?>"),
+    _ignored_block_kind(r"<%(?!\w)", r"%>"),
+    _ignored_block_kind(
+        r"{%[-+]?[ ]*filter\b(?:(?!%}).)*?%}", r"{%[-+]?[ ]*endfilter\b(?:(?!%}).)*?%}", nests=True
+    ),
+    _ignored_block_kind(
+        r"{%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}",
+        r"{%[-+]?[ ]*endblocktrans(?:late)?\b(?:(?!%}).)*?%}",
+    ),
+    # liquid/shopify blocks whose bodies are json, css or js
+    *(
+        _ignored_block_kind(rf"{{%[-+]?[ ]*{tag}[ ]*[-+]?%}}", rf"{{%[-+]?[ ]*end{tag}[ ]*[-+]?%}}")
+        for tag in ("schema", "javascript", "stylesheet", "style")
+    ),
 )
-_RAW_TEXT_CLOSING_PATTERN: Final = compile_pattern(
-    r"""
-      </style
-    | </script
-    | </pre
-    | </textarea
-    """,
-    RE_FLAGS_IX,
-)
-_RAW_TEXT_INLINE_IMSX_PATTERN: Final = compile_pattern(_RAW_TEXT_INLINE, RE_FLAGS_IMSX)
-_RAW_TEXT_INLINE_IX_PATTERN: Final = compile_pattern(_RAW_TEXT_INLINE, RE_FLAGS_IX)
 _IGNORED_BLOCK_OPENING_PATTERN: Final = compile_pattern(
-    r"""
-      <style
-    | {\*
-    | <\?php
-    | <%(?!\w)
-    | <script
-    | <!--
-    | (?<!\{){\#(?!\s*djlint\:\s*(?:on|off))
-    | <pre
-    | <textarea
-    | {%[ ]*blocktrans(?:late)?(?:(?!%}|\btrimmed\b).)*?%}
-    | {%[-+]?[ ]*(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
-    | {%[ ]*filter\b(?:(?!%}).)*?%}
-    | {\#\s*djlint\:\s*off\s*\#}
-    | {%[ ]+?comment[ ]+?(?:(?!%}).)*?%}
-    | {{!--\s*djlint\:off\s*--}}
-    | {{-?\s*/\*\s*djlint\:off\s*\*/\s*-?}}
-    |"""
-    + SKIP_TEMPLATE_TAG,
+    "|".join(kind.opening.pattern for kind in _IGNORED_BLOCK_KINDS) + "|" + SKIP_TEMPLATE_TAG,
     RE_FLAGS_IX,
-)
-_IGNORED_BLOCK_CLOSING_BEFORE: Final = r"""
-      </style
-    | \*}
-    | \?>
-    | %>
-    | </script
-"""
-# a "-->" reachable without crossing the start of a raw text element.
-# Past one, markup is text: "<pre>&lt;!-- x -->" closes no comment.
-_IGNORED_BLOCK_CLOSING_AT_START: Final = r"""
-      (?:(?!<pre\b|<textarea\b).)*?-->
-    | (?:(?!{\#).)*?\#} # lines that have a #}, but not a {#
-"""
-# An endcomment written right after "djlint:off" closes nothing. That is
-# looked for behind the tag once it is found: looked for first, a lookbehind
-# of no fixed length was tried from every position of the line, each time
-# back to its start, which took quadratic time on a long one.
-_IGNORED_BLOCK_CLOSING_AFTER: Final = r"""
-      </pre
-    | </textarea
-    | {%[ ]*endfilter(?:(?!%}).)*?%}
-    | {\#\s*djlint\:\s*on\s*\#}
-    | {%[ ]+?endcomment[ ]+?%}(?<!djlint:off\s*?{%[ ]+endcomment[ ]+%})
-    | {{!--\s*djlint\:on\s*--}}
-    | {{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}}
-    | {%[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
-    | {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
-"""
-_IGNORED_BLOCK_CLOSING_PATTERN: Final = compile_pattern(
-    _IGNORED_BLOCK_CLOSING_BEFORE
-    + rf"| ^(?:{_IGNORED_BLOCK_CLOSING_AT_START})|"
-    + _IGNORED_BLOCK_CLOSING_AFTER,
-    RE_FLAGS_IX,
-)
-_IGNORED_BLOCK_CLOSING_AT_START_PATTERN: Final = compile_pattern(
-    _IGNORED_BLOCK_CLOSING_AT_START, RE_FLAGS_IX
-)
-_IGNORED_BLOCK_CLOSING_ANYWHERE_PATTERN: Final = compile_pattern(
-    _IGNORED_BLOCK_CLOSING_BEFORE + "|" + _IGNORED_BLOCK_CLOSING_AFTER, RE_FLAGS_IX
 )
 _IGNORED_BLOCKS_PATTERN: Final = compile_pattern(
     _IGNORED_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IMSX
 )
 _LINT_IGNORED_BLOCKS_PATTERN: Final = compile_pattern(
     _LINT_IGNORED_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IMSX
-)
-_IGNORED_BLOCKS_INLINE_PATTERN: Final = compile_pattern(
-    r"""
-      <(pre|textarea).*?</(\1)>
-    | <(script|style).*?(?=(\</(?:\3)>))
-    # html comment
-    | <!--\s*djlint\:off\s*-->.*?(?=<!--\s*djlint\:on\s*-->)
-    # django/jinja/nunjucks
-    | {\#\s*djlint\:\s*off\s*\#}.*?(?={\#\s*djlint\:\s*on\s*\#})
-    | {%\s*comment\s*%\}\s*djlint\:off\s*\{%\s*endcomment\s*%\}.*?(?={%\s*comment\s*%\}\s*djlint\:on\s*\{%\s*endcomment\s*%\})
-    # inline jinja comments; "{{#" opens a handlebars section, not a comment
-    | (?<!\{){\#(?!\s*djlint\:\s*(?:off|on)).*?\#}
-    # handlebars
-    | {{!--\s*djlint\:off\s*--}}.*?(?={{!--\s*djlint\:on\s*--}})
-    # golang
-    | {{-?\s*/\*\s*djlint\:off\s*\*/\s*-?}}.*?(?={{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}})
-    # inline golang comments
-    | {{-?\s*/\*(?!\s*djlint\:\s*(?:off|on)).*?\*/\s*-?}}
-    | <!--.*?-->
-    | <\?php.*?\?>
-    | <%(?!\w).*?%>
-    | {%[ ]*filter\b(?:(?!%}).)*?%}.*?{%[ ]*endfilter[ ]*%}
-    | {%[ ]*blocktranslate\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktranslate[ ]*%}
-    | {%[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktrans[ ]*%}
-    | {%[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?(?={%[ ]*endcomment[ ]*%})
-    |"""
-    + YAML_FRONT_MATTER
-    + "|"
-    + SKIP_TEMPLATE_TAG,
-    RE_FLAGS_IMSX,
 )
 _IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
     _IGNORED_INLINE_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IX
@@ -1568,30 +1514,29 @@ _IGNORED_RULE_PATTERNS: Final = tuple(
 )
 _IGNORED_TRANS_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
-      {%[ ]*blocktranslate?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktranslate?[ ]*%}
-    | {%[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[ ]*endblocktrans[ ]*%}
+      {%[-+]?[ ]*blocktranslate?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktranslate?[ ]*[-+]?%}
+    | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
     """,
     RE_FLAGS_ISX,
 )
 _TRANS_TRIMMED_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
-      {%[ ]*blocktranslate\b(?:(?!%}).)*?\btrimmed\b(?:(?!%}).)*?%}.*?{%[ ]*endblocktranslate[ ]*%}
-    | {%[ ]*blocktrans\b(?:(?!%}).)*?\btrimmed\b(?:(?!%}).)*?%}.*?{%[ ]*endblocktrans[ ]*%}
+      {%[-+]?[ ]*blocktranslate\b(?:(?!%}).)*?\btrimmed\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endblocktranslate[ ]*[-+]?%}
+    | {%[-+]?[ ]*blocktrans\b(?:(?!%}).)*?\btrimmed\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
     """,
     RE_FLAGS_ISX,
 )
 _IGNORED_TRANS_BLOCKS_CLOSING_PATTERN: Final = compile_pattern(
     r"""
-    {%[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
+    {%[-+]?[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
     """,
     RE_FLAGS_IX,
 )
 _SAFE_CLOSING_TAG_PATTERN: Final = compile_pattern(
     r"""
-      </script
-    | </style
+      </(?:script|style)(?![-.:\w])
     | {\#\s*djlint\:\s*on\s*\#}
-    | {%[ ]+?endcomment[ ]+?%}
+    | {%[-+]?[ ]*endcomment[ ]*[-+]?%}
     | {{!--\s*djlint\:on\s*--}}
     | {{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}}
     """,
@@ -1655,11 +1600,8 @@ class Config:
         "ignore_blocks",
         "ignore_case",
         "ignored_attributes",
-        "ignored_block_closing_anywhere_pattern",
-        "ignored_block_closing_at_start_pattern",
-        "ignored_block_closing_pattern",
+        "ignored_block_kinds",
         "ignored_block_opening_pattern",
-        "ignored_blocks_inline_pattern",
         "ignored_blocks_pattern",
         "ignored_inline_blocks",
         "ignored_inline_blocks_ix_pattern",
@@ -1700,10 +1642,6 @@ class Config:
         "project_root",
         "quiet",
         "quote_style",
-        "raw_text_closing_pattern",
-        "raw_text_inline_imsx_pattern",
-        "raw_text_inline_ix_pattern",
-        "raw_text_opening_pattern",
         "reformat",
         "require_pragma",
         "safe_closing_block_pattern",
@@ -2317,17 +2255,10 @@ class Config:
         self.format_attribute_js_json_object_pattern = _JS_JSON_OBJECT_PATTERN
         self.format_attribute_js_json_string_pattern = _JS_JSON_STRING_PATTERN
         self.format_attribute_js_json_property_pattern = _JS_JSON_PROPERTY_PATTERN
-        self.raw_text_opening_pattern = _RAW_TEXT_OPENING_PATTERN
-        self.raw_text_closing_pattern = _RAW_TEXT_CLOSING_PATTERN
-        self.raw_text_inline_imsx_pattern = _RAW_TEXT_INLINE_IMSX_PATTERN
-        self.raw_text_inline_ix_pattern = _RAW_TEXT_INLINE_IX_PATTERN
+        self.ignored_block_kinds = _IGNORED_BLOCK_KINDS
         self.ignored_block_opening_pattern = _IGNORED_BLOCK_OPENING_PATTERN
-        self.ignored_block_closing_pattern = _IGNORED_BLOCK_CLOSING_PATTERN
-        self.ignored_block_closing_at_start_pattern = _IGNORED_BLOCK_CLOSING_AT_START_PATTERN
-        self.ignored_block_closing_anywhere_pattern = _IGNORED_BLOCK_CLOSING_ANYWHERE_PATTERN
         self.ignored_blocks_pattern = _IGNORED_BLOCKS_PATTERN
         self.lint_ignored_blocks_pattern = _LINT_IGNORED_BLOCKS_PATTERN
-        self.ignored_blocks_inline_pattern = _IGNORED_BLOCKS_INLINE_PATTERN
         self.ignored_inline_blocks_ix_pattern = _IGNORED_INLINE_BLOCKS_IX_PATTERN
         self.lint_ignored_inline_blocks_ix_pattern = _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN
         self.ignored_linter_blocks_pattern = _IGNORED_LINTER_BLOCKS_PATTERN
