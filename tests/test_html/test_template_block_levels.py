@@ -225,6 +225,32 @@ b</pre> {{#tr}}
     ),
     pytest.param(
         """\
+<h3>
+    {% if a %}
+        b
+    {% else %}#{% endif %}
+</h3>
+""",
+        {"profile": "django"},
+        id="an else on the line of its end tag",
+    ),
+    pytest.param(
+        """\
+{% for a in b %}
+    <h3>
+        {% if c %}
+            {% if d %}
+                e
+            {% else %}#{% endif %}{% endif %}
+    </h3>
+{% endfor %}
+<p>f</p>
+""",
+        {"profile": "django"},
+        id="an else on the line of the end tags of two blocks",
+    ),
+    pytest.param(
+        """\
 {{#with (lookup a "}}") b="{{/with}}"}}
     c
 {{/with}}

@@ -746,6 +746,9 @@ def indent_html(rawcode: str, config: Config) -> str:
         if is_raw_first_line:
             is_block_raw = True
 
+        # A branch tag that starts the line belongs to this one, even if the line
+        # closes it, as `{% else %}b{% endif %}` does.
+        innermost_block = template_block_stack[-1] if template_block_stack else None
         closed_blocks = 0
         opened_blocks: list[int] = []
         if not (is_block_raw or was_block_raw) and "{" in item:
@@ -947,15 +950,14 @@ def indent_html(rawcode: str, config: Config) -> str:
                 tmp = (indent * indent_level) + formatted_item(item) + "\n"
 
         elif not is_block_raw and tag_unindent_line_pattern.match(item.lstrip()):
-            if template_block_stack:
-                block = template_block_stack[-1]
-                delta = indent_level - block.inner_level
-                if block.branch_delta is None:
-                    block.branch_delta = delta
-                elif block.branch_delta != delta:
-                    block.consistent = False
-                tmp = (indent * block.level) + formatted_item(item) + "\n"
-                indent_level = block.inner_level
+            if innermost_block:
+                delta = indent_level - innermost_block.inner_level
+                if innermost_block.branch_delta is None:
+                    innermost_block.branch_delta = delta
+                elif innermost_block.branch_delta != delta:
+                    innermost_block.consistent = False
+                tmp = (indent * innermost_block.level) + formatted_item(item) + "\n"
+                indent_level = innermost_block.inner_level
             else:
                 tmp = (indent * indent_level) + formatted_item(item) + "\n"
 
