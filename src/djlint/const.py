@@ -469,6 +469,12 @@ SKIP_TEMPLATE_TAG: Final = (
     r"|\{%(?:(?!%\}|\{[{%]).)*%\}(*SKIP)(*FAIL)"
 )
 
+# Each comment gives up at the next opener, which keeps a run of unclosed ones
+# linear.
+HANDLEBARS_COMMENT: Final = (
+    r"\{\{~?!--(?:(?!--~?\}\}|\{\{~?!--).)*+--~?\}\}|\{\{~?!(?!--)(?:(?!\}\}|\{\{~?!).)*+\}\}"
+)
+
 # A template tag read whole, its strings included, so neither a quote nor a
 # ">" written in one, as in "{{ "a > b" }}", is read as the html around it.
 # A closer in a string does not end it; a quote left open is a character, and
@@ -476,8 +482,7 @@ SKIP_TEMPLATE_TAG: Final = (
 # Each tag gives up at the next opener of its kind, which keeps a run of
 # unclosed ones linear. Free of spaces and "#", for verbose patterns.
 TEMPLATE_TAG_WHOLE: Final = (
-    r"""\{\{~?!--(?:(?!--~?\}\}|\{\{~?!--).)*+--~?\}\}"""
-    r"""|\{\{~?!(?!--)(?:(?!\}\}|\{\{~?!).)*+\}\}"""
+    rf"{HANDLEBARS_COMMENT}"
     r"""|\{\{-?\s*/\*(?:(?!\*/|\{\{-?\s*/\*).)*+\*/\s*-?\}\}"""
     r"""|\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}"""
     r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%\}|\{%).)*+%\}"""

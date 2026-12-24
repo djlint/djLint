@@ -270,7 +270,14 @@ handlebars_test_data = [
         id="unclosed_with_whitespace_control",
     ),
     pytest.param(("{{~#if a~}}\n    b\n{{~/if~}}\n"), ([]), id="closed_with_whitespace_control"),
-    pytest.param(("{{~!-- {{#if x}} --~}}\n"), ([]), id="block_tag_inside_whitespace_control"),
+    pytest.param(
+        ("{{~!-- {{#if x}} --~}}\n"), ([]), id="block_tag_inside_whitespace_control_comment"
+    ),
+    pytest.param(
+        ('{{~#with (lookup a "}}") b="{{~/if}}" c="\\"}}"}}{{~/with}}\n'),
+        ([]),
+        id="tags_in_strings",
+    ),
     pytest.param(("{{!-- {{#if x}} --}}\n"), ([]), id="block_tag_inside_comment"),
     pytest.param(("{{! {{#if x}} }}\n"), ([]), id="block_tag_inside_inline_comment"),
     pytest.param(("{{{{raw}}}}{{{{/raw}}}}\n"), ([]), id="raw_block"),
