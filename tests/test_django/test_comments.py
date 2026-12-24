@@ -202,6 +202,40 @@ test_data = [
         ),
         id="a_comment_ending_the_attributes_is_kept",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "    {% if a %}{# one\n"
+            "      two\n"
+            "    #}\n"
+            "    <p>x</p>\n"
+            "    {% endif %}{# three\n"
+            "    four #}\n"
+            "    <p>{{ y }}{# five\n"
+            "    six #}</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if a %}{# one\n"
+            "      two\n"
+            "    #}\n"
+            "        <p>x</p>\n"
+            "    {% endif %}{# three\n"
+            "    four #}\n"
+            "    <p>\n"
+            "        {{ y }}{# five\n"
+            "    six #}\n"
+            "    </p>\n"
+            "</div>\n"
+        ),
+        id="multiline_comment_after_a_tag_is_left_alone",
+    ),
+    pytest.param(
+        ("<div>\n    {% for a in b %}{# one\n    two #}<p>x</p>{% endfor %}\n</div>\n"),
+        ("<div>\n    {% for a in b %}{# one\n    two #}<p>x</p>{% endfor %}\n</div>\n"),
+        id="block_closed_on_the_last_line_of_a_comment",
+    ),
 ]
 
 

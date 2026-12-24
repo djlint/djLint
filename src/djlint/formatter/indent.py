@@ -707,6 +707,13 @@ def indent_html(rawcode: str, config: Config) -> str:
             opened = max(opened + change, 0)
         return opened > 0
 
+    def leaves_comment_open(text: str) -> bool:
+        """Tell whether a {# #} comment the text opens goes on past its end."""
+        if "{#" not in text or config.profile in {"handlebars", "golang"}:
+            return False
+        *_, last = _TEMPLATE_TAG_OR_COMMENT_PATTERN.findall(text)
+        return last.startswith("{#") and not last.endswith("#}")
+
     for line_index, item in enumerate(rawcode_flat_list):
         markup_start = markup_starts.get(line_index, 0)
         no_template_block_open = open_template_blocks == 0
@@ -1107,7 +1114,7 @@ def indent_html(rawcode: str, config: Config) -> str:
             if ignored_level == 0:
                 is_block_raw = False
                 open_trimmed_trans = 0
-                if was_block_raw and "<" in item:
+                if was_block_raw and ("<" in item or "{" in item):
                     tail = ""
                     for close in config.ignored_block_closing_pattern.finditer(item):
                         tail = item[close.end() :]
@@ -1117,6 +1124,18 @@ def indent_html(rawcode: str, config: Config) -> str:
                         indent_level = max(indent_level - sum(open_html_indents[kept:]), 0)
                         del open_html_indents[kept:]
                     open_html_indents.extend([False] * opened)
+                    for change in template_block_changes(tail):
+                        if change > 0:
+                            template_block_stack.append((indent_level, None, True))
+                            indent_level += 1
+                        elif template_block_stack:
+                            indent_level = close_template_block(indent_level)
+
+        # The opening pattern steps over template tags, so it misses a comment
+        # right after one, as in `{% if x %}{# a`.
+        if not is_block_raw and leaves_comment_open(item):
+            is_block_raw = True
+            ignored_level = 1
 
         if "{" in item and not (was_block_raw and is_block_raw):
             opened = 0 if was_block_raw else len(template_indent_pattern.findall(item))

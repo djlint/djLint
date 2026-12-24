@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter leaves the text of a multi-line `{# #}` comment alone when the comment starts right after a template tag, as in `{% if a %}{# note`. Before, it indented those lines again on every run, so `--check` never passed.
+- A template block that opens or closes on the last line of a comment, `<pre>` or another block left as it is, such as `</pre> {% endfor %}`, now counts for the indentation of what follows.
+
 ## [1.54.12] - 2026-12-23
 
 ### Bug fixes
