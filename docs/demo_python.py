@@ -125,6 +125,23 @@ def bundle(wheels: Iterable[str], worker: str, out: str) -> None:
         archive.writestr(zipfile.ZipInfo(name), minify(Path(worker).read_bytes()))
 
 
+def add_patterns(out: str) -> None:
+    """Add the patterns djLint has compiled here to the archive of the wheels.
+
+    Compiling them takes half the time djLint needs to start in the demo.
+    regex puts some of what it compiles to in another order each time, so
+    the same patterns give another archive in every build.
+    """
+    from djlint.patterns import _FILE, save_patterns  # noqa: PLC0415, PLC2701
+
+    # Pyodide turns it on, and djLint then saves nothing.
+    sys.dont_write_bytecode = False
+    save_patterns()
+    with zipfile.ZipFile(out, "a") as archive:
+        name = f"djlint/__pycache__/{_FILE.name}"
+        archive.writestr(zipfile.ZipInfo(name), _FILE.read_bytes())
+
+
 def _module(path: PurePosixPath) -> str:
     parts = path.with_suffix("").parts
     return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)

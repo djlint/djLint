@@ -88,12 +88,13 @@ const pyodide = await loadPyodide();
 // What Pyodide loads to start, before anything else adds to it.
 const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
+const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
 pyodide.FS.writeFile(
-  `${pyodide.runPython("import site; site.getsitepackages()[0]")}/minify_python.py`,
+  `${sitePackages}/minify_python.py`,
   readFileSync(path.join(REPO, "npm/minify_python.py")),
 );
 pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
-const WORKER = "/demo_worker.py";
+const WORKER = `${sitePackages}/demo_worker.py`;
 pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
 
 // The checkout is copied rather than mounted, so the build reads no
@@ -191,6 +192,12 @@ const wheels = await Promise.all(
   }),
 );
 pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "${WORKER}", "/packages.zip")`);
+// The archive's name leaves the patterns out: they come out in another order in every build, and
+// the ones a browser already has work just as well.
+const packagesHash = sha256(pyodide.FS.readFile("/packages.zip"));
+const demoCheck = readFileSync(path.join(DOCS, "demo_check.py"), "utf8");
+pyodide.runPython(demoCheck);
+pyodide.runPython('add_patterns("/packages.zip")');
 
 // The standard library of the npm package's Pyodide, cut down.
 const kept = /** @type {string[]} */ (
@@ -210,15 +217,16 @@ for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm"]) {
  * Writes an archive into public/static/py/, named after its content.
  * @param {string} file - The archive, in the Pyodide above.
  * @param {string} name - Its name, which the hash goes after.
+ * @param {string} [hash] - The hash, if not of the whole archive.
  * @returns {string} Where it went.
  */
-function publish(file, name) {
+function publish(file, name, hash) {
   const data = pyodide.FS.readFile(file);
-  const published = path.join(OUT, `${name}.${sha256(data).slice(0, 16)}.zip`);
+  const published = path.join(OUT, `${name}.${(hash ?? sha256(data)).slice(0, 16)}.zip`);
   writeFileSync(published, data);
   return published;
 }
-const packagesPath = publish("/packages.zip", "packages");
+const packagesPath = publish("/packages.zip", "packages", packagesHash);
 const stdlibPath = publish("/stdlib.zip", "python_stdlib");
 
 // What the demo does, on what the site serves.
@@ -227,13 +235,15 @@ const check = await loadPyodide({
   lockFileContents: { info, packages: {} },
   stdLibURL: stdlibPath,
 });
-const sitePackages = String(check.runPython("import site; site.getsitepackages()[0]"));
 // A Uint8Array: Pyodide takes no Node Buffer.
 check.unpackArchive(new Uint8Array(readFileSync(packagesPath)), "zip", {
   extractDir: sitePackages,
 });
 check.runPython("import importlib; importlib.invalidate_caches()");
-check.runPython(readFileSync(path.join(DOCS, "demo_check.py"), "utf8"));
+check.runPython(demoCheck);
+if (check.runPython("from djlint.patterns import _unsaved; len(_unsaved)") !== 0) {
+  throw new Error("the demo compiled patterns that its archive should come with");
+}
 
 // What the page needs to know.
 const [, djlintVersion] = path.posix.basename(wheelPath).split("-");
