@@ -96,6 +96,11 @@ _MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(r"(?:\{\{|\{%)(?:(?!\}\}|%\
 _MULTILINE_TAG_CLOSE_PATTERN: Final = compile_pattern(r"^(?:(?!\{\{|\{%).)*?(?:\}\}|%\})")
 _LEADING_CLOSE_BRACKET_PATTERN: Final = compile_pattern(r"[ ]*[)\]}]")
 _TEXTAREA_CLOSE_PATTERN: Final = compile_pattern(r"^\s*</textarea\b", RE_FLAGS_IX)
+# A string without its closing quote runs to the end of the tag, which keeps a
+# tag full of escaped quotes to one pass.
+_TAG_STRING_OR_REST_PATTERN: Final = compile_pattern(
+    r"\"(?:\\.|[^\"\\])*+(?:\"|$)|'(?:\\.|[^'\\])*+(?:'|$)"
+)
 _LINE_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{\{(?:(?!\}\}|\{\{).)*\}\}|\{%(?:(?!%\}|\{%).)*%\}|\$\{[^{}]*\}"
 )
@@ -161,10 +166,13 @@ def _without_template_quotes(line: str) -> str:
 
 def _without_template_strings(line: str) -> str:
     """The line with the strings inside its template tags blanked out."""
-    return _LINE_TEMPLATE_TAG_PATTERN.sub(
-        lambda tag: _TAG_STRING_PATTERN.sub(lambda string: " " * len(string.group()), tag.group()),
-        line,
-    )
+
+    def blank_strings(tag: re.Match[str]) -> str:
+        return _TAG_STRING_OR_REST_PATTERN.sub(
+            lambda string: " " * len(string.group()), tag.group()
+        )
+
+    return _LINE_TEMPLATE_TAG_PATTERN.sub(blank_strings, line)
 
 
 def _attribute_quote_at(html: str, start: int) -> str | None:
