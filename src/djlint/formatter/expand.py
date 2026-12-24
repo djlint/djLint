@@ -27,13 +27,13 @@ from djlint.helpers import (
     RE_FLAGS_IX,
     RE_FLAGS_MX,
     breaks_an_ignored_block,
-    compile_pattern,
     ends_inside_html_attribute,
     inside_html_attribute,
     inside_ignored_block,
     inside_template_block,
     mask_raw_text_bodies,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -102,8 +102,8 @@ def _open_close_template_tag_patterns(tag_name: str) -> tuple[re.Pattern[str], r
     tag = re.escape(tag_name)
     end_tag = re.escape(_TEMPLATE_START_TAG_END_NAMES.get(tag_name, f"end{tag_name}"))
     return (
-        re.compile(rf"{{%[-+]?\s*{tag}\b(?:(?!%}}).)*?%}}", RE_FLAGS_IX),
-        re.compile(rf"{{%[-+]?\s*{end_tag}\b(?:(?!%}}).)*?%}}", RE_FLAGS_IX),
+        compile_pattern(rf"{{%[-+]?\s*{tag}\b(?:(?!%}}).)*?%}}", RE_FLAGS_IX),
+        compile_pattern(rf"{{%[-+]?\s*{end_tag}\b(?:(?!%}}).)*?%}}", RE_FLAGS_IX),
     )
 
 
@@ -171,12 +171,13 @@ def _sub_tags(pattern: str, repl: Callable[[re.Match[str]], str], html: str) -> 
     starts are hidden from the pattern, which keeps the length of the html,
     and the text after the last ">" is put back as it was.
     """
+    compiled = compile_pattern(pattern, RE_FLAGS_IX)
     end = html.rfind(">") + 1
     tail = html[end:]
     if "<" not in tail:
-        return re.sub(pattern, repl, html, flags=RE_FLAGS_IX)
+        return compiled.sub(repl, html)
 
-    substituted = re.sub(pattern, repl, html[:end] + tail.replace("<", "\x00"), flags=RE_FLAGS_IX)
+    substituted = compiled.sub(repl, html[:end] + tail.replace("<", "\x00"))
     return substituted[: len(substituted) - len(tail)] + tail
 
 
@@ -549,22 +550,18 @@ def expand_html(html: str, config: Config) -> str:
 
     # A tag left open ends at the next opener, or each of a run of unclosed
     # ones is read to the end of the file.
-    html = re.sub(
+    html = compile_pattern(
         break_char
         + r"\K((?:{%|{{\#)[ ]*?(?:"
         + config.break_template_tags
         + r")(?:(?!\{[{%])[^}])+?[%}]})",
-        break_before_template_tag,
-        html,
-        flags=RE_FLAGS_IMX,
-    )
+        RE_FLAGS_IMX,
+    ).sub(break_before_template_tag, html)
 
-    html = re.sub(
+    html = compile_pattern(
         rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])+?[%}}]}})(?=[^\n])",
-        break_after_template_tag,
-        html,
-        flags=RE_FLAGS_IMX,
-    )
+        RE_FLAGS_IMX,
+    ).sub(break_after_template_tag, html)
 
     if protected_lines:
         html = re.sub(

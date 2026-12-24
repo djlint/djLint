@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 from djlint.helpers import (
     RE_FLAGS_IS,
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     overlaps_ignored_block,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Any, Final

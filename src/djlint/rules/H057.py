@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.helpers import (
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     mask_raw_text_bodies,
@@ -39,6 +38,7 @@ from djlint.helpers import (
     tokenize_markup,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence

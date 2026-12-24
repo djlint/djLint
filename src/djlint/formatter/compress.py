@@ -20,9 +20,9 @@ from djlint.helpers import (
     RE_FLAGS_IS,
     RE_FLAGS_ISX,
     child_of_unformatted_block,
-    compile_pattern,
     mask_raw_text_bodies,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final

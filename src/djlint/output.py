@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from click import echo, style
 
-from djlint.helpers import compile_pattern
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence

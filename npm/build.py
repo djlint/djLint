@@ -416,6 +416,25 @@ def _requirements() -> dict[str, str]:
     return {entry.partition("==")[0]: entry for entry in entries}
 
 
+def _saved_patterns() -> Path:
+    # One file serves every platform, but for the one with another byte order,
+    # where djLint finds that it can't use it and makes its own.
+    path = _ROOT / f"src/djlint/__pycache__/patterns.{sys.implementation.cache_tag}.bin"
+    # A file that is there already keeps its patterns, the ones of old code too.
+    path.unlink(missing_ok=True)
+    _run(
+        os.environ.get("UV", "uv"),
+        "run",
+        "--isolated",
+        "--frozen",
+        "--no-default-groups",
+        "--python",
+        sys.executable,
+        "npm/save_patterns.py",
+    )
+    return path
+
+
 def _install_locked(site: Path, tag: str, requirements: Iterable[str]) -> None:
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "requirements.txt"
@@ -462,6 +481,7 @@ def _build_platform(
     python_version: str,
     hashes: dict[str, str],
     licenses: dict[str, bytes],
+    patterns: Path,
 ) -> Path:
     platform = PLATFORMS[name]
     system, cpu, *libc = name.split("-")
@@ -502,6 +522,7 @@ def _build_platform(
     ):
         msg = f"some of Python's modules for {name} did not compile"
         raise RuntimeError(msg)
+    shutil.copy(patterns, site / "djlint/__pycache__")
     (python / "licenses").mkdir()
     for license_name, text in licenses.items():
         (python / "licenses" / license_name).write_bytes(text)
@@ -590,6 +611,7 @@ def main(wheels: Path, platforms: list[str]) -> None:
     python_version, hashes = _python_archives()
     licenses = _licenses()
     requirements = _requirements()
+    patterns = _saved_patterns()
     packed = [_build_launcher(version)]
     packed.extend(
         _build_platform(
@@ -600,6 +622,7 @@ def main(wheels: Path, platforms: list[str]) -> None:
             python_version=python_version,
             hashes=hashes,
             licenses=licenses,
+            patterns=patterns,
         )
         for name in platforms
     )

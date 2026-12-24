@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.formatter.tokenizer import tokenize_tags
-from djlint.helpers import RE_FLAGS_IMS, RE_FLAGS_MX, compile_pattern
+from djlint.helpers import RE_FLAGS_IMS, RE_FLAGS_MX
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Callable

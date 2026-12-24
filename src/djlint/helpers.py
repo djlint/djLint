@@ -14,6 +14,7 @@ import regex as re
 
 from djlint.const import TAG_ATTRIBUTES
 from djlint.formatter.tokenizer import tokenize_tags
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple
@@ -41,48 +42,6 @@ RE_FLAGS_IMS: Final = re.I | re.M | re.S
 RE_FLAGS_IMX: Final = re.I | re.M | re.X
 RE_FLAGS_ISX: Final = re.I | re.S | re.X
 RE_FLAGS_IMSX: Final = re.I | re.M | re.S | re.X
-
-
-def _supports_cache_pattern() -> bool:
-    r"""Whether the installed ``regex`` accepts ``compile(cache_pattern=...)``.
-
-    The parameter landed in regex 2022.6.2. Before that, ``compile`` read an
-    unrecognized keyword as a named list for ``\L<name>`` and raised
-    ``ValueError`` for the ones no pattern asked for.
-    """
-    try:
-        re.compile(r"", cache_pattern=False)
-    except (TypeError, ValueError):
-        return False
-    return True
-
-
-_CACHE_PATTERN_SUPPORTED: Final = _supports_cache_pattern()
-
-
-def compile_pattern(pattern: str, flags: int = 0, /) -> re.Pattern[str]:
-    """Compile a pattern without filing it in regex's pattern cache.
-
-    Everything compiled through here is already held by the name it is bound
-    to, so a second reference in the cache buys nothing and costs a slot that
-    a pattern assembled per run, out of a config, would otherwise get. On a
-    regex too old for ``cache_pattern`` the pattern is cached as usual; only
-    the tuning is lost, never the behavior.
-    """
-    if _CACHE_PATTERN_SUPPORTED:
-        return re.compile(pattern, flags, cache_pattern=False)
-    return re.compile(pattern, flags)
-
-
-@lru_cache(maxsize=256)
-def compile_rule_pattern(pattern: str, flags: int, /) -> re.Pattern[str]:
-    """Compile a pattern of a linter rule once per process.
-
-    Every Config compiles the rules again, and the language server builds
-    one on every change. Their own cache keeps them out of regex's, where
-    the patterns assembled per document would push them out.
-    """
-    return compile_pattern(pattern, flags)
 
 
 _SPAN_CACHE_SIZE: Final = 1
@@ -307,7 +266,7 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
 
     template_tags = rf"(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
 
-    return (re.sub(template_tags, replace, html, flags=RE_FLAGS_ISX), replacements)
+    return (compile_pattern(template_tags, RE_FLAGS_ISX).sub(replace, html), replacements)
 
 
 def restore_template_tags(html: str, replacements: list[tuple[str, str]]) -> str:

@@ -28,8 +28,8 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import SKIP_TEMPLATE_TAG
-from djlint.helpers import compile_pattern
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Any, Final

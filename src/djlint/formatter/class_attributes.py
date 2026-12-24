@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_TAG_WHOLE
-from djlint.helpers import compile_pattern, mask_raw_text_bodies
+from djlint.helpers import mask_raw_text_bodies
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

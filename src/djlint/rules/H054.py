@@ -25,13 +25,13 @@ import regex as re
 
 from djlint.const import HTML_VOID_ELEMENTS
 from djlint.helpers import (
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     overlaps_ignored_block,
     tokenize_markup,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence

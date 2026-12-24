@@ -34,13 +34,13 @@ from djlint.helpers import (
     RE_FLAGS_IMX,
     RE_FLAGS_IS,
     RE_FLAGS_IX,
-    compile_pattern,
     ignored_block_opening,
     inside_html_attribute,
     inside_ignored_block,
     inside_ignored_linter_block,
     is_safe_closing_tag,
 )
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple
@@ -302,8 +302,8 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
     slt_html = config.indent_html_tags
     always_self_closing_html = config.always_self_closing_html_tags
     slt_template = config.single_line_template_tags
-    ignored_inline_start_pattern = re.compile(
-        rf"^\s*?(?:{config.ignored_inline_blocks})", flags=RE_FLAGS_IMX
+    ignored_inline_start_pattern = compile_pattern(
+        rf"^\s*?(?:{config.ignored_inline_blocks})", RE_FLAGS_IMX
     )
     golang_slt = (
         r"(?:\{\{-?[ ]*?(?:if|range|with|block|define)\b(?:(?!\}\}).)*?\}\})"
@@ -311,7 +311,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
         if config.profile == "golang"
         else r"(?!x)x"
     )
-    single_line_tag_pattern = re.compile(
+    single_line_tag_pattern = compile_pattern(
         rf"""^(?:[^<\s].*?)? # start of a line, optionally with some text
                     (?:
                         <({slt_html})(?:(?:>|\b[^>]+?>)(?:.*?)(?:</(?:\1)>)|\b(?:[^>"']|"[^"]*"|'[^']*')*?\/>) # <span stuff-or-not>stuff</span> or <img stuff /> >>> match 1
@@ -334,31 +334,27 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
                     # but try every way to split one that fails.
                     [^<]*?$ # with no other tags following until end of line
                 """,
-        flags=RE_FLAGS_IMX,
+        RE_FLAGS_IMX,
     )
-    tag_unindent_pattern = re.compile(config.tag_unindent, RE_FLAGS_IMX)
-    inline_slt_no_attrs_end_pattern = re.compile(
-        rf"(<({slt_html})>)(.*?)(</(\2)>[^<]*?$)", flags=RE_FLAGS_IMX
+    tag_unindent_pattern = compile_pattern(config.tag_unindent, RE_FLAGS_IMX)
+    inline_slt_no_attrs_end_pattern = compile_pattern(
+        rf"(<({slt_html})>)(.*?)(</(\2)>[^<]*?$)", RE_FLAGS_IMX
     )
-    inline_slt_no_attrs_pattern = re.compile(
-        rf"(^<({slt_html})>)(.*?)(</(\2)>)", flags=RE_FLAGS_IMX
+    inline_slt_no_attrs_pattern = compile_pattern(rf"(^<({slt_html})>)(.*?)(</(\2)>)", RE_FLAGS_IMX)
+    inline_slt_attrs_pattern = compile_pattern(
+        rf"(^<({slt_html})\b[^>]+?>)(.*?)(</(\2)>)", RE_FLAGS_IMX
     )
-    inline_slt_attrs_pattern = re.compile(
-        rf"(^<({slt_html})\b[^>]+?>)(.*?)(</(\2)>)", flags=RE_FLAGS_IMX
-    )
-    tag_unindent_line_pattern = re.compile(r"^" + str(config.tag_unindent_line), flags=RE_FLAGS_IMX)
-    tag_indent_pattern = re.compile(r"^(?:" + str(config.tag_indent) + r")", flags=RE_FLAGS_IMX)
+    tag_unindent_line_pattern = compile_pattern(r"^" + str(config.tag_unindent_line), RE_FLAGS_IMX)
+    tag_indent_pattern = compile_pattern(r"^(?:" + str(config.tag_indent) + r")", RE_FLAGS_IMX)
     custom_html_pattern = (
-        re.compile(rf"^(?:{config.custom_html})$", flags=RE_FLAGS_IX)
-        if config.custom_html
-        else None
+        compile_pattern(rf"^(?:{config.custom_html})$", RE_FLAGS_IX) if config.custom_html else None
     )
-    template_start_pattern = re.compile(
-        r"(?:\{\{\#|\{%[-+]?)[ ]*?" + str(config.start_template_tags), flags=RE_FLAGS_IMX
+    template_start_pattern = compile_pattern(
+        r"(?:\{\{\#|\{%[-+]?)[ ]*?" + str(config.start_template_tags), RE_FLAGS_IMX
     )
-    prefixed_template_tag_indent_pattern = re.compile(
+    prefixed_template_tag_indent_pattern = compile_pattern(
         r"^[^\S\n]*[\(\[](?:(?:\{\{\#|\{%[-+]?)[ ]*?" + str(config.start_template_tags) + r")",
-        flags=RE_FLAGS_IMX,
+        RE_FLAGS_IMX,
     )
 
     return _IndentPatterns(

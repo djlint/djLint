@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, final
 
 from click import echo, style
 
-from djlint.helpers import compile_pattern
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple

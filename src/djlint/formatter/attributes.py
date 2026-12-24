@@ -5,8 +5,6 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-import regex as re
-
 from djlint.const import HTML_LOWERCASE_ATTRIBUTE_NAMES, QUOTED_ATTRIBUTE_VALUE
 from djlint.formatter.class_attributes import (
     CLASS_ATTRIBUTE_NEWLINE,
@@ -16,10 +14,13 @@ from djlint.formatter.class_attributes import (
     split_css_list,
     split_outside_template_tags,
 )
-from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block, compile_pattern
+from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final
+
+    import regex as re
 
     from djlint.formatter.tokenizer import TagToken
     from djlint.settings import Config
@@ -330,22 +331,18 @@ def format_template_tags(config: Config, attributes: str, spacing: int) -> str:
 
         return f"{match.group(1)}\n{body}"
 
-    attributes = re.sub(
+    attributes = compile_pattern(
         config.break_before
         + r"[ \t]\K((?:{%|{{\#)[ ]*?(?:"
         + config.break_template_tags
         + ")[^}]+?[%|}]})",
-        add_break_before,
-        attributes,
-        flags=RE_FLAGS_IMX,
-    )
+        RE_FLAGS_IMX,
+    ).sub(add_break_before, attributes)
 
-    attributes = re.sub(
+    attributes = compile_pattern(
         r"((?:{%|{{\#)[ ]*?(?:" + config.break_template_tags + ")[^}]+?[%|}]})(?=[ \t])([^\n]+)$",
-        add_break_after,
-        attributes,
-        flags=RE_FLAGS_IMX,
-    )
+        RE_FLAGS_IMX,
+    ).sub(add_break_after, attributes)
     return add_indentation(config, attributes, spacing)
 
 
