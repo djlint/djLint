@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING
 
 from djlint.const import HTML_VOID_ELEMENTS
 from djlint.helpers import (
-    branch_context,
-    branched_blocks,
+    branch_contexts,
     child_of_unformatted_block,
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -53,14 +52,7 @@ def run(
     orphan_tags: list[TagToken] = []
     p_child_tags: list[TagToken] = []
     matched_closes: list[TagToken] = []
-    blocks = branched_blocks(html)
-    branch_contexts: dict[int, dict[int, int]] = {}
-
-    def context(token: TagToken) -> dict[int, int]:
-        cached = branch_contexts.get(token.start)
-        if cached is None:
-            cached = branch_contexts[token.start] = branch_context(blocks, token.start)
-        return cached
+    context_at = branch_contexts(html)
 
     for token in tokenize_markup(html):
         tag_name = token.name.lower()
@@ -81,14 +73,16 @@ def run(
         ):
             continue
 
+        # Outside of every branch it is empty, and no tag is in a sibling one.
+        context = context_at(token.start)
         if not token.closing:
             if tag_name in P_LIST_CHILD_TAGS:
                 for tag in open_tags:
                     if tag.name.lower() == "p":
                         p_child_tags.append(token)
                         break
-            if any(
-                tag.name.lower() == tag_name and mutually_exclusive(context(tag), context(token))
+            if context and any(
+                tag.name.lower() == tag_name and mutually_exclusive(context_at(tag.start), context)
                 for tag in open_tags
             ):
                 continue
@@ -97,10 +91,9 @@ def run(
             for i, tag in enumerate(open_tags):
                 if tag.name.lower() != tag_name:
                     continue
-                close_context = context(token)
                 still_open: list[TagToken] = []
                 for crossed in open_tags[:i]:
-                    if context(crossed) == close_context:
+                    if context_at(crossed.start) == context:
                         orphan_tags.append(crossed)
                     else:
                         still_open.append(crossed)
@@ -108,10 +101,9 @@ def run(
                 matched_closes.append(token)
                 break
             else:
-                close_context = context(token)
-                for j, matched in enumerate(matched_closes):
+                for j, matched in enumerate(matched_closes if context else ()):
                     if matched.name.lower() == tag_name and mutually_exclusive(
-                        context(matched), close_context
+                        context_at(matched.start), context
                     ):
                         matched_closes[j] = token
                         break

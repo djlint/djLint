@@ -62,6 +62,17 @@ def test_format(source: str) -> None:
     assert time.perf_counter() - started < 5
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param("<li>a\n" * 8000, id="elements never closed"),
+        pytest.param("{% if a %}<b>x</b>{% endif %}\n" * 12000, id="elements in branches"),
+    ],
+)
+def test_lint_pairs_tags_in_linear_time(source: str) -> None:
+    test_lint(source)
+
+
 def test_a_closing_tag_runs_to_its_gt() -> None:
     """As browsers read it, the "<p" after `</p` is junk inside the closing tag.
 

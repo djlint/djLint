@@ -25,7 +25,6 @@ from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
     RE_FLAGS_IMX,
     RE_FLAGS_IX,
-    RE_FLAGS_MX,
     breaks_an_ignored_block,
     compile_pattern,
     ends_inside_html_attribute,
@@ -129,6 +128,29 @@ def _template_start_tag_name(tag: str) -> str | None:
 def _is_closing_template_tag(tag: str) -> bool:
     tag_name_match = _TEMPLATE_TAG_NAME_PATTERN.match(tag)
     return bool(tag_name_match and tag_name_match.group(1).lower().startswith("end"))
+
+
+_TAG_END_CLUE_PATTERN: Final = compile_pattern(r"\{(?=\{)|[%\#}>]")
+
+
+def _tag_ends(html: str) -> tuple[int, ...]:
+    """Every ">" that no template tag can hold, so none of them is inside an html tag."""
+    ends: list[int] = []
+    in_statement = in_comment = in_expression = False
+    for match in _TAG_END_CLUE_PATTERN.finditer(html):
+        character = match.group()
+        if character == ">":
+            if not (in_statement or in_comment or in_expression):
+                ends.append(match.start())
+        elif character == "{":
+            in_expression = True
+        elif character == "}":
+            in_expression = False
+        elif character == "%":
+            in_statement = html[match.start() - 1 : match.start()] == "{"
+        else:
+            in_comment = html[match.start() - 1 : match.start()] == "{"
+    return tuple(ends)
 
 
 _ELEMENTS_THAT_RENDER_NOTHING: Final = frozenset(("script", "style"))
@@ -501,6 +523,13 @@ def expand_html(html: str, config: Config) -> str:
         rf"</(?:{html_tags})\b(?:{_CLOSING_TAG_PART})*+>|<(?:{html_tags})\b(?:{_ATTRIBUTE_PART})*+>"
     )
 
+    tag_ends = cache(_tag_ends)
+    open_html_tag_pattern = compile_pattern(
+        rf"<(?:{config.indent_html_tags})\b"
+        r"(?:\"[^\">]*\"|'[^'>]*'|{{[^}]*}}|{%[^%]*%}|{\#[^\#]*\#}|[^>{}])*?\Z",
+        re.X,
+    )
+
     def should_i_move_template_tag(out_format: str, match: re.Match[str]) -> str:
         """Break against a template tag unless it belongs where it is.
 
@@ -518,16 +547,10 @@ def expand_html(html: str, config: Config) -> str:
         if should_preserve_template_body(out_format, match):
             return match.group(1)
 
-        match_start, match_end = match.span()
-        if not re.search(
-            r"\<(?:"
-            + str(config.indent_html_tags)
-            + r")\b(?:\"[^\">]*\"|'[^'>]*'|{{[^}]*}}|{%[^%]*%}|{\#[^\#]*\#}|[^>{}])*?"
-            + re.escape(match.group(1))
-            + "$",
-            html[:match_end],
-            flags=RE_FLAGS_MX,
-        ):
+        match_start = match.start()
+        ends = tag_ends(html)
+        index = bisect_left(ends, match_start)
+        if not open_html_tag_pattern.search(html, ends[index - 1] if index else 0, match_start):
             if out_format == _BREAK_BEFORE_TAG and match_start == 0:
                 return match.group(1)
             return out_format % match.group(1)

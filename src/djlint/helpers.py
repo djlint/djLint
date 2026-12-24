@@ -26,7 +26,7 @@ else:  # pragma: <3.13 cover
     from typing_extensions import NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
     from typing import Final
 
     from typing_extensions import TypeVar
@@ -217,35 +217,51 @@ def is_ignored_block_opening(config: Config, item: str) -> bool:
     return ignored_block_opening(config, item) is not None
 
 
+@lru_cache(maxsize=_SPAN_CACHE_SIZE)
+def _trans_block_ends(
+    html: str, /, *, non_trimmed: re.Pattern[str], trimmed: re.Pattern[str]
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    return (
+        tuple(x.end() for x in non_trimmed.finditer(html)),
+        tuple(x.end() for x in trimmed.finditer(html)),
+    )
+
+
 def inside_protected_trans_block(config: Config, html: str, match: re.Match[str]) -> bool:
     """Whether the match closes a trans block whose contents keep their form.
 
     True means the match sits inside a non trimmed trans block, which is
     not indentable. False means it is indentable: either inside a trimmed
-    trans block, or nowhere near one. Only the html up to the end of the
-    match is read, and it is cut only for a match that closes a block: doing
-    it for every line of a document grows with its square.
+    trans block, or nowhere near one. Only the blocks that end by the end
+    of the match count.
     """
     close_block = config.ignored_trans_blocks_closing_pattern.search(match.group())
 
     if not close_block:
         return False
 
-    html = html[: match.end()]
+    non_trimmed_ends, trimmed_ends = _trans_block_ends(
+        html,
+        non_trimmed=config.ignored_trans_blocks_pattern,
+        trimmed=config.trans_trimmed_blocks_pattern,
+    )
+    non_trimmed_count = bisect_right(non_trimmed_ends, match.end())
+    trimmed_count = bisect_right(trimmed_ends, match.end())
+    non_trimmed_end = non_trimmed_ends[non_trimmed_count - 1] if non_trimmed_count else 0
+    trimmed_end = trimmed_ends[trimmed_count - 1] if trimmed_count else 0
 
-    non_trimmed = _last_item(config.ignored_trans_blocks_pattern.finditer(html))
-    trimmed = _last_item(config.trans_trimmed_blocks_pattern.finditer(html))
-
-    if non_trimmed and (not trimmed or non_trimmed.end() > trimmed.end()):
+    if non_trimmed_end > trimmed_end:
         if config.ignored_trans_blocks_pattern.search(match.group()):
             return bool(
-                config.ignored_trans_blocks_closing_pattern.search(html[non_trimmed.end() :])
+                config.ignored_trans_blocks_closing_pattern.search(
+                    html, non_trimmed_end, match.end()
+                )
             )
 
-        return close_block.end() <= non_trimmed.end()
+        return close_block.end() <= non_trimmed_end
 
-    if trimmed:
-        return close_block.end() > trimmed.end()
+    if trimmed_end:
+        return close_block.end() > trimmed_end
     return False
 
 
@@ -948,21 +964,51 @@ def branched_blocks(html: str) -> tuple[tuple[tuple[int, int], ...], ...]:
     return tuple(complete)
 
 
-def branch_context(blocks: tuple[tuple[tuple[int, int], ...], ...], pos: int) -> dict[int, int]:
-    """Map each block containing pos to the branch pos is in.
+@final
+class _Branch(NamedTuple):
+    """A branch of a block, inside a branch of the block around it."""
 
-    Branches run in order and do not overlap, so a block that does not
-    span pos at all is skipped without looking at its branches.
+    block: int
+    branch: int
+    outer: _Branch | None
+
+
+def branch_contexts(html: str) -> Callable[[int], dict[int, int]]:
+    """Look up the blocks around a position, each with the branch it is in.
+
+    Blocks nest, so which branches a position is in changes only where one
+    starts or ends, and the last such place before the position tells it.
     """
-    context: dict[int, int] = {}
-    for index, branches in enumerate(blocks):
-        if not branches[0][0] <= pos < branches[-1][1]:
-            continue
-        for branch, (start, end) in enumerate(branches):
-            if start <= pos < end:
-                context[index] = branch
-                break
-    return context
+    edges = sorted(
+        edge
+        for block, branches in enumerate(branched_blocks(html))
+        for branch, (start, end) in enumerate(branches)
+        if start < end
+        for edge in ((start, block, branch), (end, block, -1))
+    )
+    positions = tuple(position for position, _, _ in edges)
+    innermost: list[_Branch | None] = [None]
+    for _, block, branch in edges:
+        current = innermost[-1]
+        if branch >= 0:
+            innermost.append(_Branch(block, branch, current))
+        else:
+            innermost.append(current.outer if current else None)
+
+    contexts: dict[int, dict[int, int]] = {}
+
+    def context_at(position: int) -> dict[int, int]:
+        edge_count = bisect_right(positions, position)
+        context = contexts.get(edge_count)
+        if context is None:
+            context = contexts[edge_count] = {}
+            current = innermost[edge_count]
+            while current:
+                context[current.block] = current.branch
+                current = current.outer
+        return context
+
+    return context_at
 
 
 def mutually_exclusive(a: dict[int, int], b: dict[int, int]) -> bool:

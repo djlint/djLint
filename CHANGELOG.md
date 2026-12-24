@@ -18,6 +18,8 @@
 - An `{% else %}` that starts a line and is closed on it, such as `{% else %}b{% endif %}`, lines up with its `{% if %}` wherever it is. Inside a tag in another block it used to jump to the level of that block, and took the rest of it along.
 - `T038` pairs Handlebars tags with `~` too. Before, it reported a `{{#if a}}` that ended with `{{~/if}}` as never closed, and missed a `{{~#if a}}` that was. A tag inside a string, as in `{{#get "posts" filter="id:-{{id}}"}}` or `{{t "{{#if}}"}}`, no longer counts either.
 - `H025` and `H044` tell the branches of more blocks apart: any Handlebars block, also with `~`, Liquid's `{% unless %}` and `{% case %}`, and Django's `{% ifchanged %}`. The `{{else}}` of a `{{#get}}` inside an `{{#if}}` used to count as the `{{else}}` of the `{{#if}}`, and `{{ block.super }}` as the start of a block, so tags in different branches could be reported as orphans or as a mixed header row.
+- Formatting a file with many trimmed translations inside inline tags, such as `<strong>{% blocktranslate trimmed %}text{% endblocktranslate %}</strong>`, no longer takes time that grows with the square of their number: 2,000 of them take 0.8 seconds instead of 50.
+- Linting a file with many `{% if %}` or `{% for %}` blocks, or with many tags left open, such as `<p>` or `<li>` without an end tag, no longer slows down with the square of their number either: 2,500 `<p>` take 0.1 seconds instead of 1.4.
 
 ## [1.54.13] - 2026-12-24
 
