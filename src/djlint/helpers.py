@@ -6,7 +6,7 @@ import itertools
 import sys
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from functools import cache, lru_cache, partial
+from functools import lru_cache, partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
 
@@ -997,16 +997,20 @@ def branch_contexts(html: str) -> Callable[[int], dict[int, int]]:
         else:
             innermost.append(current.outer if current else None)
 
-    @cache
-    def context_after(edge_count: int) -> dict[int, int]:
-        context: dict[int, int] = {}
-        current = innermost[edge_count]
-        while current:
-            context[current.block] = current.branch
-            current = current.outer
+    contexts: dict[int, dict[int, int]] = {}
+
+    def context_at(position: int) -> dict[int, int]:
+        edge_count = bisect_right(positions, position)
+        context = contexts.get(edge_count)
+        if context is None:
+            context = contexts[edge_count] = {}
+            current = innermost[edge_count]
+            while current:
+                context[current.block] = current.branch
+                current = current.outer
         return context
 
-    return lambda position: context_after(bisect_right(positions, position))
+    return context_at
 
 
 def mutually_exclusive(a: dict[int, int], b: dict[int, int]) -> bool:
