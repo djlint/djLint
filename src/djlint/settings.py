@@ -1418,8 +1418,7 @@ _IGNORED_BLOCK_OPENING_PATTERN: Final = compile_pattern(
     | <%(?!\w)
     | <script
     | <!--
-    | [^\{]{\#(?!\s*djlint\:\s*(?:on|off))
-    | ^{\#(?!\s*djlint\:\s*(?:on|off))
+    | (?<!\{){\#(?!\s*djlint\:\s*(?:on|off))
     | <pre
     | <textarea
     | {%[ ]*blocktrans(?:late)?(?:(?!%}|\btrimmed\b).)*?%}
@@ -1444,7 +1443,7 @@ _IGNORED_BLOCK_CLOSING_BEFORE: Final = r"""
 # Past one, markup is text: "<pre>&lt;!-- x -->" closes no comment.
 _IGNORED_BLOCK_CLOSING_AT_START: Final = r"""
       (?:(?!<pre\b|<textarea\b).)*?-->
-    | (?:(?!{\#).)*\#} # lines that have a #}, but not a {#
+    | (?:(?!{\#).)*?\#} # lines that have a #}, but not a {#
 """
 # An endcomment written right after "djlint:off" closes nothing. That is
 # looked for behind the tag once it is found: looked for first, a lookbehind
