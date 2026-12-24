@@ -77,6 +77,21 @@ test_data = [
         "jinja",
         id="a commented out end of a filter",
     ),
+    pytest.param(
+        "{% filter a %}\n   {# b\n {% endfilter %}\n {% filter c %} #} <p>c\n  {% endfilter %}",
+        "jinja",
+        id="filter tags in a comment over several lines",
+    ),
+    pytest.param(
+        '{% filter a %}\n   b  \n{{ "{% filter c %}" }}\n   d  \n  {% endfilter %}',
+        "jinja",
+        id="a filter tag in a string",
+    ),
+    pytest.param(
+        "{% filter a %}\n   b  \n" + "{% filter c %}" * 2 + "\n  d  \n" + "{% endfilter %}" * 3,
+        "jinja",
+        id="filters three deep",
+    ),
     pytest.param("{%- filter a -%}\n  a\n   b\n{%- endfilter -%}", "jinja", id="a trimming filter"),
 ]
 

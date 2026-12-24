@@ -131,27 +131,36 @@ class IgnoredBlockKind(NamedTuple):
 
     opening: re.Pattern[str]
     closing: re.Pattern[str]
-    # For a kind whose blocks nest, what opens or closes one, or is a comment
-    # that hides such a tag.
+    # For a kind whose blocks nest, what opens or closes one, another tag that
+    # may hold such a tag in a string, or the start of a comment left open.
     nesting: re.Pattern[str] | None
 
-    def end(self, item: str, start: int, depth: int = 0) -> tuple[int, int]:
-        """Where the block ends in the line, or -1, and how many are open in it.
+    def end(
+        self, item: str, start: int, depth: int = 0, *, in_comment: bool = False
+    ) -> tuple[int, int, bool]:
+        """Where the block ends in the line, or -1, and what is open in it.
 
-        What it holds is text, so only its own end counts.
+        That is how many blocks of its kind, and whether a comment is. What
+        the block holds is text, so only its own end counts.
         """
         if self.nesting is None:
             closing = self.closing.search(item, start)
-            return (closing.end() if closing else -1), 0
+            return (closing.end() if closing else -1), 0, False
 
+        if in_comment:
+            start = item.find("#}", start) + 2
+            if start < 2:  # noqa: PLR2004
+                return -1, depth, True
         for tag in self.nesting.finditer(item, start):
             if tag["opening"]:
                 depth += 1
             elif tag["closing"]:
                 if not depth:
-                    return tag.end(), 0
+                    return tag.end(), 0, False
                 depth -= 1
-        return -1, depth
+            elif tag["comment"]:
+                return -1, depth, True
+        return -1, depth, False
 
 
 @final
@@ -161,6 +170,7 @@ class IgnoredBlockOpening(NamedTuple):
     start: int
     kind: IgnoredBlockKind
     depth: int
+    in_comment: bool
 
 
 def ignored_block_opening(config: Config, item: str, start: int = 0) -> IgnoredBlockOpening | None:
@@ -190,9 +200,9 @@ def _ignored_block_opening(
     while match := opening.search(item, start):
         for kind in kinds:
             if opened := kind.opening.match(item, match.start()):
-                start, depth = kind.end(item, opened.end())
+                start, depth, in_comment = kind.end(item, opened.end())
                 if start < 0:
-                    return IgnoredBlockOpening(match.start(), kind, depth)
+                    return IgnoredBlockOpening(match.start(), kind, depth, in_comment)
                 break
     return None
 

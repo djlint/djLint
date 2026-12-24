@@ -1271,20 +1271,21 @@ _FILTER_CLOSING: Final = r"{%[-+]?[ ]*endfilter\b(?:(?!%}).)*?%}"
 
 
 def _filter_block(depth: int) -> str:
-    """Match a filter block that holds others up to depth deep, commented out tags aside."""
+    """Match a filter block that holds others up to depth deep.
+
+    A filter tag in a comment or in a string of another tag is text.
+    """
     nested = f"{_filter_block(depth - 1)}|" if depth else ""
     return (
-        _FILTER_OPENING
-        + r"(?:(?<!\{){\#.*?\#}|"
-        + nested
-        + r"(?!{%[-+]?[ ]*(?:end)?filter\b).)*+"
-        + _FILTER_CLOSING
+        rf"{_FILTER_OPENING}"
+        rf"(?:{nested}(?!{{%[-+]?[ ]*(?:end)?filter\b)(?:{TEMPLATE_TAG_WHOLE}|.))*+"
+        rf"{_FILTER_CLOSING}"
     )
 
 
-# Deeper than anyone nests them. A recursive pattern would take a group, and so
-# shift the numbered ones of the patterns this one is a part of.
-_FILTER_BLOCK: Final = _filter_block(3)
+# Deeper than anyone nests them. Without a limit, each of a run of filters never
+# closed would be read to the end of the file.
+_FILTER_BLOCK: Final = _filter_block(2)
 
 _IGNORED_INLINE_BLOCKS_TAIL: Final = (
     r"""
@@ -1422,7 +1423,10 @@ _LINT_IGNORED_BLOCKS: Final = _build_ignored_blocks(for_linting=True)
 
 
 def _ignored_block_kind(opening: str, closing: str, /, *, nests: bool = False) -> IgnoredBlockKind:
-    nesting = rf"(?<!\{{){{\#.*?(?:\#}}|$)|(?P<opening>{opening})|(?P<closing>{closing})"
+    nesting = (
+        rf"(?P<opening>{opening})|(?P<closing>{closing})"
+        rf"|{TEMPLATE_TAG_WHOLE}|(?P<comment>(?<!\{{){{\#)"
+    )
     return IgnoredBlockKind(
         compile_pattern(opening, RE_FLAGS_IX),
         compile_pattern(closing, RE_FLAGS_IX),

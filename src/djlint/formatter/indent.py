@@ -525,6 +525,7 @@ def indent_html(rawcode: str, config: Config) -> str:
     # inside it.
     open_block: IgnoredBlockKind | None = None
     open_block_depth = 0
+    in_open_block_comment = False
 
     template_block_stack: list[tuple[int, int | None, bool]] = []
     # How many template blocks are open, ignored ones aside. At zero an end
@@ -704,7 +705,9 @@ def indent_html(rawcode: str, config: Config) -> str:
         was_block_raw = open_block is not None
         block_end = 0
         if open_block:
-            block_end, open_block_depth = open_block.end(line, 0, open_block_depth)
+            block_end, open_block_depth, in_open_block_comment = open_block.end(
+                line, 0, open_block_depth, in_comment=in_open_block_comment
+            )
         opening = ignored_block_opening(config, line, block_end) if block_end >= 0 else None
         # What the line holds outside the blocks it ends and opens.
         markup = line[block_end : opening.start if opening else None] if block_end >= 0 else ""
@@ -1076,6 +1079,7 @@ def indent_html(rawcode: str, config: Config) -> str:
 
         if opening:
             open_block, open_block_depth = opening.kind, opening.depth
+            in_open_block_comment = opening.in_comment
         elif block_end >= 0:
             open_block = None
 
