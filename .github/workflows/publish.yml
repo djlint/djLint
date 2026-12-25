@@ -114,14 +114,21 @@ jobs:
         with:
           name: npm
           path: npm/dist
-      # The packages for the platforms go first, so that no djlint is out
-      # without them. A package that is out already is passed over, so a run
-      # can be repeated after a failed publish.
+      # npm accepts a package minutes before it serves it, the large ones for the
+      # platforms last, and a djlint installed without its platform's package
+      # can't run. So djlint goes out once all of those can be fetched the way an
+      # install fetches them, which `npm view` doesn't show: it reads other
+      # metadata and no tarball. A package that is out already is passed over, so
+      # a run can be repeated after a failed publish.
       - working-directory: npm/dist
+        timeout-minutes: 60
         run: |
           version=${TAG#v}
+          name_of() {
+            tar -xOzf "$1" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).name'
+          }
           publish() {
-            name=$(tar -xOzf "$1" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).name')
+            name=$(name_of "$1")
             if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
               echo "$name $version is on npm already"
             else
@@ -130,6 +137,13 @@ jobs:
           }
           for package in djlint-*-"$version".tgz; do
             publish "$package"
+          done
+          for package in djlint-*-"$version".tgz; do
+            name=$(name_of "$package")
+            until npm pack "$name@$version" --min-release-age=0 --prefer-online --pack-destination "$RUNNER_TEMP" >/dev/null 2>&1; do
+              echo "Waiting for npm to serve $name $version"
+              sleep 15
+            done
           done
           publish "djlint-$version.tgz"
         env:
@@ -144,15 +158,37 @@ jobs:
     steps:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14" # attest-action locks cffi and pydantic-core without 3.15 wheels
+          python-version: "3.15"
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: wheels-*
           path: dist
           merge-multiple: true
-      - uses: astral-sh/attest-action@39b6ce43875c196a579e31635b11aa2a2036384a # v0.0.7
+      - uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
       - run: uv publish --trusted-publishing always --no-cache
+  rerun:
+    # Reruns the failed jobs up to three times, which gets past runners that
+    # never picked a job up. Every upload passes over what is out already. A job
+    # no runner picked up is `abandoned`: failure() doesn't count it and only a
+    # direct `needs` shows it, so every job is listed there. The Rerun workflow
+    # waits for this run to finish.
+    if: ${{ (failure() || contains(needs.*.result, 'abandoned')) && github.run_attempt < 4 }}
+    needs:
+      - build-compiled
+      - build-npm
+      - build-pure
+      - publish-npm
+      - publish-pypi
+      - test-npm
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write # to start the Rerun workflow
+    steps:
+      - run: gh workflow run rerun.yml --field "run-id=$GITHUB_RUN_ID"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
   # The packages with the compiled djLint, on the platforms they are for.
   test-npm:
     needs:

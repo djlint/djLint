@@ -4,6 +4,77 @@
 
 ## [Unreleased]
 
+## [1.54.15] - 2026-12-25
+
+### Bug fixes
+
+- The formatter keeps the backslashes of a string in a `{% set %}` or a function call. Before, it dropped the ones JSON5 does not know, so `{% set phone = "\d{3}-\d{4}" %}` became `"d{3}-d{4}"` and the page got a different regex. In a call with several arguments, such as `{{ field("\d+", "x") }}`, it doubled them, which changes the string in Nunjucks and Twig, and printed a `SyntaxWarning`.
+- The formatter keeps U+2028, U+0085 and other rare line separators in an attribute value, such as text pasted from a word processor into `title`, instead of making each a space. A no-break space at the end of a line of a value is kept too.
+- With `format_js` or `format_css`, a form feed or another rare line separator in a string no longer becomes a line break, which broke the script. A script with U+2028 or U+2029 is left as written.
+- With `format_attribute_js_json`, text such as `é` or `привет` in a JSON attribute value is no longer rewritten as `\u` escapes.
+- A tag without attributes no longer gets a space before its `>` when `max_attribute_length` is `0`.
+
+## [1.54.14] - 2026-12-24
+
+### Performance
+
+- A run on a few files takes about half the time. Linting and checking one small template went from 0.24 to 0.09 seconds on Linux and from 0.49 to 0.26 on Windows. djLint now saves its compiled regular expressions beside Python's own bytecode, in the `__pycache__` of the installed package, and the next run reads them from there. Before, every run, and each of its worker processes, compiled around 300 of them again. Nothing is saved where Python itself writes no bytecode, as with `PYTHONDONTWRITEBYTECODE`, or where the folder is read-only. The npm packages come with them saved, so the first run is faster too.
+- The language server reads the settings again after a change in half the time.
+- Formatting a file with many trimmed translations inside inline tags, such as `<strong>{% blocktranslate trimmed %}text{% endblocktranslate %}</strong>`, no longer takes time that grows with the square of their number: 2,000 of them take 0.8 seconds instead of 50.
+- Linting a file with many `{% if %}` or `{% for %}` blocks, or with many tags left open, such as `<p>` or `<li>` without an end tag, no longer slows down with the square of their number: 2,500 `<p>` take 0.1 seconds instead of 1.4.
+
+### Bug fixes
+
+- A comment, `<pre>`, `<script>` or another block the formatter leaves as it is now ends only at its own end. Before, the end of any such block counted: a `-->` in a `<pre>`, or a `</script>` in a comment, ended the block early, and the text after it was indented again, in a `<pre>` too. A whole block after the end on the same line, as in `two #}{# c #}` or `--> <pre>x</pre>`, hid the end, and the rest of the file was left unformatted.
+- The text after a `{% filter %}` nested in another one keeps its whitespace, and a filter tag in a `{# #}` comment or in a string no longer counts as one.
+- The formatter leaves the text of a multi-line `{{/* */}}`, `{{!-- --}}` or `{{! }}` comment as it is. Before, it indented the text of a Go comment again on every run, so `--check` never passed, and laid out HTML written in a Handlebars comment.
+- `{%- comment -%}`, `{%- filter -%}` and `{%- blocktrans -%}`, with `-` or `+` on either side of the tags, are left alone like the same blocks without them, by the formatter and the linter.
+- HTML between two Handlebars or Go comments with an apostrophe, as in `{{!-- it's --}}`, no longer gets more blank lines around it on every run. The same goes for a string with both HTML and `{{` in it, such as `{{ '<p>{{ x }}</p>' }}`.
+- More templates come out the same on a second run: ones with a template block in an inline element, such as `<li><strong>{% blocktranslate trimmed %}`, with a block after another tag in a `<button>`, or with a Handlebars `{{else}}` among the attributes of a tag.
+- The contents of every Handlebars block are indented, whatever its helper is named: `{{#tr}}`, `{{#*inline "x"}}`, `{{#> layout}}` and `{{^items}}`, also with whitespace control as in `{{~#if a~}}`. `{{else if x}}` lines up with its `{{#if}}`. Before, such a block took back a level it never gave, and the rest of the file came out misaligned. List a helper in `ignore_blocks` to leave its contents at the level of the block.
+- The end tag of a block djLint does not know, such as `{% endelement %}`, no longer takes a level from what it is in, and neither does `{% pluralize %}`. Name the block in `custom_blocks` to have its contents indented.
+- What follows a template block opened after other text on its line, such as `text {% if a %}`, or before a tag with attributes, such as `{% if a %} <a href="b">c</a>`, is no longer a level off.
+- An `{% else %}` that starts a line and is closed on it, such as `{% else %}b{% endif %}`, lines up with its `{% if %}` wherever it is. Inside a tag in another block it used to jump to the level of that block, and took the rest of it along.
+- `T038` pairs Handlebars tags with `~` too. Before, it reported a `{{#if a}}` that ended with `{{~/if}}` as never closed, and missed a `{{~#if a}}` that was. A tag inside a string, as in `{{#get "posts" filter="id:-{{id}}"}}` or `{{t "{{#if}}"}}`, no longer counts either.
+- `H025` and `H044` tell the branches of more blocks apart: any Handlebars block, also with `~`, Liquid's `{% unless %}` and `{% case %}`, and Django's `{% ifchanged %}`. The `{{else}}` of a `{{#get}}` inside an `{{#if}}` used to count as the `{{else}}` of the `{{#if}}`, and `{{ block.super }}` as the start of a block, so tags in different branches could be reported as orphans or as a mixed header row.
+
+## [1.54.13] - 2026-12-24
+
+### Bug fixes
+
+- The formatter leaves the text of a multi-line `{# #}` comment alone when the comment starts right after a template tag, as in `{% if a %}{# note`. Before, it indented those lines again on every run, so `--check` never passed.
+- A template block that opens or closes on the first or the last line of a comment, `<pre>` or another block left as it is, such as `{% if a %}<!-- note` or `--> {% endfor %}`, now counts for the indentation of what follows. Before, the rest of the file could end up a level off.
+
+## [1.54.12] - 2026-12-23
+
+### Bug fixes
+
+- What follows a line that closes several tags, such as `</span></a>` or `<a href="/">x</a></strong>, text`, is no longer indented a level too deep, and neither is what follows a line that closes one tag and opens another, such as `</a>, <a href="/">`. The formatter gave back too few levels for such a line, so the rest of the enclosing block, or of the file, was misaligned.
+- What follows a line that closes a template block and ends with a whole tag without attributes, such as `{% endif %}<em>text</em>`, or that closes several blocks before text, such as `{% endif %}{% endfor %}text`, is no longer indented too deep either.
+
+### Packaging
+
+- npm no longer offers a new djLint before the packages with it for each platform. Until now those came 3 to 16 minutes later, and djLint installed from npm in between could not run.
+
+## [1.54.11] - 2026-12-23
+
+### Packaging
+
+- In the npm packages, a `python_module` rule, or a package it uses, can import the profilers, `pydoc`, `pickletools`, `tabnanny`, `trace` and `zipapp` again, which 1.54.4 left out. Without `pydoc`, `xmlrpc.server` could not be imported either, and `help()` failed. What the packages still leave out is Tk with what needs it (`tkinter`, `turtle`, IDLE), pip, Python's own tests, and the tools that look into another running Python, now along with the binaries that only those used.
+- A traceback from the npm packages shows the line numbers of the original Python source again. Since 1.54.4, which took the comments and docstrings out, they were those of the shortened files, with statements joined into one line. The packages are also about 0.4 MB smaller.
+
+## [1.54.10] - 2026-12-22
+
+### Bug fixes
+
+- A UTF-8 byte order mark at the start of a file no longer counts as content. The formatter used to put a line break after it when a block tag such as `<div>` or `<p>` came next, so `--check` reported templates that were already formatted. The linter missed H007, H014 and D059 at the top of such a file, the columns `--lint` printed for its first line were one too high, and `require_pragma` skipped the file even when it started with a `djlint:on` comment.
+
+## [1.54.9] - 2026-12-15
+
+### Bug fixes
+
+- djLint now skips a symlink to a file named on the command line when the link's own path is excluded by `exclude`, `extend_exclude` or `.gitignore` (with `use_gitignore`), as the editor integrations already did. Before, it linted or formatted the file the link points to.
+
 ## [1.54.8] - 2026-12-09
 
 ### Bug fixes

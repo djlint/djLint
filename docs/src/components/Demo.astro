@@ -78,7 +78,13 @@ const groups: { caption?: string; fields: Field[] }[] = [
       { name: "sort_attributes" },
       { name: "sort_load_tags" },
       { name: "name_endblocks" },
-      { name: "quote_style", options: [["", "double"], ["single", "single"]] },
+      {
+        name: "quote_style",
+        options: [
+          ["", "double"],
+          ["single", "single"],
+        ],
+      },
       { name: "no_entity_formatting" },
       { name: "no_function_formatting" },
       { name: "no_set_formatting" },
@@ -163,126 +169,118 @@ if (description.length !== 2) {
 }
 ---
 
-{
-  route && (
-    <div class="demo not-content">
-      <p class="demo-description">
-        {description[0]}djLint<span class="demo-version"> {import.meta.env.DEMO.version}</span>{
-          description[1]
-        }
-      </p>
-      {/* What djLint says about the settings, such as a rule code it doesn't know. */}
-      <ul class="demo-warnings" id="djlint-warnings" role="status" />
+{route && (
+  <div class="demo not-content">
+    <p class="demo-description">
+      {description[0]}djLint<span class="demo-version"> {import.meta.env.DEMO.version}</span>
+      {description[1]}
+    </p>
+    {/* What djLint says about the settings, such as a rule code it doesn't know. */}
+    <ul class="demo-warnings" id="djlint-warnings" role="status" />
 
-      <div class="demo-workspace">
-        <details class="demo-settings" open>
-          <summary>{t("djlint.demo_options")}</summary>
-          <form id="djlint-settings">
-            {groups.map(({ caption, fields }) => (
-              <fieldset>
-                {caption && <legend>{caption}</legend>}
-                {fields.map((field) => {
-                  const { name, placeholder, options, anchor } = field;
-                  const text = label(name);
-                  const toggle = !placeholder && !options;
-                  return (
-                    <label class:list={{ checkbox: toggle }}>
-                      {toggle && <input name={name} type="checkbox" aria-label={text} />}
-                      <span>
-                        {text}{" "}
-                        <a
-                          href={docs(anchor ?? kebab(name))}
-                          target="_blank"
-                          aria-label={helpLabel(text)}
-                          aria-describedby={`djlint-hint-${name}`}
-                        >
-                          ?
-                        </a>
-                      </span>
-                      <span id={`djlint-hint-${name}`} hidden set:html={hint(field)} />
-                      {options && (
-                        <select name={name} aria-label={text}>
-                          {options.map(([value, text]) => (
-                            <option value={value}>{text}</option>
-                          ))}
-                        </select>
-                      )}
-                      {placeholder && (
-                        <input
-                          name={name}
-                          type={/^\d+$/.test(placeholder) ? "number" : "text"}
-                          min="0"
-                          placeholder={placeholder}
-                          aria-label={text}
-                        />
-                      )}
-                    </label>
-                  );
-                })}
-              </fieldset>
-            ))}
-          </form>
-        </details>
-        {/* Side by side the settings stay open; above the editors they start closed. */}
-        <script is:inline>
-          {
-            const settings = document.currentScript?.previousElementSibling;
-            if (settings instanceof HTMLDetailsElement) {
-              settings.open = matchMedia("(width >= 60rem)").matches;
-            }
+    <div class="demo-workspace">
+      <details class="demo-settings" open>
+        <summary>{t("djlint.demo_options")}</summary>
+        <form id="djlint-settings">
+          {groups.map(({ caption, fields }) => (
+            <fieldset>
+              {caption && <legend>{caption}</legend>}
+              {fields.map((field) => {
+                const { name, placeholder, options, anchor } = field;
+                const text = label(name);
+                const toggle = !placeholder && !options;
+                return (
+                  <label class:list={{ checkbox: toggle }}>
+                    {toggle && <input name={name} type="checkbox" aria-label={text} />}
+                    <span>
+                      {text}{" "}
+                      <a
+                        href={docs(anchor ?? kebab(name))}
+                        target="_blank"
+                        aria-label={helpLabel(text)}
+                        aria-describedby={`djlint-hint-${name}`}
+                      >
+                        ?
+                      </a>
+                    </span>
+                    <span id={`djlint-hint-${name}`} hidden set:html={hint(field)} />
+                    {options && (
+                      <select name={name} aria-label={text}>
+                        {options.map(([value, text]) => (
+                          <option value={value}>{text}</option>
+                        ))}
+                      </select>
+                    )}
+                    {placeholder && (
+                      <input
+                        name={name}
+                        type={/^\d+$/.test(placeholder) ? "number" : "text"}
+                        min="0"
+                        placeholder={placeholder}
+                        aria-label={text}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+            </fieldset>
+          ))}
+        </form>
+      </details>
+      {/* Side by side the settings stay open; above the editors they start closed. */}
+      <script is:inline>
+        {
+          const settings = document.currentScript?.previousElementSibling;
+          if (settings instanceof HTMLDetailsElement) {
+            settings.open = matchMedia("(width >= 60rem)").matches;
           }
-        </script>
-        <div class="demo-editors">
-          <section>
-            <div class="demo-head">
-              <span id="djlint-input-label">input.html</span>
-              <span
-                id="djlint-problems"
-                data-count={t("djlint.demo_problems")}
-                data-clean={t("djlint.hero_clean")}
-              />
-              <button type="button" id="djlint-share" data-copied={t("djlint.copied")}>
-                {t("djlint.demo_copy_link")}
-              </button>
-              <span class="sr-only" role="status" id="djlint-share-status" />
+        }
+      </script>
+      <div class="demo-editors">
+        <section>
+          <div class="demo-head">
+            <span id="djlint-input-label">input.html</span>
+            <span
+              id="djlint-problems"
+              data-count={t("djlint.demo_problems")}
+              data-clean={t("djlint.hero_clean")}
+            />
+            <button type="button" id="djlint-share" data-copied={t("djlint.copied")}>
+              {t("djlint.demo_copy_link")}
+            </button>
+            <span class="sr-only" role="status" id="djlint-share-status" />
+          </div>
+          <div class="demo-editor" id="djlint-input" />
+        </section>
+        <section>
+          <div class="demo-head">
+            <div class="views">
+              {views.map(([view, label], i) => (
+                <button
+                  type="button"
+                  id={`djlint-view-${i}`}
+                  data-view={view}
+                  aria-pressed={i === 0 ? "true" : "false"}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div class="demo-editor" id="djlint-input" />
-          </section>
-          <section>
-            <div class="demo-head">
-              <div class="views">
-                {views.map(([view, label], i) => (
-                  <button
-                    type="button"
-                    id={`djlint-view-${i}`}
-                    data-view={view}
-                    aria-pressed={i === 0 ? "true" : "false"}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button type="button" id="djlint-copy" data-copied={t("djlint.copied")}>
-                {t("djlint.copy")}
-              </button>
-              <span class="sr-only" role="status" id="djlint-copy-status" />
-            </div>
-            <div class="demo-editor" id="djlint-output" data-defaults={t("djlint.demo_defaults")} />
-            <p
-              class="sr-only"
-              id="djlint-status"
-              role="status"
-              data-error={t("djlint.demo_error")}
-            >
-              {t("djlint.demo_loading")}
-            </p>
-          </section>
-        </div>
+            <button type="button" id="djlint-copy" data-copied={t("djlint.copied")}>
+              {t("djlint.copy")}
+            </button>
+            <span class="sr-only" role="status" id="djlint-copy-status" />
+          </div>
+          <div class="demo-editor" id="djlint-output" data-defaults={t("djlint.demo_defaults")} />
+          <p class="sr-only" id="djlint-status" role="status" data-error={t("djlint.demo_error")}>
+            {t("djlint.demo_loading")}
+          </p>
+        </section>
       </div>
-      <div class="demo-hint" id="djlint-hint" aria-hidden="true" hidden />
     </div>
-  )
-}
+    <div class="demo-hint" id="djlint-hint" aria-hidden="true" hidden />
+  </div>
+)}
 
 <script>
   import { jinja } from "@codemirror/lang-jinja";
@@ -292,6 +290,7 @@ if (description.length !== 2) {
   import type { Extension, Text } from "@codemirror/state";
   import { placeholder } from "@codemirror/view";
   import { basicSetup, EditorView } from "codemirror";
+
   import { apiOptions, commands, configFile, isSet } from "../scripts/demo-config";
   import type { DemoConfig } from "../scripts/demo-config";
   import { decodeState, encodeState } from "../scripts/demo-state";
@@ -590,7 +589,9 @@ if (description.length !== 2) {
   const warningList = requiredElement("#djlint-warnings", HTMLElement);
   function showWarnings(warnings: string[]): void {
     warningList.replaceChildren(
-      ...warnings.map((warning) => Object.assign(document.createElement("li"), { textContent: warning })),
+      ...warnings.map((warning) =>
+        Object.assign(document.createElement("li"), { textContent: warning }),
+      ),
     );
   }
   async function formatOnceRestored(): Promise<void> {
@@ -640,7 +641,9 @@ if (description.length !== 2) {
     hideTimer = setTimeout(hideHint, 300);
   }
   function hintLink(target: EventTarget | null): HTMLAnchorElement | null {
-    return target instanceof Element ? target.closest<HTMLAnchorElement>("a[aria-describedby]") : null;
+    return target instanceof Element
+      ? target.closest<HTMLAnchorElement>("a[aria-describedby]")
+      : null;
   }
   function showHint(link: HTMLAnchorElement): void {
     clearTimeout(hideTimer);

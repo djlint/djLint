@@ -20,17 +20,23 @@ const flag = "--single-attribute-per-line";
 
 // `djlint messy.html --lint --profile=django`, one finding per mark.
 const marks = new Map<number, [string, string, string][]>([
-  [2, [
-    ["<SECTION", "H009", "Tag names should be lowercase."],
-    ["class='posts'", "H008", "Attributes should be double quoted."],
-  ]],
+  [
+    2,
+    [
+      ["<SECTION", "H009", "Tag names should be lowercase."],
+      ["class='posts'", "H008", "Attributes should be double quoted."],
+    ],
+  ],
   [3, [["", "H014", "Found extra blank lines."]]],
   [6, [["{%if posts%}", "T001", "Variables should be wrapped in a whitespace."]]],
-  [10, [
-    ["class='post-link'", "H008", "Attributes should be double quoted."],
-    ['"Read {{post.title}}"', "T001", "Variables should be wrapped in a whitespace."],
-    ["{{post.title}}", "T001", "Variables should be wrapped in a whitespace."],
-  ]],
+  [
+    10,
+    [
+      ["class='post-link'", "H008", "Attributes should be double quoted."],
+      ['"Read {{post.title}}"', "T001", "Variables should be wrapped in a whitespace."],
+      ["{{post.title}}", "T001", "Variables should be wrapped in a whitespace."],
+    ],
+  ],
   [14, [["{%else%}", "T001", "Variables should be wrapped in a whitespace."]]],
   [16, [["{%endif%}", "T001", "Variables should be wrapped in a whitespace."]]],
   [17, [["</SECTION", "H009", "Tag names should be lowercase."]]],
@@ -186,37 +192,47 @@ const problems = t("djlint.hero_problems").replace("{count}", String(problemCoun
     <div class="intro">
       {tagline && <p class="tagline" set:html={tagline} />}
       <div class="installs">
-        {
-          installs.map((command) => (
-            <div class="install">
-              <code>
-                <span aria-hidden="true">$ </span>
-                {command}
-              </code>
-              <button
-                type="button"
-                data-copy={command}
-                aria-label={`${t("djlint.copy")}: ${command}`}
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
-                  <path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" />
-                </svg>
-              </button>
-            </div>
-          ))
-        }
+        {installs.map((command) => (
+          <div class="install">
+            <code>
+              <span aria-hidden="true">$ </span>
+              {command}
+            </code>
+            <button
+              type="button"
+              data-copy={command}
+              aria-label={`${t("djlint.copy")}: ${command}`}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect
+                  x="9"
+                  y="9"
+                  width="11"
+                  height="11"
+                  rx="2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M5 15V5a2 2 0 0 1 2-2h8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+              </svg>
+            </button>
+          </div>
+        ))}
       </div>
       <p class="sr-only" role="status" data-done={t("djlint.copied")}></p>
     </div>
     <div class="actions">
-      {
-        actions.map(({ link, text, variant }) => (
-          <LinkButton href={link} variant={variant}>
-            {text}
-          </LinkButton>
-        ))
-      }
+      {actions.map(({ link, text, variant }) => (
+        <LinkButton href={link} variant={variant}>
+          {text}
+        </LinkButton>
+      ))}
     </div>
   </div>
 
@@ -249,29 +265,39 @@ const problems = t("djlint.hero_problems").replace("{count}", String(problemCoun
     }</code></pre>
     <div class="bar">
       <span class="command">
-        <span class="prompt" aria-hidden="true">$</span>
-        {
-          command.map((arg) => (
-            <>
-              {" "}
-              <span class="arg">{arg}</span>
-            </>
-          ))
-        }
-        {" "}
-        <button type="button" class="arg flag" aria-pressed="false">{flag}</button>
+        <span class="prompt" aria-hidden="true">
+          $
+        </span>
+        {command.map((arg) => (
+          <>
+            {" "}
+            <span class="arg">{arg}</span>
+          </>
+        ))}{" "}
+        <button type="button" class="arg flag" aria-pressed="false">
+          {flag}
+        </button>
       </span>
       <button type="button" class="run">
-      <span class="action when-messy">
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
-        {t("djlint.hero_run")}
-      </span>
-      <span class="action when-clean">
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        {t("djlint.hero_undo")}
-      </span>
+        <span class="action when-messy">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
+          </svg>
+          {t("djlint.hero_run")}
+        </span>
+        <span class="action when-clean">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path
+              d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          {t("djlint.hero_undo")}
+        </span>
       </button>
     </div>
   </figure>
@@ -535,11 +561,26 @@ const problems = t("djlint.hero_problems").replace("{count}", String(problemCoun
     counter-increment: line;
     background: var(--dj-code-bg);
   }
-  .line :global(.tk-tag) { color: #f7768e; }
-  .line :global(.tk-attr) { color: #bb9af7; }
-  .line :global(.tk-str) { color: #9ece6a; }
-  .line :global(.tk-tpl) { color: #7dcfff; }
-  .line :global(.tk-punct) { color: #89ddff; }
+
+  .line :global(.tk-tag) {
+    color: #f7768e;
+  }
+
+  .line :global(.tk-attr) {
+    color: #bb9af7;
+  }
+
+  .line :global(.tk-str) {
+    color: #9ece6a;
+  }
+
+  .line :global(.tk-tpl) {
+    color: #7dcfff;
+  }
+
+  .line :global(.tk-punct) {
+    color: #89ddff;
+  }
 
   .line :global(mark.lint) {
     position: relative;

@@ -257,6 +257,31 @@ handlebars_test_data = [
         ]),
         id="orphan_close",
     ),
+    pytest.param(
+        ("{{~#if a}}\n    b\n"),
+        ([
+            {
+                "code": "T038",
+                "line": "1:0",
+                "match": "{{~#if a}}",
+                "message": "Block tag has no matching end tag.",
+            }
+        ]),
+        id="unclosed_with_whitespace_control",
+    ),
+    pytest.param(("{{~#if a~}}\n    b\n{{~/if~}}\n"), ([]), id="closed_with_whitespace_control"),
+    pytest.param(
+        ("{{~!-- {{#if x}} --~}}\n"), ([]), id="block_tag_inside_whitespace_control_comment"
+    ),
+    pytest.param(
+        ('{{a "{{~#if x}}"}}{{a "{{~/if}}"}}{{a "{{#if x}}"}}\n'), ([]), id="tags_in_expressions"
+    ),
+    pytest.param(("{{/* it's */}}{{#if x}}{{/if}}{{/* it's */}}\n"), ([]), id="golang_comment"),
+    pytest.param(
+        ('{{~#with (lookup a "}}") b="{{~/if}}" c="\\"}}"}}{{~/with}}\n'),
+        ([]),
+        id="tags_in_strings",
+    ),
     pytest.param(("{{!-- {{#if x}} --}}\n"), ([]), id="block_tag_inside_comment"),
     pytest.param(("{{! {{#if x}} }}\n"), ([]), id="block_tag_inside_inline_comment"),
     pytest.param(("{{{{raw}}}}{{{{/raw}}}}\n"), ([]), id="raw_block"),
@@ -317,3 +342,16 @@ def test_custom_blocks(source: str, expected: list[LintError]) -> None:
         *(x for x in expected if x not in output[filename]),
     )
     assert not mismatch
+
+
+@pytest.mark.parametrize(
+    ("source", "profile"),
+    [("{{#tr}}x{{/tr}}\n", "handlebars"), ("{% if a %}x{% endif %}\n", "django")],
+)
+def test_ignored_blocks_are_paired(source: str, profile: str) -> None:
+    config = Config("dummy/source.html", profile=profile, ignore_blocks="tr,if")
+    filename = "test.html"
+    output = linter(config, source, filename, filename)
+
+    lint_printer(source, [], output[filename])
+    assert not output[filename]

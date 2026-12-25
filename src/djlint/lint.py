@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.helpers import (
-    compile_pattern,
     inside_html_attribute,
     inside_ignored_linter_block,
     inside_ignored_rule,
     inside_template_block,
     overlaps_ignored_block,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -184,14 +184,19 @@ def _is_reported(config: Config, html: str, match: re.Match[str], rule: Mapping[
 
 
 def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str, list[LintError]]:
-    """Lint a html string."""
+    """Lint a html string.
+
+    A byte order mark is not markup, so no rule sees it and columns are
+    counted from the character after it, as editors count them.
+    """
+    html = html.removeprefix("\ufeff")
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 
     ignored_rules: set[str] = set()
 
     for pattern, rules in config.per_file_ignores.items():
-        if re.search(pattern, filepath, flags=re.X):
+        if compile_pattern(pattern, re.X).search(filepath):
             ignored_rules.update(x.strip() for x in rules.split(","))
 
     for rule in config.linter_rules:

@@ -1,16 +1,16 @@
 """Make the Python the online demo downloads smaller.
 
-demo-lock.mjs runs this in Pyodide, with python-minifier installed. It
+demo-lock.mjs runs this in Pyodide, with npm/minify_python.py beside it. It
 packs djLint and the packages it depends on into one archive with their
 modules minified, and, with them installed, cuts Pyodide's standard library
-down to what the demo can import and minifies that too. Minifying drops
-comments, docstrings and layout, and keeps names.
+down to what the demo can import and minifies that too.
 
 The demo runs none of its users' code, so the library keeps:
 
 - the modules Pyodide has loaded once it starts, and all of `pyodide` and
   `_pyodide`;
-- what demo_worker.py, the module the demo runs djLint with, imports;
+- what demo_worker.py, the module the demo runs djLint with, imports, and
+  djLint's rules, which it imports by the names in rules.yaml;
 - every module these import, imports inside functions included, as
   modulefinder finds them, but for the ones in `_UNREACHABLE`;
 - the codecs any of these can look up by a name written in its code or in an
@@ -26,7 +26,6 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
-import importlib.util
 import io
 import modulefinder
 import re
@@ -38,7 +37,7 @@ from encodings.aliases import aliases
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-import python_minifier
+from minify_python import minify
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -46,11 +45,15 @@ if TYPE_CHECKING:
     from typing import Final
 
 # What the modules the demo loads refer to but never run in a web worker: the
-# interactive help, console and debugger, test frameworks, other processes,
-# and network clients and servers.
+# interactive help, console and debugger, test frameworks, other processes and
+# interpreters, network clients and servers, and what only runs on Windows.
 _UNREACHABLE: Final = (
     "_pyrepl",
+    "asyncio.windows_events",
+    "asyncio.windows_utils",
+    "concurrent.futures.interpreter",
     "concurrent.futures.process",
+    "concurrent.interpreters",
     "doctest",
     "ftplib",
     "http.client",
@@ -66,24 +69,6 @@ _UNREACHABLE: Final = (
 _NAME_TABLES: Final = frozenset({"encodings.aliases", "locale"})
 # An encoding declaration, as PEP 263 defines it.
 _CODING: Final = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
-
-
-def minify(source: bytes) -> bytes:
-    """Drop the comments, docstrings and layout of a module, and nothing else."""
-    return python_minifier.minify(
-        importlib.util.decode_source(source),
-        remove_annotations=False,
-        remove_pass=False,
-        remove_literal_statements=True,
-        combine_imports=False,
-        hoist_literals=False,
-        rename_locals=False,
-        remove_object_base=False,
-        convert_posargs_to_args=False,
-        remove_explicit_return_none=False,
-        remove_builtin_exception_brackets=False,
-        constant_folding=False,
-    ).encode()
 
 
 def _record(record: bytes, files: dict[str, bytes], changed: dict[str, bytes]) -> bytes:
@@ -138,6 +123,30 @@ def bundle(wheels: Iterable[str], worker: str, out: str) -> None:
             raise ValueError(msg)
         # A ZipInfo of its own, so the archive doesn't carry the time it was built.
         archive.writestr(zipfile.ZipInfo(name), minify(Path(worker).read_bytes()))
+
+
+def add_patterns(out: str) -> str:
+    """Add the patterns djLint has compiled here to the archive of the wheels.
+
+    Compiling them takes half the time djLint needs to start in the demo.
+    regex puts some of what it compiles to in another order each time, so
+    the same patterns give another archive in every build.
+
+    Returns:
+        A hash of the archive that depends on which patterns it has, but not
+        on that order.
+    """
+    from djlint.patterns import _FILE, _load, save_patterns  # noqa: PLC0415, PLC2701
+
+    # Pyodide turns it on, and djLint then saves nothing.
+    sys.dont_write_bytecode = False
+    save_patterns()
+    digest = hashlib.sha256(Path(out).read_bytes())
+    digest.update(repr(sorted(_load())).encode())
+    with zipfile.ZipFile(out, "a") as archive:
+        name = f"djlint/__pycache__/{_FILE.name}"
+        archive.writestr(zipfile.ZipInfo(name), _FILE.read_bytes())
+    return digest.hexdigest()
 
 
 def _module(path: PurePosixPath) -> str:
@@ -204,6 +213,7 @@ def trim(boot: Iterable[str], worker: str, out: str) -> list[str]:
         [extracted, sysconfig.get_path("purelib")], excludes=list(_UNREACHABLE)
     )
     finder.run_script(worker)
+    finder.import_hook("djlint.rules", fromlist=["*"])
     while new := roots - finder.modules.keys():
         for name in sorted(new):
             finder.import_hook(name)

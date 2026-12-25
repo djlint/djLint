@@ -8,11 +8,14 @@ from __future__ import annotations
 import time
 
 import pytest
+import regex as re
 
+from djlint.const import TEMPLATE_TAG_WHOLE
 from djlint.formatter.class_attributes import (
     encode_template_string_newlines,
     multiline_template_tag_spans,
 )
+from djlint.helpers import branched_blocks
 from djlint.reformat import formatter
 from djlint.settings import Config
 from tests.conftest import linter
@@ -34,6 +37,13 @@ sources = [
     pytest.param("<p>\n" + "{% set a = 'a\n" * 400 + "</p>", id="lines each opening a set"),
     pytest.param("<p>\n" + "{{ f('a\n" * 400 + "</p>", id="lines each opening a call"),
     pytest.param("<p>\n" + "{% include 'a\n" * 2000 + "</p>", id="lines each opening an include"),
+    pytest.param("<p>" + "{% filter a %} " * 3000 + "</p>", id="filters"),
+    pytest.param("{{!-- a\n" * 4000, id="handlebars comments"),
+    pytest.param("{{~!-- a\n" * 4000, id="handlebars comments with whitespace control"),
+    pytest.param(
+        "<p>" + "{% filter a %}{% filter b %}x{% endfilter %}\n" * 1000 + "</p>",
+        id="every other filter",
+    ),
     # `{%a%}` reads both as a template tag and as a braced run, and trying
     # the other reading of each made an opening tag never ended quadratic.
     pytest.param("<script " + "{%a%}" * 8000 + ">x", id="a script tag of tags never closed"),
@@ -107,5 +117,23 @@ open_expressions = [
 def test_tags_across_lines_are_found_in_linear_time(source: str) -> None:
     started = time.perf_counter()
     multiline_template_tag_spans(source)
+
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize("opening", ["{{#a ", "{% a "])
+def test_an_escaped_quote_opens_no_string(opening: str) -> None:
+    source = f'{opening}\\"' * 20000
+
+    started = time.perf_counter()
+    assert re.search(TEMPLATE_TAG_WHOLE, source, flags=re.S) is None
+
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize("opening", ["{{#", "{{/"])
+def test_a_long_name_is_read_once(opening: str) -> None:
+    started = time.perf_counter()
+    assert not branched_blocks(opening + "a" * 100000)
 
     assert time.perf_counter() - started < 1

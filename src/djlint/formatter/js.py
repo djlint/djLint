@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from djlint.formatter.beautifier import format_blocks, raw_text_block_pattern
@@ -47,12 +48,24 @@ _CODE_TYPES: Final = frozenset((
 ))
 
 
-def _holds_code(config: Config, opening_tag: str) -> bool:
-    """Whether the script's type is one the beautifier can read.
+def has_unicode_line_break(source: str) -> bool:
+    """Whether the source has a U+2028 or U+2029.
+
+    The beautifier cannot lay out such a source: it adds a space after one in a
+    string, and ends every line with one that comes before the first newline.
+    """
+    return "\u2028" in source or "\u2029" in source
+
+
+def _holds_code(config: Config, opening_tag: str, source: str) -> bool:
+    """Whether the script and its type are ones the beautifier can read.
 
     A browser reads the first type written. One a template tag writes may
     be anything, so the script is left alone.
     """
+    if has_unicode_line_break(source):
+        return False
+
     token = next(tokenize_tags(opening_tag), None)
     if token is None:
         return False
@@ -78,5 +91,5 @@ def format_js(html: str, config: Config) -> str:
         pattern=_SCRIPT_BLOCK_PATTERN,
         beautify=jsbeautifier.beautify,
         beautifier_config=config.js_config,
-        holds_code=lambda opening_tag: _holds_code(config, opening_tag),
+        holds_code=partial(_holds_code, config),
     )

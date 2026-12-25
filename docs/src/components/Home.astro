@@ -1,5 +1,6 @@
 ---
 import { Code, LinkButton, TabItem, Tabs } from "@astrojs/starlight/components";
+
 import languages from "../data/templateLanguages.json";
 import { starlightRoute } from "../utils/route";
 
@@ -10,58 +11,59 @@ const prefix = route?.locale ? `/${route.locale}` : "";
 const badge = "https://img.shields.io/badge/html%20style-djLint-blue.svg";
 ---
 
-{
-  route && (
-    <>
-      <section class="languages not-content">
-        <h2>{t("djlint.index_fav_lang")}</h2>
-        <ul>
-          {
-            languages.map((lang) => (
-              <li>
-                <a
-                  href={`${prefix}/docs/languages/${lang.slug}/`}
-                  style={`--brand: ${lang.brand}; --mark: url(/static/img/logos/${lang.logo}); --logo-scale: ${lang.logoScale ?? 1}`}
-                >
-                  <span class="mark" aria-hidden="true" />
-                  {lang.name}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
+{route && (
+  <>
+    <section class="languages not-content">
+      <h2>{t("djlint.index_fav_lang")}</h2>
+      <ul>
+        {languages.map((lang) => (
+          <li>
+            <a
+              href={`${prefix}/docs/languages/${lang.slug}/`}
+              style={`--brand: ${lang.brand}; --mark: url(/static/img/logos/${lang.logo}); --logo-scale: ${lang.logoScale ?? 1}`}
+            >
+              <span class="mark" aria-hidden="true" />
+              {lang.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="closing">
+      <section>
+        <h2>{t("djlint.index_show_format")}</h2>
+        <p>
+          {t("djlint.index_looks_like")}
+          <img src={badge} alt="html style: djLint" width="120" height="20" />
+        </p>
+        <p>{t("djlint.index_add_badge")}:</p>
+        <Tabs syncKey="readme">
+          <TabItem label="readme.md">
+            <Code code={`[![html style: djLint](${badge})](https://djlint.com)`} lang="md" wrap />
+          </TabItem>
+          <TabItem label="readme.rst">
+            <Code code={`.. image:: ${badge}\n   :target: https://djlint.com`} lang="rst" wrap />
+          </TabItem>
+        </Tabs>
       </section>
+      <section>
+        <h2>{t("djlint.contributing")}</h2>
+        <p set:html={t("djlint.contributing_message")} />
+        <LinkButton
+          href="https://github.com/djlint/djlint"
+          icon="github"
+          iconPlacement="start"
+          variant="secondary"
+        >
+          GitHub
+        </LinkButton>
+      </section>
+    </div>
 
-      <div class="closing">
-        <section>
-          <h2>{t("djlint.index_show_format")}</h2>
-          <p>
-            {t("djlint.index_looks_like")}
-            <img src={badge} alt="html style: djLint" width="120" height="20" />
-          </p>
-          <p>{t("djlint.index_add_badge")}:</p>
-          <Tabs syncKey="readme">
-            <TabItem label="readme.md">
-              <Code code={`[![html style: djLint](${badge})](https://djlint.com)`} lang="md" wrap />
-            </TabItem>
-            <TabItem label="readme.rst">
-              <Code code={`.. image:: ${badge}\n   :target: https://djlint.com`} lang="rst" wrap />
-            </TabItem>
-          </Tabs>
-        </section>
-        <section>
-          <h2>{t("djlint.contributing")}</h2>
-          <p set:html={t("djlint.contributing_message")} />
-          <LinkButton href="https://github.com/djlint/djlint" icon="github" iconPlacement="start" variant="secondary">
-            GitHub
-          </LinkButton>
-        </section>
-      </div>
-
-      <p class="credits" set:html={t("djlint.credits")} />
-    </>
-  )
-}
+    <p class="credits" set:html={t("djlint.credits")} />
+  </>
+)}
 
 <style>
   h2 {

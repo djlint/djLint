@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.15.*"
-# dependencies = ["pip==26.3", "python-minifier==3.4.0", "zopfli==0.4.3"]
+# dependencies = ["pip==26.3.1", "zopfli==0.4.3"]
 # ///
 """Build the npm packages of djLint.
 
@@ -26,11 +26,11 @@ them, as Windows can't keep the files' modes.
 
 from __future__ import annotations
 
+import ast
 import compileall
 import functools
 import gzip
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -49,16 +49,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import python_minifier
 import zopfli.gzip
+from minify_python import minify
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
     from typing import Final
 
 # Renovate updates it. Each release has every Python version, and the package
 # takes the newest one of PYTHON.
-PYTHON_BUILD_STANDALONE: Final = "20261201"
+PYTHON_BUILD_STANDALONE: Final = "20261215"
 # Renovate moves it, with requires-python above, to CI's newest Python. Every
 # dependency needs wheels for that one, or the build stops.
 PYTHON: Final = "3.15"
@@ -104,10 +104,13 @@ PLATFORMS: Final = {
 # every wheel.
 _PYYAML_TAG: Final = PLATFORMS["linux-x64-gnu"].tag
 
-# What djLint has no use for: headers and libraries to build against, Tk and
-# IDLE, pip, the tests of Python itself, and the profilers and command-line tools
-# that no code imports. Relative to the python folder, on Linux and macOS, where
-# the interpreter has libpython built in.
+# What neither djLint nor a rule module, which can import anything, has a use
+# for: headers and libraries to build against, Tk and what needs it, pip, the
+# tests of Python itself, the tools that look into another running Python, and
+# the texts of the interactive help, which pydoc does without. Everything else
+# stays, and _check_trimmed stops the build when the rest needs what's gone or
+# has no use for what's left. Relative to the python folder, on Linux and macOS,
+# where the interpreter has libpython built in.
 _REMOVED_POSIX: Final = (
     "include",
     "lib/itcl*",
@@ -123,10 +126,13 @@ _REMOVED_POSIX: Final = (
 # would take Lib/threading.py.
 _REMOVED_WINDOWS: Final = (
     "DLLs/_ctypes_test*",
+    "DLLs/_remote_debugging*",
     "DLLs/_test*",
     "DLLs/_tkinter*",
+    "DLLs/libtommath*",
     "DLLs/tcl*",
-    "DLLs/xxlimited*",
+    "DLLs/xx*",
+    "DLLs/zlib1*",
     "Scripts",
     "include",
     "libs",
@@ -135,29 +141,25 @@ _REMOVED_WINDOWS: Final = (
 )
 # The same, relative to the standard library.
 _REMOVED_FROM_STDLIB: Final = (
-    "cProfile.py",
+    "asyncio/__main__.py",
+    "asyncio/tools.py",
     "config-*",
     "ensurepip",
     "idlelib",
     "lib-dynload/_ctypes_test*",
+    "lib-dynload/_interpchannels*",
+    "lib-dynload/_remote_debugging*",
     "lib-dynload/_test*",
     "lib-dynload/_tkinter*",
     "lib-dynload/_xxtestfuzz*",
-    "lib-dynload/xxlimited*",
-    "pickletools.py",
-    "profile.py",
-    "profiling",
-    "pstats.py",
-    "pydoc.py",
+    "lib-dynload/xx*",
+    "profiling/sampling",
     "pydoc_data",
     "site-packages/*",
-    "tabnanny.py",
     "test",
     "tkinter",
-    "trace.py",
     "turtle.py",
     "turtledemo",
-    "zipapp.py",
 )
 
 _ROOT: Final = Path(__file__).resolve().parent.parent
@@ -167,9 +169,9 @@ _RELEASE_URL: Final = f"https://github.com/astral-sh/python-build-standalone/rel
 _REPOSITORY: Final = {"type": "git", "url": "git+https://github.com/djlint/djLint.git"}
 
 
-def _run(*args: str | Path, cwd: Path = _ROOT) -> str:
+def _run(*args: str | Path, cwd: Path = _ROOT, env: Mapping[str, str] | None = None) -> str:
     result = subprocess.run(  # noqa: S603
-        [str(arg) for arg in args], cwd=cwd, check=False, capture_output=True, text=True
+        [str(arg) for arg in args], cwd=cwd, env=env, check=False, capture_output=True, text=True
     )
     if result.returncode:
         msg = f"{' '.join(map(str, args))} failed:\n{result.stdout}{result.stderr}"
@@ -249,26 +251,98 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
-@functools.cache
-def _minify(source: bytes) -> bytes:
-    """Drop the comments, docstrings and layout of a module, and nothing else."""
-    return python_minifier.minify(
-        importlib.util.decode_source(source),
-        remove_annotations=False,
-        remove_pass=False,
-        remove_literal_statements=True,
-        combine_imports=False,
-        hoist_literals=False,
-        rename_locals=False,
-        remove_object_base=False,
-        convert_posargs_to_args=False,
-        remove_explicit_return_none=False,
-        remove_builtin_exception_brackets=False,
-        constant_folding=False,
-    ).encode()
+# The platforms have most of their modules in common.
+_minify: Final = functools.cache(minify)
+
+
+def _extensions(python: Path) -> list[Path]:
+    """Return the extension modules of the standard library."""
+    return [*python.glob("DLLs/*.pyd"), *python.glob("lib/*/lib-dynload/*.so")]
+
+
+def _modules(python: Path, stdlib: Path) -> dict[str, Path]:
+    """Return the files of the standard library's modules, by the modules' names."""
+    modules = {path.name.partition(".")[0]: path for path in _extensions(python)}
+    for path in stdlib.rglob("*.py"):
+        parts = path.relative_to(stdlib).with_suffix("").parts
+        if parts[0] != "site-packages":
+            modules[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
+    return modules
+
+
+def _imports(
+    node: ast.AST, package: list[str], *, needed: bool = True
+) -> Iterator[tuple[str, bool]]:
+    """Name what the code of a module in the package imports, and whether it needs it.
+
+    It does without what it imports in a `try` that catches the ImportError.
+    """
+    match node:
+        case ast.Import(names=names):
+            yield from ((alias.name, needed) for alias in names)
+        case ast.ImportFrom(module=module, names=names, level=level):
+            base = package[: len(package) - level + 1] if level else []
+            source = ".".join([*base, *([module] if module else [])])
+            yield source, needed
+            yield from ((f"{source}.{alias.name}", needed) for alias in names)
+        case ast.Try(body=body, handlers=handlers):
+            caught = {
+                name.id
+                for handler in handlers
+                for name in ast.walk(handler.type or ast.Name("Exception"))
+                if isinstance(name, ast.Name)
+            }
+            tried = needed and caught.isdisjoint({
+                "BaseException",
+                "Exception",
+                "ImportError",
+                "ModuleNotFoundError",
+            })
+            for child in ast.iter_child_nodes(node):
+                yield from _imports(child, package, needed=tried if child in body else needed)
+        case _:
+            for child in ast.iter_child_nodes(node):
+                yield from _imports(child, package, needed=needed)
+
+
+def _check_trimmed(python: Path, stdlib: Path, before: Iterable[str]) -> None:
+    """Stop when a module left needs one that is gone, or a binary left serves none.
+
+    A new python-build-standalone can bring either.
+    """
+    modules = _modules(python, stdlib)
+    gone = set(before) - modules.keys()
+    imported: set[str] = set()
+    problems: list[str] = []
+    for name, path in modules.items():
+        if path.suffix != ".py":
+            continue
+        package = name.split(".") if path.name == "__init__.py" else name.split(".")[:-1]
+        for module, needed in _imports(ast.parse(path.read_bytes()), package):
+            imported.add(module)
+            if needed and module in gone:
+                problems.append(f"{name} imports {module}, which is gone")
+    extensions = _extensions(python)
+    libraries = [*python.glob("DLLs/*.dll"), *python.glob("lib/lib*")]
+    binaries = {path: path.read_bytes() for path in (*extensions, *libraries)}
+    # Extensions import some modules too, and binaries name the libraries they load.
+    unused = {path: path.name for path in libraries} | {
+        path: name
+        for path in extensions
+        if (name := path.name.partition(".")[0]).startswith("_") and name not in imported
+    }
+    problems.extend(
+        f"nothing uses {path.relative_to(python)}"
+        for path, name in unused.items()
+        if not any(name.encode() in data for other, data in binaries.items() if other != path)
+    )
+    if problems:
+        msg = f"the standard library is cut down wrong: {'; '.join(problems)}"
+        raise RuntimeError(msg)
 
 
 def _trim(python: Path, stdlib: Path, *, windows: bool) -> None:
+    before = _modules(python, stdlib)
     removed = _REMOVED_WINDOWS if windows else _REMOVED_POSIX
     for base, patterns in ((python, removed), (stdlib, _REMOVED_FROM_STDLIB)):
         for pattern in patterns:
@@ -288,6 +362,7 @@ def _trim(python: Path, stdlib: Path, *, windows: bool) -> None:
     if links:
         msg = f"npm would leave out these symbolic links: {links}"
         raise RuntimeError(msg)
+    _check_trimmed(python, stdlib, before)
 
 
 def _install(site: Path, tag: str, *requirements: str | Path) -> None:
@@ -341,6 +416,30 @@ def _requirements() -> dict[str, str]:
     return {entry.partition("==")[0]: entry for entry in entries}
 
 
+def _saved_patterns(folder: Path) -> Path:
+    # A copy of djLint, as any run of the one in src saves its patterns there too.
+    shutil.copytree(
+        _ROOT / "src/djlint", folder / "djlint", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    # With either of these set, djLint saves nothing.
+    unset = {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}
+    env = {name: value for name, value in os.environ.items() if name not in unset}
+    _run(
+        os.environ.get("UV", "uv"),
+        "run",
+        "--isolated",
+        "--frozen",
+        "--no-default-groups",
+        "--python",
+        sys.executable,
+        "npm/save_patterns.py",
+        env=env | {"PYTHONPATH": str(folder)},
+    )
+    # One file serves every platform, but for the one with another byte order,
+    # where djLint finds that it can't use it and makes its own.
+    return folder / f"djlint/__pycache__/patterns.{sys.implementation.cache_tag}.bin"
+
+
 def _install_locked(site: Path, tag: str, requirements: Iterable[str]) -> None:
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "requirements.txt"
@@ -387,6 +486,7 @@ def _build_platform(
     python_version: str,
     hashes: dict[str, str],
     licenses: dict[str, bytes],
+    patterns: Path,
 ) -> Path:
     platform = PLATFORMS[name]
     system, cpu, *libc = name.split("-")
@@ -412,14 +512,12 @@ def _build_platform(
         shutil.rmtree(tests)
     # The commands of the packages, made for a Python that is not this one.
     shutil.rmtree(site / "bin", ignore_errors=True)
-    # Python imports a module from its extension when there is one, so the source
-    # beside it, as of djLint built with mypyc, only shows its lines in
-    # tracebacks. Minified, it would show the wrong ones, and without it they
-    # keep their numbers.
+    # Python imports a module from its extension when there is one and never reads
+    # the source beside it, as of djLint built with mypyc. A traceback gives the
+    # line numbers of a compiled module but doesn't find its source either way.
     for extension in [*site.rglob("*.so"), *site.rglob("*.pyd")]:
         extension.with_name(f"{extension.name.split('.', 1)[0]}.py").unlink(missing_ok=True)
-    # Every module loses its comments, docstrings and layout, so it runs as
-    # under -OO with asserts kept.
+    # Minified, the modules run as under -OO with asserts kept.
     for module in python.rglob("*.py"):
         module.write_bytes(_minify(module.read_bytes()))
     # An unchecked hash lets Python take the bytecode as is: npm gives every
@@ -429,6 +527,7 @@ def _build_platform(
     ):
         msg = f"some of Python's modules for {name} did not compile"
         raise RuntimeError(msg)
+    shutil.copy(patterns, site / "djlint/__pycache__" / patterns.name)
     (python / "licenses").mkdir()
     for license_name, text in licenses.items():
         (python / "licenses" / license_name).write_bytes(text)
@@ -518,18 +617,21 @@ def main(wheels: Path, platforms: list[str]) -> None:
     licenses = _licenses()
     requirements = _requirements()
     packed = [_build_launcher(version)]
-    packed.extend(
-        _build_platform(
-            name,
-            wheels=wheels.resolve(),
-            requirements=requirements,
-            version=version,
-            python_version=python_version,
-            hashes=hashes,
-            licenses=licenses,
+    with tempfile.TemporaryDirectory() as folder:
+        patterns = _saved_patterns(Path(folder))
+        packed.extend(
+            _build_platform(
+                name,
+                wheels=wheels.resolve(),
+                requirements=requirements,
+                version=version,
+                python_version=python_version,
+                hashes=hashes,
+                licenses=licenses,
+                patterns=patterns,
+            )
+            for name in platforms
         )
-        for name in platforms
-    )
     # Zopfli takes minutes for a package, and lets other threads run meanwhile.
     with ThreadPoolExecutor() as pool:
         list(pool.map(_recompress, packed))

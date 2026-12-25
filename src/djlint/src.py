@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, final
 
 from click import echo, style
 
-from djlint.helpers import compile_pattern
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple
@@ -97,6 +97,10 @@ def get_src(src: Iterable[Path], config: Config) -> SrcFiles:
         normalized_item = item.resolve()
 
         if normalized_item.is_file():
+            # By the name it was given too, as for an editor or stdin.
+            if is_excluded(config, item):
+                excluded = True
+                continue
             candidates: Iterable[Path] = (normalized_item,)
             exclude_root = config.project_root
         else:
@@ -166,6 +170,7 @@ _PRAGMA_PATTERNS: Final = MappingProxyType({
 
 def has_pragma(config: Config, first_line: str) -> bool:
     """Check whether a line enables djLint."""
+    first_line = first_line.removeprefix("\ufeff")
     for pattern in _PRAGMA_PATTERNS[config.profile]:
         if pattern.match(first_line):
             return True

@@ -36,8 +36,6 @@ const [MANIFEST] = process.argv.slice(2);
 if (!MANIFEST) {
   throw new Error("usage: node demo-lock.mjs MANIFEST");
 }
-// Installed in the Pyodide below, so it minifies for the Python the demo runs.
-const PYTHON_MINIFIER = "python-minifier==3.4.0";
 const REPO = path.dirname(DOCS);
 const OUT = path.join(DOCS, "public/static/py");
 // Pyodide's own builds of packages, which its lock file names relative to this.
@@ -90,17 +88,20 @@ const pyodide = await loadPyodide();
 // What Pyodide loads to start, before anything else adds to it.
 const boot = String(pyodide.runPython("import json, sys; json.dumps(sorted(sys.modules))"));
 await pyodide.loadPackage("micropip");
-await pyodide.runPythonAsync(`
-import micropip
-
-await micropip.install("${PYTHON_MINIFIER}")
-`);
+const sitePackages = String(pyodide.runPython("import site; site.getsitepackages()[0]"));
+pyodide.FS.writeFile(
+  `${sitePackages}/minify_python.py`,
+  readFileSync(path.join(REPO, "npm/minify_python.py")),
+);
 pyodide.runPython(readFileSync(path.join(DOCS, "demo_python.py"), "utf8"));
-const WORKER = "/demo_worker.py";
+const WORKER = `${sitePackages}/demo_worker.py`;
 pyodide.FS.writeFile(WORKER, readFileSync(path.join(DOCS, "demo_worker.py")));
 
 // The checkout is copied rather than mounted, so the build reads no
-// __pycache__ or compiled module, and writes nothing into it.
+// __pycache__ or compiled module, and writes nothing into it. The command line
+// and the language server stay out: the demo runs djLint through its API.
+const LEFT_OUT =
+  /__pycache__|\.(pyc|pyd|so)$|\b(__main__|_cli|github_output|sarif_output|server)\.py$/u;
 const BUILD = "/build";
 pyodide.FS.mkdirTree(BUILD);
 for (const name of ["pyproject.toml", "README.md", "LICENSE", "LICENSE-THIRD-PARTY"]) {
@@ -111,7 +112,7 @@ for (const entry of readdirSync(path.join(REPO, "src/djlint"), {
   withFileTypes: true,
 })) {
   const relative = path.relative(REPO, path.join(entry.parentPath, entry.name));
-  if (!entry.isFile() || /__pycache__|\.(pyc|pyd|so)$/u.test(relative)) {
+  if (!entry.isFile() || LEFT_OUT.test(relative)) {
     continue;
   }
   const target = `${BUILD}/${relative.replaceAll("\\", "/")}`;
@@ -191,6 +192,9 @@ const wheels = await Promise.all(
   }),
 );
 pyodide.runPython(`bundle(${JSON.stringify(wheels)}, "${WORKER}", "/packages.zip")`);
+const demoCheck = readFileSync(path.join(DOCS, "demo_check.py"), "utf8");
+pyodide.runPython(demoCheck);
+const packagesHash = String(pyodide.runPython('add_patterns("/packages.zip")'));
 
 // The standard library of the npm package's Pyodide, cut down.
 const kept = /** @type {string[]} */ (
@@ -210,15 +214,16 @@ for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm"]) {
  * Writes an archive into public/static/py/, named after its content.
  * @param {string} file - The archive, in the Pyodide above.
  * @param {string} name - Its name, which the hash goes after.
+ * @param {string} [hash] - The hash, if not of the whole archive.
  * @returns {string} Where it went.
  */
-function publish(file, name) {
+function publish(file, name, hash) {
   const data = pyodide.FS.readFile(file);
-  const published = path.join(OUT, `${name}.${sha256(data).slice(0, 16)}.zip`);
+  const published = path.join(OUT, `${name}.${(hash ?? sha256(data)).slice(0, 16)}.zip`);
   writeFileSync(published, data);
   return published;
 }
-const packagesPath = publish("/packages.zip", "packages");
+const packagesPath = publish("/packages.zip", "packages", packagesHash);
 const stdlibPath = publish("/stdlib.zip", "python_stdlib");
 
 // What the demo does, on what the site serves.
@@ -227,13 +232,15 @@ const check = await loadPyodide({
   lockFileContents: { info, packages: {} },
   stdLibURL: stdlibPath,
 });
-const sitePackages = String(check.runPython("import site; site.getsitepackages()[0]"));
 // A Uint8Array: Pyodide takes no Node Buffer.
 check.unpackArchive(new Uint8Array(readFileSync(packagesPath)), "zip", {
   extractDir: sitePackages,
 });
 check.runPython("import importlib; importlib.invalidate_caches()");
-check.runPython(readFileSync(path.join(DOCS, "demo_check.py"), "utf8"));
+check.runPython(demoCheck);
+if (check.runPython("from djlint.patterns import _unsaved; len(_unsaved)") !== 0) {
+  throw new Error("the demo compiled patterns that its archive should come with");
+}
 
 // What the page needs to know.
 const [, djlintVersion] = path.posix.basename(wheelPath).split("-");

@@ -16,8 +16,9 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_TAG_WHOLE
-from djlint.helpers import compile_pattern, mask_raw_text_bodies
+from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
+from djlint.helpers import mask_raw_text_bodies
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -185,7 +186,7 @@ TEMPLATE_STRING_NEWLINE: Final = "\x00DJLINT_STRING_NEWLINE\x00"
 # the reads from successive openers overlap by about a string, and the scan
 # stays linear however many quotes are left open. A comment is read whole
 # first, so a quote in it pairs with nothing after it; one left open, or a
-# comment block never ended, is read only to the next opener of its kind.
+# comment block never ended, is read only to one of the next openers of its kind.
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"""
     (?P<comment>
@@ -193,6 +194,9 @@ _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
       | \{%[-+]?[ \t]*comment\b(?:(?!%\}|\{%).)*+%\}
         (?:(?!\{%[-+]?[ \t]*(?:end)?comment\b).)*+
         \{%[-+]?[ \t]*endcomment[ \t]*[-+]?%\}
+    """
+    rf"      | {TEMPLATE_COMMENT}"
+    r"""
     )
   | \{\{(?:\\.|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}
   | \{%(?:\\.|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%\}|\{%).)*+%\}
@@ -257,7 +261,7 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
         )
 
         if lowered == "class" and config.preserve_class_newlines:
-            lines = [line.strip() for line in value[1:-1].splitlines()]
+            lines = [line.strip(COLLAPSIBLE_WHITESPACE) for line in value[1:-1].split("\n")]
             class_lines = [line for line in lines if line]
             if len(class_lines) < MIN_MULTILINE_CLASS_LINES:
                 encoded_value = " ".join(class_lines)

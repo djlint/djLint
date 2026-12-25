@@ -561,6 +561,76 @@ def test_non_line_ending_separators_are_content(separator: str) -> None:
     assert source == output
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\x0b", "\x0c"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        '<a title="a{}b">x</a>\n',
+        "<a title=\"{{{{ x ~ 'a{}b' }}}}\">x</a>\n",
+        '<style>\n    a {{\n        content: "a{}b"\n    }}\n</style>\n',
+    ],
+)
+def test_non_line_ending_separators_in_quotes_are_content(template: str, separator: str) -> None:
+    source = template.format(separator)
+    output = formatter(config_builder({"profile": "jinja", "format_css": True}), source)
+
+    printer(source, source, output)
+    assert source == output
+
+
+@pytest.mark.parametrize("separator", ["\u0085", "\x0b", "\x0c"])
+def test_non_line_ending_separators_do_not_break_a_formatted_script(separator: str) -> None:
+    source = f'<script>x="a{separator}b";y=1</script>\n'
+    expected = f'<script>\n    x = "a{separator}b";\n    y = 1\n</script>\n'
+    output = formatter(config_builder({"format_js": True}), source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '<script>x="a{}b";y=1</script>\n',
+        "<script>var r ={}/ab+c/.test(s);</script>\n",
+        '<script type="application/json">{{"a":"x{}y"}}</script>\n',
+        "<a onclick=\"f('a{}b');g()\">x</a>\n",
+    ],
+)
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"])
+def test_script_with_a_unicode_line_break_is_left_as_written(source: str, separator: str) -> None:
+    source = source.format(separator)
+    config = config_builder({
+        "format_js": True,
+        "format_attribute_js_json": True,
+        "format_attribute_js_json_pattern": "^onclick$",
+        "max_attribute_length": 0,
+    })
+    output = formatter(config, source)
+
+    printer(source, source, output)
+    assert source == output
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u2028", "\u3000"])
+@pytest.mark.parametrize(
+    ("template", "options"),
+    [
+        ('<a title="a{}\n{}b">x</a>\n', {}),
+        ('<a class="{}a\n          b{}">x</a>\n', {"preserve_class_newlines": True}),
+        ('<a style="{}a: b;\n          c: d{}">x</a>\n', {"max_attribute_length": 5}),
+    ],
+)
+def test_space_that_html_does_not_collapse_is_kept_in_attributes(
+    template: str, options: dict[str, object], space: str
+) -> None:
+    source = template.format(space, space)
+    output = formatter(config_builder(options), source)
+
+    printer(source, source, output)
+    assert source == output
+
+
 def test_crlf_line_endings_are_kept() -> None:
     source = "<div>\r\n<p>x</p>\r\n</div>\r\n"
     expected = "<div>\r\n    <p>x</p>\r\n</div>\r\n"
@@ -573,6 +643,36 @@ def test_crlf_line_endings_are_kept() -> None:
 def test_lone_carriage_returns_are_line_endings() -> None:
     source = "<div>\r<p>x</p>\r</div>\r"
     expected = "<div>\n    <p>x</p>\n</div>\n"
+    output = formatter(config_builder(), source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param("\ufeff<div>\n    <p>x</p>\n</div>\n", None, id="formatted_block"),
+        pytest.param(
+            "\ufeff<div><p>x</p></div>\n", "\ufeff<div>\n    <p>x</p>\n</div>\n", id="block"
+        ),
+        pytest.param("\ufeff<p>x</p>\n", None, id="paragraph"),
+        pytest.param("\ufeffhello <div>x</div>\n", "\ufeffhello\n<div>x</div>\n", id="text"),
+        pytest.param(
+            "\ufeff<div>\r\n<p>x</p>\r\n</div>\r\n",
+            "\ufeff<div>\r\n    <p>x</p>\r\n</div>\r\n",
+            id="crlf",
+        ),
+        pytest.param("\ufeff", None, id="only_a_byte_order_mark"),
+        pytest.param(
+            "\ufeff" * 2000 + "<p>x</p>\n",
+            "\ufeff" * 2000 + "\n<p>x</p>\n",
+            id="only_the_first_is_a_mark",
+        ),
+    ],
+)
+def test_byte_order_mark_is_not_content(source: str, expected: str | None) -> None:
+    expected = source if expected is None else expected
     output = formatter(config_builder(), source)
 
     printer(expected, source, output)

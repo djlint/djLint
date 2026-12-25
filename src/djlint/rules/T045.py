@@ -24,13 +24,9 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
-from djlint.helpers import (
-    child_of_ignored_block,
-    compile_pattern,
-    inside_ignored_linter_block,
-    inside_ignored_rule,
-)
+from djlint.helpers import child_of_ignored_block, inside_ignored_linter_block, inside_ignored_rule
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

@@ -6,7 +6,8 @@ on:
   pull_request:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # A rerun waits for a newer run of the pull request instead of cancelling it.
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 permissions: {}
 jobs:
   check:
@@ -146,3 +147,28 @@ jobs:
           # A non-editable install builds a wheel, which the hook compiles.
           HATCH_BUILD_HOOK_ENABLE_MYPYC: ${{ matrix.mypyc && '1' || '0' }}
           UV_NO_EDITABLE: ${{ matrix.mypyc && '1' || '0' }}
+  rerun:
+    # Reruns the failed jobs up to three times, which gets past flaky tests and
+    # runners that never picked a job up. A job no runner picked up is
+    # `abandoned`: failure() doesn't count it and only a direct `needs` shows
+    # it, so every job is listed there. The Rerun workflow waits for this run to
+    # finish. A fork's pull request is left out: its token is read-only.
+    if: >-
+      ${{ (failure() || contains(needs.*.result, 'abandoned')) && github.run_attempt < 4
+      && (github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository) }}
+    needs:
+      - check
+      - docs
+      - npm
+      - oxlint
+      - pre-commit
+      - pytest
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write # to start the Rerun workflow
+    steps:
+      - run: gh workflow run rerun.yml --field "run-id=$GITHUB_RUN_ID"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

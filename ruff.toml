@@ -69,8 +69,13 @@ unfixable = ["RUF027", "T"]
 "docs/demo_*.py" = ["INP001"]
 # A script, which reports what it built.
 "npm/build.py" = ["T201"]
+# Imported by that script and in the demo's Pyodide.
+"npm/minify_python.py" = ["INP001"]
+"npm/save_patterns.py" = ["F401", "INP001"]
+# What wraps regex.compile for the rest.
+"src/djlint/patterns.py" = ["TID251"]
 "src/djlint/rules/*" = ["ARG001", "N999"]
-"tests/*" = ["FBT001", "S101", "T201", "PLR2004"]
+"tests/*" = ["FBT001", "S101", "T201", "PLR2004", "TID251"]
 
 [lint.flake8-pytest-style]
 warns-require-match-for = ["*"]
@@ -80,6 +85,9 @@ ignore-names = ["_name_", "_value_"]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+[lint.flake8-tidy-imports.banned-api]
+"regex.compile".msg = "Use `djlint.patterns.compile_pattern`, which keeps the compiled pattern for the next run."
 
 [lint.flake8-type-checking]
 exempt-modules = []

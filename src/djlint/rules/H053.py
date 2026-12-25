@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.helpers import (
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     mutually_exclusive,
@@ -35,6 +34,7 @@ from djlint.helpers import (
     tokenize_markup,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if sys.version_info >= (3, 13):  # pragma: >=3.13 cover
     from typing import NamedTuple
@@ -66,8 +66,8 @@ _TAG_START_PATTERN: Final = compile_pattern(
     re.M,
 )
 _CLOSING_DELIMITERS: Final = {"{{": "}}", "{%": "%}", "{#": "#}"}
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{/\s*([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
 # whitespace written between a delimiter and the tag name, which every
 # template language allows and the shared patterns spell as a space
 _LEADING_SPACE_PATTERN: Final = compile_pattern(r"^(\{[{%#][-+~]?)\s+")
@@ -152,7 +152,7 @@ def _configured_role(config: Config, tag: str) -> tuple[str, str] | None:
     canonical = _canonical(tag)
     if config.tag_unindent_line_ix_pattern.match(canonical):
         return "branch", ""
-    if config.template_unindent_ix_pattern.match(canonical):
+    if config.template_end_ix_pattern.match(canonical):
         end_name = _END_NAME_PATTERN.match(canonical)
         if end_name is None:
             return "close", ""

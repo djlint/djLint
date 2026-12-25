@@ -94,13 +94,22 @@ def lint_text(config: Config, text: str, filename: str = "-") -> list[Finding]:
     # As reading a file does, or a rule on blank lines misses `\r\n`.
     text = text.replace("\r\n", "\n")
     errors = linter(config, text, filename, Path(filename).as_posix())[filename]
-    return [
-        Finding(
-            error["code"],
-            error["message"],
-            error["match"],
-            *finding_position(error),
-            *finding_end(error),
+    # The linter counts columns from after a byte order mark, which is still
+    # a character of the text here.
+    mark = int(text.startswith("\ufeff"))
+    findings = []
+    for error in sorted(errors, key=finding_position):
+        line, column = finding_position(error)
+        end_line, end_column = finding_end(error)
+        findings.append(
+            Finding(
+                error["code"],
+                error["message"],
+                error["match"],
+                line,
+                column + mark if line == 1 else column,
+                end_line,
+                end_column + mark if end_line == 1 else end_column,
+            )
         )
-        for error in sorted(errors, key=finding_position)
-    ]
+    return findings
