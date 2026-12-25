@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING
 
 from djlint.helpers import (
     Span,
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     read_django_template,
     tokenize_markup,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

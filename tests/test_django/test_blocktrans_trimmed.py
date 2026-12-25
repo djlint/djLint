@@ -14,6 +14,7 @@ blocktrans/late "trimmed" can be fully formatted.
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 import pytest
@@ -23,6 +24,8 @@ from tests.conftest import config_builder, printer
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from djlint.settings import Config
 
 test_data = [
     pytest.param(
@@ -283,3 +286,14 @@ def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+def test_blocks_in_inline_tags_are_formatted_in_linear_time(django_config: Config) -> None:
+    source = (
+        "<li><strong>{% blocktranslate trimmed %}a b{% endblocktranslate %}</strong></li>\n" * 1000
+    )
+
+    started = time.perf_counter()
+    formatter(django_config, source)
+
+    assert time.perf_counter() - started < 5

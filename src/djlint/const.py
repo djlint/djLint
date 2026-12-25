@@ -469,14 +469,39 @@ SKIP_TEMPLATE_TAG: Final = (
     r"|\{%(?:(?!%\}|\{[{%]).)*%\}(*SKIP)(*FAIL)"
 )
 
+
+def _template_comment(opening: str, closing: str) -> str:
+    """Match a comment up to its first closing delimiter.
+
+    An opener in it is text. Reading on past any number of them would read a
+    run of comments never closed again from each one, so two are the limit.
+    """
+    return rf"(?:{opening}(?:(?!{closing}|{opening}).)*+){{1,3}}+{closing}"
+
+
+# A Handlebars or Go comment.
+TEMPLATE_COMMENT: Final = "|".join((
+    _template_comment(r"\{\{~?!--", r"--~?\}\}"),
+    _template_comment(r"\{\{~?!(?!--)", r"\}\}"),
+    _template_comment(r"\{\{-?\s*/\*", r"\*/\s*-?\}\}"),
+))
+
+# A "{{ }}" tag read whole, its strings included, and what follows its "{{". An
+# escaped quote outside a string opens none.
+TEMPLATE_EXPRESSION_REST: Final = (
+    r"""(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!\}\}|\{\{).)*+\}\}"""
+)
+TEMPLATE_EXPRESSION: Final = rf"\{{\{{{TEMPLATE_EXPRESSION_REST}"
+
 # A template tag read whole, its strings included, so neither a quote nor a
 # ">" written in one, as in "{{ "a > b" }}", is read as the html around it.
-# A closer in a string does not end it; a quote left open is a character.
+# A closer in a string does not end it; a quote left open is a character, and
+# so is every quote in a Handlebars or Go comment.
 # Each tag gives up at the next opener of its kind, which keeps a run of
 # unclosed ones linear. Free of spaces and "#", for verbose patterns.
 TEMPLATE_TAG_WHOLE: Final = (
-    r"""\{\{(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!\}\}|\{\{).)*+\}\}"""
-    r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%\}|\{%).)*+%\}"""
+    rf"{TEMPLATE_COMMENT}|{TEMPLATE_EXPRESSION}"
+    r"""|\{%(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|\\["']|(?!%\}|\{%).)*+%\}"""
     r"""|\{\#(?:(?!\#\}|\{\#).)*+\#\}"""
 )
 

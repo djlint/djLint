@@ -16,13 +16,13 @@ import regex as re
 
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
-    compile_pattern,
     inside_ignored_linter_block,
     inside_ignored_rule,
     lint_ignored_block_spans,
     overlaps_ignored_block,
 )
 from djlint.lint import get_line
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

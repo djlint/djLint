@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from djlint.helpers import (
-    branch_context,
-    branched_blocks,
+    branch_contexts,
     inside_ignored_linter_block,
     inside_ignored_rule,
     mutually_exclusive,
@@ -38,15 +37,7 @@ def _odd_cells(html: str) -> Iterator[TagToken]:
     Cells in sibling branches of a template block are not a mixture
     either: only one of them is ever rendered.
     """
-    blocks = branched_blocks(html)
-    contexts: dict[int, dict[int, int]] = {}
-
-    def context(token: TagToken) -> dict[int, int]:
-        cached = contexts.get(token.start)
-        if cached is None:
-            cached = contexts[token.start] = branch_context(blocks, token.start)
-        return cached
-
+    context_at = branch_contexts(html)
     depth = 0
     row_cell = ""
     row_token: TagToken | None = None
@@ -83,7 +74,7 @@ def _odd_cells(html: str) -> Iterator[TagToken]:
                     row_cell, row_token = open_cell.name.lower(), open_cell
                 elif open_cell.name.lower() != row_cell and not (
                     row_token is not None
-                    and mutually_exclusive(context(row_token), context(open_cell))
+                    and mutually_exclusive(context_at(row_token.start), context_at(open_cell.start))
                 ):
                     yield open_cell
                 open_cell = None

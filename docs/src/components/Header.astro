@@ -9,6 +9,7 @@ import Sidebar from "@astrojs/starlight/components/Sidebar.astro";
 import SiteTitle from "@astrojs/starlight/components/SiteTitle.astro";
 import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
 import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+
 import { pageId } from "../utils/route";
 
 const { t } = Astro.locals;
@@ -31,13 +32,11 @@ const links = [
     <SiteTitle />
   </div>
   <nav class="top-nav print:hidden" aria-label={t("djlint.sections")}>
-    {
-      links.map(([slug, key]) => (
-        <a href={`/${prefix}${slug}/`} aria-current={page === slug ? "page" : undefined}>
-          {t(key)}
-        </a>
-      ))
-    }
+    {links.map(([slug, key]) => (
+      <a href={`/${prefix}${slug}/`} aria-current={page === slug ? "page" : undefined}>
+        {t(key)}
+      </a>
+    ))}
   </nav>
   <div class="search sl-flex print:hidden">
     <Search />
@@ -49,23 +48,21 @@ const links = [
     <ThemeSelect />
     <LanguageSelect />
   </div>
-  {
-    !route.hasSidebar && (
-      <>
-        <button class="menu-button print:hidden" popovertarget="dj-menu">
-          <Icon name="bars" class="open-menu" />
-          <Icon name="close" class="close-menu" />
-          <span class="sr-only">{t("menuButton.accessibleLabel")}</span>
-        </button>
-        {/* The docs pages' own sidebar, so the menu is the same on every page. */}
-        <div id="dj-menu" class="menu" popover>
-          <div class="sidebar-content">
-            <Sidebar />
-          </div>
+  {!route.hasSidebar && (
+    <>
+      <button class="menu-button print:hidden" popovertarget="dj-menu">
+        <Icon name="bars" class="open-menu" />
+        <Icon name="close" class="close-menu" />
+        <span class="sr-only">{t("menuButton.accessibleLabel")}</span>
+      </button>
+      {/* The docs pages' own sidebar, so the menu is the same on every page. */}
+      <div id="dj-menu" class="menu" popover>
+        <div class="sidebar-content">
+          <Sidebar />
         </div>
-      </>
-    )
-  }
+      </div>
+    </>
+  )}
 </div>
 
 <style>

@@ -9,9 +9,12 @@ anything.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import yaml
 from demo_worker import run
 
+import djlint
 from djlint.settings import _PROFILES  # noqa: PLC2701
 
 TEMPLATE = """---
@@ -27,6 +30,7 @@ title: demo
 {% endblock %}{{#if b}}<br>{{/if}}{{ if .c }}<img src="a.png">{{ end }}
 </body></html>
 """
+RULES = yaml.safe_load(Path(djlint.__file__).with_name("rules.yaml").read_text(encoding="utf-8"))
 EVERYTHING = {
     "close_void_tags": True,
     "custom_blocks": "toc",
@@ -35,6 +39,7 @@ EVERYTHING = {
     "format_css": True,
     "format_js": True,
     "ignore": "H000",
+    "include": ",".join(rule["name"] for entry in RULES for rule in entry.values()),
     "max_line_length": 40,
     "name_endblocks": True,
     "preserve_blank_lines": True,
@@ -43,5 +48,8 @@ EVERYTHING = {
     "sort_load_tags": True,
 }
 
-for options in [EVERYTHING, *({"profile": profile} for profile in sorted(_PROFILES))]:
+# close_void_tags turns H018 off, so that rule gets a run without it.
+RUNS = (EVERYTHING, {"include": "H018"}, *({"profile": name} for name in sorted(_PROFILES)))
+
+for options in RUNS:
     run(TEMPLATE, json.dumps(options))

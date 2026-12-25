@@ -4,12 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from djlint.helpers import (
-    RE_FLAGS_IS,
-    compile_pattern,
-    inside_ignored_linter_block,
-    overlaps_ignored_block,
-)
+from djlint.helpers import RE_FLAGS_IS, inside_ignored_linter_block, overlaps_ignored_block
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final

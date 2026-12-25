@@ -23,7 +23,6 @@ from djlint.helpers import (
     RE_FLAGS_IX,
     RE_FLAGS_MSX,
     YAML_FRONT_MATTER,
-    compile_pattern,
     inside_html_attribute,
     inside_ignored_block,
     inside_ignored_block_span,
@@ -32,6 +31,7 @@ from djlint.helpers import (
     is_safe_closing_tag,
     split_option_list,
 )
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final
@@ -83,7 +83,7 @@ def _opening_line_pattern(config: Config) -> re.Pattern[str]:
     block tag, or an html tag that is neither void nor self closed, with
     nothing else on the line.
     """
-    return re.compile(
+    return compile_pattern(
         rf"""
         [ \t]*
         (?:
@@ -105,8 +105,7 @@ def clean_whitespace(html: str, config: Config) -> str:
     def strip_space(config: Config, html: str, match: re.Match[str]) -> str:
         """Trim the whitespace on a line that is layout rather than content.
 
-        A line inside an ignored block keeps everything, unless it is a
-        closing tag safe to indent. One that starts inside a verbatim block
+        A line inside an ignored block keeps everything. One that starts inside a verbatim block
         but runs past its end, as in "  x  </pre> tail", opens with the
         block's own content rather than with indentation, so that
         whitespace stays; a block whose closing tag is safe to indent
@@ -115,9 +114,7 @@ def clean_whitespace(html: str, config: Config) -> str:
         opening tag, so only its leading indentation goes and the line can
         still be re-indented.
         """
-        if inside_ignored_block(config, html, match) and not is_safe_closing_tag(
-            config, match.group()
-        ):
+        if inside_ignored_block(config, html, match):
             return match.group()
 
         leading = ""
@@ -139,7 +136,7 @@ def clean_whitespace(html: str, config: Config) -> str:
         return leading + match.group(1) + blank_lines
 
     def strip_spaces(pattern: str, html: str) -> str:
-        return re.sub(pattern, partial(strip_space, config, html), html, flags=re.M)
+        return compile_pattern(pattern, re.M).sub(partial(strip_space, config, html), html)
 
     line_contents = r"(.*?)"
     trailing_contents = r"\n \t"
@@ -176,12 +173,9 @@ def clean_whitespace(html: str, config: Config) -> str:
 
     if config.blank_line_after_tag:
         for tag in split_option_list(config.blank_line_after_tag):
-            html = re.sub(
-                rf"((?:{{%[-+]?\s*?{tag}\b[^}}]+?[-+]?%}}\n?)+)",
-                partial(add_blank_line_after, config, html),
-                html,
-                flags=RE_FLAGS_IMS,
-            )
+            html = compile_pattern(
+                rf"((?:{{%[-+]?\s*?{tag}\b[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS
+            ).sub(partial(add_blank_line_after, config, html), html)
 
     def add_blank_line_before(
         config: Config,
@@ -228,12 +222,10 @@ def clean_whitespace(html: str, config: Config) -> str:
         for tag in split_option_list(config.blank_line_before_tag):
             attach_comments = not tag.startswith("end")
             func = partial(add_blank_line_before, config, html, opening_line, attach_comments)
-            html = re.sub(
+            html = compile_pattern(
                 rf"(?<!^\n)({comment_lines if attach_comments else ''}(?:{{%[-+]?\s*?{tag}\b[^}}]+?[-+]?%}}\n?)+)",
-                func,
-                html,
-                flags=RE_FLAGS_IMS,
-            )
+                RE_FLAGS_IMS,
+            ).sub(func, html)
 
     def yaml_add_blank_line_after(html: str, match: re.Match[str]) -> str:
         """Add a blank line after yaml front matter that has none."""
@@ -274,21 +266,19 @@ def _multiline_template_blocks(
     if authored_html is None:
         return Counter()
 
-    authored_html = "\n".join(authored_html.splitlines())
     if "{%" not in authored_html or "\n" not in authored_html:
         return Counter()
 
     return Counter(
         _template_block_key(match.group(1), match.group(2))
-        for match in re.finditer(
+        for match in compile_pattern(
             rf"""
             {{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}}
             ([^%]*?)
             {{%[-+]?[ ]++end\1[ ]*?%}}
             """,
-            authored_html,
-            flags=RE_FLAGS_IMX,
-        )
+            RE_FLAGS_IMX,
+        ).finditer(authored_html)
         if "\n" in match.group(2) and match.group(2).strip()
     )
 
@@ -363,11 +353,11 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         return html
 
     blank_line_after_patterns = tuple(
-        re.compile(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
+        compile_pattern(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
         for tag in split_option_list(config.blank_line_after_tag)
     )
     blank_line_before_patterns = tuple(
-        re.compile(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
+        compile_pattern(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
         for tag in split_option_list(config.blank_line_before_tag)
     )
 
@@ -468,12 +458,10 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
 
     func = partial(condense_html_line, config, html)
 
-    html = re.sub(
+    html = compile_pattern(
         rf"(<({config.optional_single_line_html_tags})\b{TAG_ATTRIBUTES}>)\s*+([^<\n]*?)\s*+(</(\2)>)",
-        func,
-        html,
-        flags=RE_FLAGS_IMSX,
-    )
+        RE_FLAGS_IMSX,
+    ).sub(func, html)
 
     multiline_blocks = _multiline_template_blocks(authored_html, config)
 
@@ -495,9 +483,7 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         return condense_line(config, html, match, inline=True)
 
     func = partial(condense_template_line, config, html)
-    return re.sub(
+    return compile_pattern(
         rf"((?:\s|^){{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}})\s*+([^%\n]*?)\s*+({{%[-+]?[ ]++end(\2)[ ]*?%}})",
-        func,
-        html,
-        flags=RE_FLAGS_IMX,
-    )
+        RE_FLAGS_IMX,
+    ).sub(func, html)

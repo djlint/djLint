@@ -21,7 +21,8 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
-from djlint.helpers import compile_pattern, mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,10 +45,14 @@ def formatter(config: Config, rawcode: str) -> str:
     Those are content: rewriting one as a newline breaks a javascript
     string that holds it.
     """
-    if not rawcode:
+    # A byte order mark is not markup: set it aside rather than let it count
+    # as text in front of the first tag.
+    markup = rawcode.removeprefix("\ufeff")
+    if not markup:
         return rawcode
+    byte_order_mark = rawcode[: len(rawcode) - len(markup)]
 
-    normalized_code = _CARRIAGE_RETURN_LINE_ENDING_PATTERN.sub("\n", rawcode).removesuffix("\n")
+    normalized_code = _CARRIAGE_RETURN_LINE_ENDING_PATTERN.sub("\n", markup).removesuffix("\n")
     mako_masked: list[MaskedMako] = []
     if config.profile in _MAKO_PROFILES:
         normalized_code, mako_masked = mask_mako(
@@ -92,7 +97,7 @@ def formatter(config: Config, rawcode: str) -> str:
     if restored is None:
         return rawcode
 
-    return _match_source_line_endings(restored, rawcode)
+    return byte_order_mark + _match_source_line_endings(restored, rawcode)
 
 
 def _match_source_line_endings(formatted: str, rawcode: str) -> str:

@@ -126,6 +126,274 @@ test_data = [
         ),
         id="inline_child_before_text",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            '    <a href="/">\n'
+            "        <span>\n"
+            "            Read more\n"
+            "        </span></a>\n"
+            "    <p>text</p>\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        (
+            "<div>\n"
+            '    <a href="/">\n'
+            "        <span>Read more </span></a>\n"
+            "    <p>text</p>\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        id="closes_two_tags_on_one_line",
+    ),
+    pytest.param(
+        (
+            "<ul>\n"
+            "    <li>\n"
+            "        <strong>Please report it through our\n"
+            '            <a href="/bounty">Bug Bounty Program</a></strong>,\n'
+            "        which explains how.\n"
+            "    </li>\n"
+            "    <li>text</li>\n"
+            "</ul>\n"
+        ),
+        (
+            "<ul>\n"
+            "    <li>\n"
+            "        <strong>Please report it through our\n"
+            '            <a href="/bounty">Bug Bounty Program</a></strong>,\n'
+            "        which explains how.\n"
+            "    </li>\n"
+            "    <li>text</li>\n"
+            "</ul>\n"
+        ),
+        id="whole_tag_and_a_close_before_text",
+    ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            '    <a href="/">\n'
+            "        <b>\n"
+            "            <span>\n"
+            "                Read more\n"
+            "            </span></b></a>\n"
+            "    <p>text</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "{% if x %}\n"
+            '    <a href="/">\n'
+            "        <b>\n"
+            "            <span>Read more </span></b></a>\n"
+            "    <p>text</p>\n"
+            "{% endif %}\n"
+        ),
+        id="closes_three_tags_on_one_line_in_a_block",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if outer %}\n"
+            "{% if inner %}\n"
+            "<span>\n"
+            "</span></div>{% endif %} tail\n"
+            "<p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if outer %}\n"
+            "        {% if inner %}\n"
+            "            <span></span></div>{% endif %} tail\n"
+            "        <p>after</p>\n"
+            "    {% endif %}\n"
+        ),
+        id="closes_two_tags_and_a_block_on_one_line",
+    ),
+    pytest.param(
+        ("<div>\n<b>\ntext</b><span>\n<br>\n</span>\n<p>after</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    <b>\n"
+            "        text</b><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_tag_and_opens_another",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "    <p>\n"
+            "        Sign in with\n"
+            '        <a href="/saml">SAML\n'
+            '            authentication</a>, <a href="/ldap">LDAP\n'
+            "            sync</a>, or a\n"
+            "        password.\n"
+            "    </p>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <p>\n"
+            "        Sign in with\n"
+            '        <a href="/saml">SAML\n'
+            '            authentication</a>, <a href="/ldap">LDAP\n'
+            "            sync</a>, or a\n"
+            "        password.\n"
+            "    </p>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="link_ends_and_the_next_one_starts",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "<em>\n"
+            "<strong>\n"
+            "text</strong>{% if x %}text{% endif %}</em>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <em>\n"
+            "        <strong>text</strong>{% if x %}text{% endif %}</em>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="whole_tag_and_block_before_a_close",
+    ),
+    pytest.param(
+        ("<div>\n{% if x %}\ntext\n{% endif %}<em>text</em>\n<p>after</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% if x %}\n"
+            "        text\n"
+            "    {% endif %}<em>text</em>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="whole_tag_after_a_block",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "<b>\n"
+            "{% if x %}\n"
+            "text\n"
+            "{% endif %}text</b><span>\n"
+            "<br>\n"
+            "</span>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    <b>\n"
+            "        {% if x %}\n"
+            "            text\n"
+            "        {% endif %}text</b><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_block_and_a_tag_and_opens_another",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% for y in x %}\n"
+            "{% if y %}\n"
+            "<br>\n"
+            "{% endif %}{% endfor %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% for y in x %}\n"
+            "        {% if y %}\n"
+            "            <br>\n"
+            "        {% endif %}{% endfor %}text\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_two_blocks_before_text",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% if x %}\n"
+            "<i>\n"
+            "<b>\n"
+            "{% endif %}text</b></i><span>\n"
+            "<br>\n"
+            "</span>\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% if x %}\n"
+            "        <i>\n"
+            "            <b>\n"
+            "    {% endif %}text</b></i><span>\n"
+            "        <br>\n"
+            "    </span>\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_a_block_and_the_tags_left_open_in_it",
+    ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            "{% if y %}\n"
+            "<div>\n"
+            "{% else %}\n"
+            '<div class="a">\n'
+            "{% endif %}{% endif %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "{% if x %}\n"
+            "    {% if y %}\n"
+            "        <div>\n"
+            "    {% else %}\n"
+            '        <div class="a">\n'
+            "    {% endif %}{% endif %}text\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        id="closes_two_blocks_whose_branches_open_a_tag",
+    ),
+    pytest.param(
+        (
+            "{% if x %}\n"
+            "{% if y %}\n"
+            "<br>\n"
+            '{% endif %}{# {% endif %} {# #}{{ "{% endif %}" }}\n'
+            "<p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        (
+            "{% if x %}\n"
+            "    {% if y %}\n"
+            "        <br>\n"
+            '    {% endif %}{# {% endif %} {# #}{{ "{% endif %}" }}\n'
+            "    <p>after</p>\n"
+            "{% endif %}\n"
+        ),
+        id="closes_a_block_before_end_tags_that_are_text",
+    ),
 ]
 
 
@@ -135,6 +403,7 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+    assert formatter(basic_config, output) == output
 
 
 def test_a_line_of_inline_tags_before_a_block_is_indented_at_once(django_config: Config) -> None:

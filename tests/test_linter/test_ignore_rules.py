@@ -75,3 +75,19 @@ def test_base(source: str, expected: list[LintError]) -> None:
         *(x for x in expected if x not in output[filename]),
     )
     assert not mismatch
+
+
+@pytest.mark.parametrize(
+    ("source", "profile"),
+    [
+        pytest.param("{%- comment -%}\n<img>\n{%- endcomment -%}\n", "liquid", id="trimming tags"),
+        pytest.param("{{!-- a }}\n<img>\n--}}\n", "handlebars", id="handlebars"),
+        pytest.param("{{! a\n<img> }}\n", "handlebars", id="short handlebars"),
+        pytest.param("{{/* a\n<img> */}}\n", "golang", id="go"),
+    ],
+)
+def test_a_comment_is_not_linted(source: str, profile: str) -> None:
+    filename = "test.html"
+    config = config_builder({"profile": profile})
+
+    assert linter(config, source, filename, filename)[filename] == []

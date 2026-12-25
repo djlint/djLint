@@ -31,12 +31,12 @@ repos:
           - stylelint-config-recess-order@7.10.2
           - stylelint-config-standard@41.1.0
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 26cd0bb1497f53caf41ea4990acfca823d866cef # frozen: v1.11.4
+    rev: 5cc0c4cc287dae6446dfa03319daaa93bce5568f # frozen: v1.12.1
     hooks:
       - id: tombi-format
         exclude: ^uv.lock$
   - repo: https://github.com/oxc-project/mirrors-oxfmt
-    rev: e26be6468ac6a11f48ad516fa79f0b839cee3ae3 # frozen: v0.82.0
+    rev: 15e54626fb9bcc5e111945fb01bee435ceb858fc # frozen: v0.84.0
     hooks:
       - id: oxfmt
         language: node
@@ -45,16 +45,16 @@ repos:
         args:
           - --no-error-on-unmatched-pattern
         additional_dependencies:
-          - oxfmt@0.82.0
+          - oxfmt@0.84.0
   - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # frozen: v0.17.6
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
     hooks:
       - id: ruff-check
         args:
           - --fix
       - id: ruff-format
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c # frozen: v2.4.1
+    rev: 43728187883193f21b390f1d150b9e4c032f167a # frozen: v2.5.0
     hooks:
       - id: mypy
         language: python
@@ -67,9 +67,8 @@ repos:
           - json5==0.17.3
           - pathspec==1.1.1
           - pytest==9.2.0
-          - python-minifier==3.4.0
-          - types-pyyaml==6.0.12.20261206
-          - types-regex==2026.12.6.20261207
+          - types-pyyaml==6.0.12.20261220
+          - types-regex==2026.12.19.20261222
           - zopfli==0.4.3
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
