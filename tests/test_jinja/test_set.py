@@ -176,6 +176,54 @@ test_data = [
         ('<div>\n    {% set x = [\n        "a\\"]",\n        y\n    ] %}\n</div>\n'),
         id="a bracket after an escaped quote in a set string is still in the string",
     ),
+    pytest.param(
+        '{% set phone = "\\+?\\d{3}-\\d{4}" %}',
+        '{% set phone = "\\+?\\d{3}-\\d{4}" %}\n',
+        id="backslashes_of_a_regex_are_kept",
+    ),
+    pytest.param(
+        "{% set patterns = {'zip':'\\d{5}', 'math':['\\(x\\)', 'a\\/b']} %}",
+        '{% set patterns = {"zip": "\\d{5}", "math": ["\\(x\\)", "a\\/b"]} %}\n',
+        id="backslashes_in_a_dict_are_kept",
+    ),
+    pytest.param(
+        r"{% set x = ['\\d \\\d', 'it\'s \d', 'a\n\tb'] %}",
+        '{% set x = ["\\\\d \\\\\\d", "it\'s \\d", "a\\n\\tb"] %}\n',
+        id="escaped_backslashes_and_quotes_are_told_apart",
+    ),
+    pytest.param(
+        "{{ field('\\d+') }}", '{{ field("\\d+") }}\n', id="backslashes_in_a_call_are_kept"
+    ),
+    pytest.param(
+        '{{ field("\\d+", "\\8") }}',
+        "{{ field('\\d+', '\\8') }}\n",
+        id="backslashes_in_a_call_with_several_arguments_are_kept",
+    ),
+    pytest.param(
+        '{% set x = ["\\1", "\\08"] %}',
+        '{% set x = ["\\1", "\\08"] %}\n',
+        id="octal_escapes_are_kept",
+    ),
+    pytest.param(
+        '<a title="{{ field("\\d+", x) }}"></a>',
+        "<a title=\"{{ field('\\d+', x) }}\"></a>\n",
+        id="backslashes_in_a_call_in_an_attribute_are_kept",
+    ),
+    pytest.param(
+        '{% set x = ["\\u29f7", "\\d"] %}',
+        '{% set x = ["\\u29f7", "\\d"] %}\n',
+        id="the_escape_of_the_character_that_holds_a_backslash_is_kept",
+    ),
+    pytest.param(
+        '{% set x = "\\\t\u29f7\\d" %}',
+        '{% set x = "\\\t\u29f7\\d" %}\n',
+        id="the_character_that_holds_a_backslash_is_kept",
+    ),
+    pytest.param(
+        '{% set x = "\\\t" %}',
+        '{% set x = "\\\t" %}\n',
+        id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",
+    ),
 ]
 
 
