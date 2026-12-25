@@ -89,6 +89,11 @@ def compile_pattern(pattern: str, flags: int = 0, /) -> re.Pattern[str]:
     Every Config asks for its patterns again, and the language server builds one
     on every change. This cache holds them instead of regex's, which on a regex
     too old for ``cache_pattern`` holds them too.
+
+    A pattern is found again only if the next run asks for the same text, so one
+    joined from a set is joined in sorted order. One made from the template, such
+    as with a marker put into it, is for ``regex.sub`` and the like: no other run
+    asks for it, and here it would only fill the file.
     """
     # A regex flag hashes by its name, so it finds nothing among the saved.
     key = (pattern, int(flags))
