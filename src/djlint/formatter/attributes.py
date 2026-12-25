@@ -257,19 +257,24 @@ def format_json_with_indent(config: Config, value: str, base_indent: str) -> str
     except json.JSONDecodeError:
         return None
 
-    formatted = json.dumps(data, indent=config.js_config.get("indent_size", 4))
+    formatted = json.dumps(
+        data,
+        indent=config.js_config.get("indent_size", 4),
+        # Text stays readable, unless the source escapes some of it itself.
+        ensure_ascii="\\u" in value,
+    )
     return _indent_below_first_line(formatted, base_indent)
 
 
 def format_js_with_indent(config: Config, value: str, base_indent: str) -> str:
     """Format JavaScript code/object with proper HTML-relative indentation."""
-    import jsbeautifier  # noqa: PLC0415
+    from djlint.formatter.js import beautify_js  # noqa: PLC0415
 
     js_config = dict(config.js_config)
     js_config["indent_level"] = 0
 
     try:
-        formatted: str = jsbeautifier.beautify(value, js_config)
+        formatted = beautify_js(value, js_config)
     except ValueError:
         return value
 
@@ -289,7 +294,7 @@ def format_template_tags(config: Config, attributes: str, spacing: int) -> str:
         lines = []
         base_indent = (spacing or 0) * " "
 
-        for line_number, raw_line in enumerate(attributes.splitlines()):
+        for line_number, raw_line in enumerate(attributes.split("\n")):
             line = raw_line.strip()
             if template_unindent_pattern.match(line):
                 indent -= 1
@@ -578,4 +583,4 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
         opening = f"<{token.name}" if glued_to_name else tag
         attribute_string = f"{leading_space}{opening}{attribute_string}{close}"
 
-    return "\n".join(x.rstrip() for x in attribute_string.splitlines())
+    return "\n".join(x.rstrip() for x in attribute_string.split("\n"))

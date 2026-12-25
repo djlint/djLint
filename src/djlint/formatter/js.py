@@ -8,7 +8,8 @@ from djlint.formatter.beautifier import format_blocks, raw_text_block_pattern
 from djlint.formatter.tokenizer import tokenize_tags
 
 if TYPE_CHECKING:
-    from typing import Final
+    from collections.abc import Mapping
+    from typing import Any, Final
 
     from djlint.settings import Config
 
@@ -46,6 +47,8 @@ _CODE_TYPES: Final = frozenset((
     "text/x-javascript",
 ))
 
+_YI_SYLLABLES: Final = range(0xA000, 0xA48D)
+
 
 def _holds_code(config: Config, opening_tag: str) -> bool:
     """Whether the script's type is one the beautifier can read.
@@ -68,15 +71,32 @@ def _holds_code(config: Config, opening_tag: str) -> bool:
     return True
 
 
-def format_js(html: str, config: Config) -> str:
-    """Format javascript inside <script> tags."""
+def beautify_js(source: str, options: Mapping[str, Any]) -> str:
+    """Beautify javascript, leaving U+2028 and U+2029 where they are.
+
+    A string may hold them, but the beautifier adds a space after one there,
+    and ends every line with one that comes before the first newline. They are
+    held behind letters the source does not have, which it reads as text.
+    """
     import jsbeautifier  # noqa: PLC0415
 
+    letters = (letter for letter in map(chr, _YI_SYLLABLES) if letter not in source)
+    held = {separator: next(letters) for separator in ("\u2028", "\u2029") if separator in source}
+    for separator, letter in held.items():
+        source = source.replace(separator, letter)
+    beautified: str = jsbeautifier.beautify(source, options)
+    for separator, letter in held.items():
+        beautified = beautified.replace(letter, separator)
+    return beautified
+
+
+def format_js(html: str, config: Config) -> str:
+    """Format javascript inside <script> tags."""
     return format_blocks(
         html,
         config,
         pattern=_SCRIPT_BLOCK_PATTERN,
-        beautify=jsbeautifier.beautify,
+        beautify=beautify_js,
         beautifier_config=config.js_config,
         holds_code=lambda opening_tag: _holds_code(config, opening_tag),
     )

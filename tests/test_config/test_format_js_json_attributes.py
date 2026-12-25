@@ -23,6 +23,22 @@ if TYPE_CHECKING:
 
 test_data = [
     pytest.param(
+        ('<div data-config=\'{"name": "значение", "enabled": true}\'></div>'),
+        (
+            "<div data-config='{\n"
+            '                    "name": "значение",\n'
+            '                    "enabled": true\n'
+            "                  }'></div>\n"
+        ),
+        ({
+            "format_attribute_js_json": True,
+            "format_attribute_js_json_pattern": r"^data-[a-z-]+$",
+            "max_attribute_length": 0,
+            "indent_js": 2,
+        }),
+        id="json_text_that_is_not_ascii_is_not_escaped",
+    ),
+    pytest.param(
         ('<div data-config=\'{"name": "value"}\'></div>'),
         ('<div data-config=\'{"name": "value"}\'></div>\n'),
         ({"format_attribute_js_json": True, "max_attribute_length": 0}),

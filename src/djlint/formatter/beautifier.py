@@ -70,13 +70,13 @@ def _beautify_indented(
         if again == laid_out:
             break
         laid_out = again
-    lines = laid_out.splitlines()
+    lines = laid_out.split("\n")
 
     if not indent:
         return "".join(f"\n{line}" for line in lines)
 
     options["indent_level"] = 2
-    shifted = beautify(laid_out, options).splitlines()
+    shifted = beautify(laid_out, options).split("\n")
     comparable = len(lines) == len(shifted)
 
     return "".join(

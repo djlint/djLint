@@ -561,6 +561,33 @@ def test_non_line_ending_separators_are_content(separator: str) -> None:
     assert source == output
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\x0b", "\x0c"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        '<a title="a{}b">x</a>\n',
+        "<a title=\"{{{{ x ~ 'a{}b' }}}}\">x</a>\n",
+        '<style>\n    a {{\n        content: "a{}b"\n    }}\n</style>\n',
+    ],
+)
+def test_non_line_ending_separators_in_quotes_are_content(template: str, separator: str) -> None:
+    source = template.format(separator)
+    output = formatter(config_builder({"profile": "jinja", "format_css": True}), source)
+
+    printer(source, source, output)
+    assert source == output
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\x0b", "\x0c"])
+def test_non_line_ending_separators_do_not_break_a_formatted_script(separator: str) -> None:
+    source = f'<script>x="a{separator}b";y=1</script>\n'
+    expected = f'<script>\n    x = "a{separator}b";\n    y = 1\n</script>\n'
+    output = formatter(config_builder({"format_js": True}), source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
 def test_crlf_line_endings_are_kept() -> None:
     source = "<div>\r\n<p>x</p>\r\n</div>\r\n"
     expected = "<div>\r\n    <p>x</p>\r\n</div>\r\n"

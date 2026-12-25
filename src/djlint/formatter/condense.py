@@ -266,7 +266,6 @@ def _multiline_template_blocks(
     if authored_html is None:
         return Counter()
 
-    authored_html = "\n".join(authored_html.splitlines())
     if "{%" not in authored_html or "\n" not in authored_html:
         return Counter()
 

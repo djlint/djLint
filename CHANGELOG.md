@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter keeps U+2028, U+0085, a form feed and other rare line separators in an attribute value, such as text pasted from a word processor into `title`, instead of making each a space. With `format_js` or `format_css`, one in a string no longer becomes a line break, which broke the script.
+- With `format_attribute_js_json`, text such as `é` or `привет` in a JSON attribute value is no longer rewritten as `\u` escapes.
+
 ## [1.54.14] - 2026-12-24
 
 ### Performance
