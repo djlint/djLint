@@ -75,7 +75,7 @@ dev = [
   "pytest-cov==7.1.0",
   "ruff==0.17.8",
   "types-pyyaml==6.0.12.20261220",
-  "types-regex==2026.12.10.20261216",
+  "types-regex==2026.12.19.20261222",
   { include-group = "test" },
 ]
 test = [
@@ -121,7 +121,7 @@ dependencies = [
   "json5==0.17.3",
   "mypy==2.5.0",
   "types-pyyaml==6.0.12.20261220",
-  "types-regex==2026.12.10.20261216",
+  "types-regex==2026.12.19.20261222",
 ]
 enable-by-default = false
 exclude = ["src/djlint/__init__.py", "src/djlint/__main__.py"]
