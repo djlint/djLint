@@ -176,6 +176,24 @@ test_data = [
         ('<div>\n    {% set x = [\n        "a\\"]",\n        y\n    ] %}\n</div>\n'),
         id="a bracket after an escaped quote in a set string is still in the string",
     ),
+    pytest.param(
+        '{% set phone = "\\+?\\d{3}-\\d{4}" %}',
+        '{% set phone = "\\+?\\d{3}-\\d{4}" %}\n',
+        id="backslashes_of_a_regex_are_kept",
+    ),
+    pytest.param(
+        "{% set patterns = {'zip':'\\d{5}', 'math':['\\(x\\)', 'a\\/b']} %}",
+        '{% set patterns = {"zip": "\\d{5}", "math": ["\\(x\\)", "a\\/b"]} %}\n',
+        id="backslashes_in_a_dict_are_kept",
+    ),
+    pytest.param(
+        r"{% set x = ['\\d \\\d', 'it\'s \d', 'a\n\tb'] %}",
+        '{% set x = ["\\\\d \\\\\\d", "it\'s \\d", "a\\n\\tb"] %}\n',
+        id="escaped_backslashes_and_quotes_are_told_apart",
+    ),
+    pytest.param(
+        "{{ field('\\d+') }}", '{{ field("\\d+") }}\n', id="backslashes_in_a_call_are_kept"
+    ),
 ]
 
 

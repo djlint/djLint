@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter keeps the backslashes of a string in a `{% set %}` or a function call, as in `{% set phone = "\d{3}-\d{4}" %}` or `{{ field("\d+") }}`. Before, it dropped one that starts no escape JSON5 knows, and the regex became `"d{3}-d{4}"`.
+
 ## [1.54.14] - 2026-12-24
 
 ### Performance

@@ -58,6 +58,12 @@ if TYPE_CHECKING:
 _QUOTE_STYLES: Final = {"double": QuoteStyle.PREFER_DOUBLE, "single": QuoteStyle.PREFER_SINGLE}
 _QUOTE_CHARACTERS: Final = {"double": '"', "single": "'"}
 _ESCAPE: Final = "\\"
+# JSON5 drops the backslash of an escape it does not define, as in "\d", where
+# jinja keeps it, so it is held behind a character that no text has.
+_UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
+    r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux0-9])"""
+)
+_UNKNOWN_ESCAPE: Final = "\ufdd0"
 # The raw text elements whose bodies --format-js and --format-css lay out.
 _RAW_TEXT_OPENINGS_SPREAD: Final = frozenset(("script", "style"))
 
@@ -1142,7 +1148,7 @@ def indent_html(rawcode: str, config: Config) -> str:
         """
         joiner = "\n"
         try:
-            data = json.loads(contents)
+            data = json.loads(_UNKNOWN_ESCAPE_PATTERN.sub(_UNKNOWN_ESCAPE, contents))
             contents = json.dumps(
                 data,
                 trailing_commas=False,
@@ -1161,6 +1167,8 @@ def indent_html(rawcode: str, config: Config) -> str:
                     quote_style=quote_style,
                 )
                 joiner = f"\n{leading_space}"
+
+            contents = contents.replace(_UNKNOWN_ESCAPE, _ESCAPE)
 
         except Exception:
             try:
