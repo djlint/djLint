@@ -194,6 +194,36 @@ test_data = [
     pytest.param(
         "{{ field('\\d+') }}", '{{ field("\\d+") }}\n', id="backslashes_in_a_call_are_kept"
     ),
+    pytest.param(
+        '{{ field("\\d+", "\\8") }}',
+        "{{ field('\\d+', '\\8') }}\n",
+        id="backslashes_in_a_call_with_several_arguments_are_kept",
+    ),
+    pytest.param(
+        '{% set x = ["\\1", "\\08"] %}',
+        '{% set x = ["\\1", "\\08"] %}\n',
+        id="octal_escapes_are_kept",
+    ),
+    pytest.param(
+        '<a title="{{ field("\\d+", x) }}"></a>',
+        "<a title=\"{{ field('\\d+', x) }}\"></a>\n",
+        id="backslashes_in_a_call_in_an_attribute_are_kept",
+    ),
+    pytest.param(
+        '{% set x = "\\ufdd0" %}',
+        '{% set x = "\ufdd0" %}\n',
+        id="the_character_that_holds_a_backslash_is_no_backslash",
+    ),
+    pytest.param(
+        '{% set x = "\ufdd0\\d" %}',
+        '{% set x = "\ufdd0\\d" %}\n',
+        id="the_character_that_holds_a_backslash_is_told_from_a_held_one",
+    ),
+    pytest.param(
+        '{% set x = "\\\t" %}',
+        '{% set x = "\\\t" %}\n',
+        id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",
+    ),
 ]
 
 

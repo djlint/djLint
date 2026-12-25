@@ -6,7 +6,7 @@
 
 ### Bug fixes
 
-- The formatter keeps the backslashes of a string in a `{% set %}` or a function call, as in `{% set phone = "\d{3}-\d{4}" %}` or `{{ field("\d+") }}`. Before, it dropped one that starts no escape JSON5 knows, and the regex became `"d{3}-d{4}"`.
+- The formatter keeps the backslashes of a string in a `{% set %}` or a function call. Before, it dropped the ones JSON5 does not know, so `{% set phone = "\d{3}-\d{4}" %}` became `"d{3}-d{4}"` and the page got a different regex. In a call with several arguments, such as `{{ field("\d+", "x") }}`, it doubled them, which changes the string in Nunjucks and Twig, and printed a `SyntaxWarning`.
 
 ## [1.54.14] - 2026-12-24
 
