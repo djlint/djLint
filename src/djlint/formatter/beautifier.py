@@ -70,13 +70,13 @@ def _beautify_indented(
         if again == laid_out:
             break
         laid_out = again
-    lines = laid_out.splitlines()
+    lines = laid_out.split("\n")
 
     if not indent:
         return "".join(f"\n{line}" for line in lines)
 
     options["indent_level"] = 2
-    shifted = beautify(laid_out, options).splitlines()
+    shifted = beautify(laid_out, options).split("\n")
     comparable = len(lines) == len(shifted)
 
     return "".join(
@@ -92,12 +92,12 @@ def format_blocks(
     pattern: re.Pattern[str],
     beautify: Callable[[str, dict[str, Any]], str],
     beautifier_config: Mapping[str, Any],
-    holds_code: Callable[[str], bool] = lambda _opening_tag: True,
+    holds_code: Callable[[str, str], bool] = lambda _opening_tag, _source: True,
 ) -> str:
     """Beautify the contents of every block the pattern matches.
 
-    `holds_code` says from the opening tag whether the beautifier can read
-    the contents.
+    `holds_code` says from the opening tag and the contents whether the
+    beautifier can read them.
 
     The blocks are looked for with the bodies of the raw text elements and
     the comments blanked, so a `<style` written in a javascript string, as
@@ -111,7 +111,7 @@ def format_blocks(
         if (
             not source.strip()
             or holds_mako(config.profile, source)
-            or not holds_code(opening_tag)
+            or not holds_code(opening_tag, source)
             or child_of_unformatted_block(config, html, match)
         ):
             return html[match.start() : match.end()]

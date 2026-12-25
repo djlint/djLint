@@ -7,6 +7,10 @@
 ### Bug fixes
 
 - The formatter keeps the backslashes of a string in a `{% set %}` or a function call. Before, it dropped the ones JSON5 does not know, so `{% set phone = "\d{3}-\d{4}" %}` became `"d{3}-d{4}"` and the page got a different regex. In a call with several arguments, such as `{{ field("\d+", "x") }}`, it doubled them, which changes the string in Nunjucks and Twig, and printed a `SyntaxWarning`.
+- The formatter keeps U+2028, U+0085 and other rare line separators in an attribute value, such as text pasted from a word processor into `title`, instead of making each a space. A no-break space at the end of a line of a value is kept too.
+- With `format_js` or `format_css`, a form feed or another rare line separator in a string no longer becomes a line break, which broke the script. A script with U+2028 or U+2029 is left as written.
+- With `format_attribute_js_json`, text such as `é` or `привет` in a JSON attribute value is no longer rewritten as `\u` escapes.
+- A tag without attributes no longer gets a space before its `>` when `max_attribute_length` is `0`.
 
 ## [1.54.14] - 2026-12-24
 

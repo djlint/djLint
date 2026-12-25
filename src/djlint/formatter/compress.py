@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from djlint.const import (
+    COLLAPSIBLE_WHITESPACE,
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
     QUOTED_ATTRIBUTE_VALUE,
@@ -55,9 +56,9 @@ _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
 
 def _tighten_spacing(match: re.Match[str]) -> str:
     text = match.group()
-    if not text.strip():
+    if not text.strip(COLLAPSIBLE_WHITESPACE):
         return " "
-    return "=" if text.strip() == "=" else text
+    return "=" if text.strip(COLLAPSIBLE_WHITESPACE) == "=" else text
 
 
 def _normalize_spacing(attributes: str, config: Config) -> str:
@@ -69,7 +70,7 @@ def _normalize_spacing(attributes: str, config: Config) -> str:
     written keeps its spacing: quoted values and template tags are
     matched first, so their own whitespace is left alone either way.
     """
-    if len(attributes.strip()) < config.max_attribute_length:
+    if len(attributes.strip(COLLAPSIBLE_WHITESPACE)) < config.max_attribute_length:
         return attributes
     return _LOOSE_ATTRIBUTE_SPACING_PATTERN.sub(_tighten_spacing, attributes)
 
@@ -130,15 +131,17 @@ def compress_html(html: str, config: Config) -> str:
         attributes_end = token.attributes_end
         close = source.rfind("/" if token.self_closing else ">", attributes_end, token.end)
         if close > attributes_end:
-            attributes_end += len(html[attributes_end:close].rstrip())
+            attributes_end += len(html[attributes_end:close].rstrip(COLLAPSIBLE_WHITESPACE))
 
         raw_attributes = html[token.name_end : attributes_end]
         attributes = ""
         if raw_attributes:
             leading = " " if raw_attributes[0].isspace() else ""
             flattened = " ".join(
-                x.strip()
-                for x in encode_attribute_newlines(raw_attributes, config).strip().splitlines()
+                x.strip(COLLAPSIBLE_WHITESPACE)
+                for x in encode_attribute_newlines(raw_attributes, config)
+                .strip(COLLAPSIBLE_WHITESPACE)
+                .split("\n")
             )
             normalized = normalize_attributes(config, flattened)
             attributes = leading + _normalize_spacing(sort_attributes(config, normalized), config)

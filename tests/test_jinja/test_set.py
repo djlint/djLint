@@ -220,6 +220,11 @@ test_data = [
         id="the_character_that_holds_a_backslash_is_kept",
     ),
     pytest.param(
+        '{% set x = "\\\t\\u29f7" %}',
+        '{% set x = "\\\t\\u29f7" %}\n',
+        id="the_escape_of_the_character_that_holds_a_backslash_is_kept_after_a_held_one",
+    ),
+    pytest.param(
         '{% set x = "\\\t" %}',
         '{% set x = "\\\t" %}\n',
         id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",

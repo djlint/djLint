@@ -276,7 +276,7 @@ def _format_string_tokens(contents: str, quote_style: QuoteStyle) -> str:
         return contents
 
     line_offsets = [0]
-    for line in contents.splitlines(keepends=True):
+    for line in io.StringIO(contents):
         line_offsets.append(line_offsets[-1] + len(line))
 
     replacements: list[tuple[int, int, str]] = []
