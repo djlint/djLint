@@ -5,7 +5,11 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from djlint.const import HTML_LOWERCASE_ATTRIBUTE_NAMES, QUOTED_ATTRIBUTE_VALUE
+from djlint.const import (
+    COLLAPSIBLE_WHITESPACE,
+    HTML_LOWERCASE_ATTRIBUTE_NAMES,
+    QUOTED_ATTRIBUTE_VALUE,
+)
 from djlint.formatter.class_attributes import (
     CLASS_ATTRIBUTE_NEWLINE,
     VERBATIM_ATTRIBUTE_NEWLINE,
@@ -28,6 +32,8 @@ if TYPE_CHECKING:
 _QUOTED_VALUE_PATTERN: Final = compile_pattern(r"\"[^\"]*\"|'[^']*'")
 _UNQUOTED_VALUE_PATTERN: Final = compile_pattern(r"=[ \t]*[^\s\"'=<>]")
 _SPACED_EQUALS_PATTERN: Final = compile_pattern(r"[ ]=|=[ ]")
+
+_JSON_UNICODE_ESCAPE_PATTERN: Final = compile_pattern(r"(?<!\\)(?:\\\\)*+\\u")
 
 _SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset"))
 _CSS_LIST_SEPARATORS: Final = MappingProxyType({"style": ";", "sizes": ","})
@@ -62,7 +68,7 @@ def _laid_out_list_value(lowered_name: str, value: str, join_space: str) -> str:
 
     def joined(parts: list[str], separator: str) -> str:
         return f"{separator}{join_space}".join(
-            stripped for part in parts if (stripped := part.strip())
+            stripped for part in parts if (stripped := part.strip(COLLAPSIBLE_WHITESPACE))
         )
 
     if lowered_name in _SRCSET_ATTRIBUTE_NAMES:
@@ -207,7 +213,7 @@ def sort_attributes(config: Config, attribute_group: str) -> str:
         return attribute_group
 
     return " ".join(
-        match.group().strip()
+        match.group().strip(COLLAPSIBLE_WHITESPACE)
         for _, match in sorted(
             zip(named, matches, strict=True),
             key=lambda pair: (
@@ -243,8 +249,8 @@ def _indent_below_first_line(formatted: str, base_indent: str) -> str:
     if not rest:
         return formatted
     return "\n".join([
-        first.strip(),
-        *(base_indent + line if line.strip() else "" for line in rest),
+        first.strip(COLLAPSIBLE_WHITESPACE),
+        *(base_indent + line if line.strip(COLLAPSIBLE_WHITESPACE) else "" for line in rest),
     ])
 
 
@@ -261,20 +267,25 @@ def format_json_with_indent(config: Config, value: str, base_indent: str) -> str
         data,
         indent=config.js_config.get("indent_size", 4),
         # Text stays readable, unless the source escapes some of it itself.
-        ensure_ascii="\\u" in value,
+        ensure_ascii=_JSON_UNICODE_ESCAPE_PATTERN.search(value) is not None,
     )
     return _indent_below_first_line(formatted, base_indent)
 
 
 def format_js_with_indent(config: Config, value: str, base_indent: str) -> str:
     """Format JavaScript code/object with proper HTML-relative indentation."""
-    from djlint.formatter.js import beautify_js  # noqa: PLC0415
+    import jsbeautifier  # noqa: PLC0415
+
+    from djlint.formatter.js import has_unicode_line_break  # noqa: PLC0415
+
+    if has_unicode_line_break(value):
+        return value
 
     js_config = dict(config.js_config)
     js_config["indent_level"] = 0
 
     try:
-        formatted = beautify_js(value, js_config)
+        formatted: str = jsbeautifier.beautify(value, js_config)
     except ValueError:
         return value
 
@@ -295,7 +306,7 @@ def format_template_tags(config: Config, attributes: str, spacing: int) -> str:
         base_indent = (spacing or 0) * " "
 
         for line_number, raw_line in enumerate(attributes.split("\n")):
-            line = raw_line.strip()
+            line = raw_line.strip(COLLAPSIBLE_WHITESPACE)
             if template_unindent_pattern.match(line):
                 indent -= 1
                 level = indent
@@ -326,11 +337,15 @@ def format_template_tags(config: Config, attributes: str, spacing: int) -> str:
         split where the attribute pattern accounts for all of it, since
         anything it missed would be dropped.
         """
-        body = match.group(2).strip()
+        body = match.group(2).strip(COLLAPSIBLE_WHITESPACE)
 
         if config.single_attribute_per_line:
             found = list(config.attribute_pattern.finditer(body))
-            parts = [x.group().strip() for x in found if x.group().strip()]
+            parts = [
+                x.group().strip(COLLAPSIBLE_WHITESPACE)
+                for x in found
+                if x.group().strip(COLLAPSIBLE_WHITESPACE)
+            ]
             if len(parts) > 1 and _is_fully_matched(body, found):
                 body = "\n".join(parts)
 
@@ -362,12 +377,12 @@ def _is_fully_matched(attribute_group: str, attribute_matches: list[re.Match[str
     """
     covered = 0
     for match in attribute_matches:
-        if attribute_group[covered : match.start()].strip():
+        if attribute_group[covered : match.start()].strip(COLLAPSIBLE_WHITESPACE):
             return False
-        if match.group(1) is None and match.group().strip().startswith("="):
+        if match.group(1) is None and match.group().strip(COLLAPSIBLE_WHITESPACE).startswith("="):
             return False
         covered = match.end()
-    return not attribute_group[covered:].strip()
+    return not attribute_group[covered:].strip(COLLAPSIBLE_WHITESPACE)
 
 
 def _spreading_would_shorten_the_line(
@@ -384,7 +399,7 @@ def _spreading_would_shorten_the_line(
     end = html.find("\n", token.end)
     if end == -1:
         end = len(html)
-    line = len(html[start:end].rstrip())
+    line = len(html[start:end].rstrip(COLLAPSIBLE_WHITESPACE))
     if line <= config.max_line_length:
         return False
 
@@ -411,9 +426,10 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
     from the text before it in `html` once an earlier tag on the line has
     been spread.
     """
-    attribute_group = html[token.name_end : token.attributes_end].strip()
+    attribute_group = html[token.name_end : token.attributes_end].strip(COLLAPSIBLE_WHITESPACE)
     if (
-        has_unquoted_template_expression(attribute_group)
+        not attribute_group
+        or has_unquoted_template_expression(attribute_group)
         or (
             _rendered_length(config, attribute_group) < config.max_attribute_length
             and not _spreading_would_shorten_the_line(config, html, token, attribute_group)
@@ -583,4 +599,4 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
         opening = f"<{token.name}" if glued_to_name else tag
         attribute_string = f"{leading_space}{opening}{attribute_string}{close}"
 
-    return "\n".join(x.rstrip() for x in attribute_string.split("\n"))
+    return "\n".join(x.rstrip(COLLAPSIBLE_WHITESPACE) for x in attribute_string.split("\n"))

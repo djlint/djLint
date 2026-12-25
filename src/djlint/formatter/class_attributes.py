@@ -261,7 +261,7 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
         )
 
         if lowered == "class" and config.preserve_class_newlines:
-            lines = [line.strip() for line in value[1:-1].split("\n")]
+            lines = [line.strip(COLLAPSIBLE_WHITESPACE) for line in value[1:-1].split("\n")]
             class_lines = [line for line in lines if line]
             if len(class_lines) < MIN_MULTILINE_CLASS_LINES:
                 encoded_value = " ".join(class_lines)

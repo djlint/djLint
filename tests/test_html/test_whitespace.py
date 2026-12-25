@@ -578,7 +578,7 @@ def test_non_line_ending_separators_in_quotes_are_content(template: str, separat
     assert source == output
 
 
-@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\x0b", "\x0c"])
+@pytest.mark.parametrize("separator", ["\u0085", "\x0b", "\x0c"])
 def test_non_line_ending_separators_do_not_break_a_formatted_script(separator: str) -> None:
     source = f'<script>x="a{separator}b";y=1</script>\n'
     expected = f'<script>\n    x = "a{separator}b";\n    y = 1\n</script>\n'
@@ -586,6 +586,49 @@ def test_non_line_ending_separators_do_not_break_a_formatted_script(separator: s
 
     printer(expected, source, output)
     assert expected == output
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '<script>x="a{}b";y=1</script>\n',
+        "<script>var r ={}/ab+c/.test(s);</script>\n",
+        '<script type="application/json">{{"a":"x{}y"}}</script>\n',
+        "<a onclick=\"f('a{}b');g()\">x</a>\n",
+    ],
+)
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"])
+def test_script_with_a_unicode_line_break_is_left_as_written(source: str, separator: str) -> None:
+    source = source.format(separator)
+    config = config_builder({
+        "format_js": True,
+        "format_attribute_js_json": True,
+        "format_attribute_js_json_pattern": "^onclick$",
+        "max_attribute_length": 0,
+    })
+    output = formatter(config, source)
+
+    printer(source, source, output)
+    assert source == output
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u2028", "\u3000"])
+@pytest.mark.parametrize(
+    ("template", "options"),
+    [
+        ('<a title="a{}\n{}b">x</a>\n', {}),
+        ('<a class="{}a\n          b{}">x</a>\n', {"preserve_class_newlines": True}),
+        ('<a style="{}a: b;\n          c: d{}">x</a>\n', {"max_attribute_length": 5}),
+    ],
+)
+def test_space_that_html_does_not_collapse_is_kept_in_attributes(
+    template: str, options: dict[str, object], space: str
+) -> None:
+    source = template.format(space, space)
+    output = formatter(config_builder(options), source)
+
+    printer(source, source, output)
+    assert source == output
 
 
 def test_crlf_line_endings_are_kept() -> None:

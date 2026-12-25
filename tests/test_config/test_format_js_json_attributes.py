@@ -23,10 +23,10 @@ if TYPE_CHECKING:
 
 test_data = [
     pytest.param(
-        ('<div data-config=\'{"name": "значение", "enabled": true}\'></div>'),
+        ('<div data-config=\'{"name": "значение \\\\u1234", "enabled": true}\'></div>'),
         (
             "<div data-config='{\n"
-            '                    "name": "значение",\n'
+            '                    "name": "значение \\\\u1234",\n'
             '                    "enabled": true\n'
             "                  }'></div>\n"
         ),
