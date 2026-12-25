@@ -58,14 +58,15 @@ if TYPE_CHECKING:
 _QUOTE_STYLES: Final = {"double": QuoteStyle.PREFER_DOUBLE, "single": QuoteStyle.PREFER_SINGLE}
 _QUOTE_CHARACTERS: Final = {"double": '"', "single": "'"}
 _ESCAPE: Final = "\\"
-# A backslash JSON5 and Python do not read alike, as in "\d" or "\1". JSON5 drops
-# the one of "\d", Python warns about it, and jinja keeps it.
-_UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux])""")
-# Such a backslash is held behind this character while its string is laid out.
-# repr() writes the character as an escape. Before another escape, the backslash
-# would escape that one's backslash, so the marker is not restored there.
-_HELD_BACKSLASH: Final = "\ufdd0"
-_HELD_BACKSLASH_PATTERN: Final = compile_pattern(r"(?:\ufdd0|\\ufdd0)(?!\\)")
+# A backslash JSON5 and Python do not read alike, as in "\d" or "\1", is held
+# behind this character while its string is laid out: JSON5 drops the one of
+# "\d", Python warns about it, and jinja keeps it. The character is one that
+# neither json.dumps() nor repr() escapes.
+_HELD_BACKSLASH: Final = "\u29f7"
+# The escape of the character itself is held too, so that it stays an escape.
+_UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
+    r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux]|u29[fF]7)"""
+)
 # The raw text elements whose bodies --format-js and --format-css lay out.
 _RAW_TEXT_OPENINGS_SPREAD: Final = frozenset(("script", "style"))
 
@@ -238,37 +239,30 @@ def _line_brackets(line: str, quote: str) -> tuple[int, int, int, str]:
     return leading, depth, lowest, quote
 
 
-def _hold_backslashes(contents: str) -> tuple[str, int]:
-    """Hold the backslashes of unknown escapes, and count them."""
-    return _UNKNOWN_ESCAPE_PATTERN.subn(_HELD_BACKSLASH, contents)
+def _hold_backslashes(contents: str) -> str:
+    """Hold the backslashes of unknown escapes."""
+    return _UNKNOWN_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
 
 
-def _restore_backslashes(contents: str, held: int) -> str:
+def _restore_backslashes(contents: str) -> str:
     """Put the held backslashes back.
 
-    Raises ValueError when there are more or fewer markers than were held, as
-    when the text has the marker's character itself.
+    Raises ValueError when one is followed by an escape, as that of a tab: it
+    would escape the backslash of that escape instead.
     """
-    if not held:
-        return contents
-
-    contents, restored = _HELD_BACKSLASH_PATTERN.subn(r"\\", contents)
-    if restored != held:
-        msg = "The held backslashes cannot be told from the text"
+    if _HELD_BACKSLASH + _ESCAPE in contents:
+        msg = "A held backslash is followed by an escape"
         raise ValueError(msg)
-    return contents
+    return contents.replace(_HELD_BACKSLASH, _ESCAPE)
 
 
 def _format_string_token(token_value: str, quote_style: QuoteStyle) -> str:
-    token, held = _hold_backslashes(token_value)
     try:
-        value = ast.literal_eval(token)
+        value = ast.literal_eval(_hold_backslashes(token_value))
         if not isinstance(value, str):
             return token_value
 
-        return _restore_backslashes(
-            json.dumps(value, ensure_ascii=False, quote_style=quote_style), held
-        )
+        return _restore_backslashes(json.dumps(value, ensure_ascii=False, quote_style=quote_style))
     except (SyntaxError, ValueError):
         return token_value
 
@@ -1169,10 +1163,14 @@ def indent_html(rawcode: str, config: Config) -> str:
         by leading_space. The fallback keeps the absolute indentation the
         indent pass already applied, so its lines are joined unshifted.
         Contents spread over several lines that are neither data nor a
-        literal have no layout to give them, so they are left as written.
+        literal have no layout to give them, so they are left as written, and
+        so are contents with the character that holds a backslash.
         """
+        if _HELD_BACKSLASH in contents:
+            return contents.strip(" \t")
+
         joiner = "\n"
-        source, held = _hold_backslashes(contents)
+        source = _hold_backslashes(contents)
         try:
             data = json.loads(source)
             layout = json.dumps(
@@ -1194,7 +1192,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                     quote_style=quote_style,
                 )
 
-            contents = _restore_backslashes(layout, held)
+            contents = _restore_backslashes(layout)
             if is_expanded:
                 joiner = f"\n{leading_space}"
 
@@ -1203,9 +1201,7 @@ def indent_html(rawcode: str, config: Config) -> str:
                 literal = ast.literal_eval(source)
                 # A string json cannot read, as `"a" "b"`, is left as written
                 # too: str() would drop its quotes and leave a name.
-                evaluated = (
-                    None if isinstance(literal, str) else _restore_backslashes(str(literal), held)
-                )
+                evaluated = None if isinstance(literal, str) else _restore_backslashes(str(literal))
             except Exception:
                 evaluated = None
             if evaluated is None:

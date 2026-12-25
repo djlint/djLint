@@ -210,14 +210,14 @@ test_data = [
         id="backslashes_in_a_call_in_an_attribute_are_kept",
     ),
     pytest.param(
-        '{% set x = "\\ufdd0" %}',
-        '{% set x = "\ufdd0" %}\n',
-        id="the_character_that_holds_a_backslash_is_no_backslash",
+        '{% set x = ["\\u29f7", "\\d"] %}',
+        '{% set x = ["\\u29f7", "\\d"] %}\n',
+        id="the_escape_of_the_character_that_holds_a_backslash_is_kept",
     ),
     pytest.param(
-        '{% set x = "\ufdd0\\d" %}',
-        '{% set x = "\ufdd0\\d" %}\n',
-        id="the_character_that_holds_a_backslash_is_told_from_a_held_one",
+        '{% set x = "\\\t\u29f7\\d" %}',
+        '{% set x = "\\\t\u29f7\\d" %}\n',
+        id="the_character_that_holds_a_backslash_is_kept",
     ),
     pytest.param(
         '{% set x = "\\\t" %}',
