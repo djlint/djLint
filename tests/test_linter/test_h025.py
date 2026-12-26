@@ -199,3 +199,13 @@ def test_golang_conditional_wrapper_is_not_an_orphan() -> None:
 
     lint_printer(source, [], output[filename])
     assert not output[filename]
+
+
+def test_link_ending_with_an_unquoted_slash_is_not_an_orphan(basic_config: Config) -> None:
+    source = "<a href=/about/>About</a>\n"
+    filename = "test.html"
+
+    output = linter(basic_config, source, filename, filename)
+
+    lint_printer(source, [], output[filename])
+    assert not output[filename]

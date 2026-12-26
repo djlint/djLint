@@ -1268,6 +1268,14 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
     assert expected == output
 
 
+def test_an_unquoted_value_keeps_the_slash_it_ends_with(basic_config: Config) -> None:
+    source = "<p>\n    <a href=https://example.com/>Home</a>\n</p>\n"
+    expected = '<p>\n    <a href="https://example.com/">Home</a>\n</p>\n'
+    output = formatter(basic_config, source)
+    printer(expected, source, output)
+    assert output == expected
+
+
 @pytest.mark.parametrize("more", ["", f' data-a="{"a" * 40}" data-b="{"b" * 40}"'])
 @pytest.mark.parametrize(
     ("profile", "attribute", "expected"),
@@ -1292,6 +1300,7 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
         ("handlebars", "{{#if a }}rel=me{{/if}}", "{{#if a }}rel=me{{/if}}"),
         ("handlebars", "{{#if a }}rel=me{{else}}b{{/if}}", "{{#if a }}rel=me{{else}}b{{/if}}"),
         ("handlebars", "{{^a }}rel=me{{/a}}", "{{^a }}rel=me{{/a}}"),
+        ("handlebars", "{{#if a }}rel={{range.max}}{{/if}}", "{{#if a }}rel={{range.max}}{{/if}}"),
         ("handlebars", "rel=a{{^a }}b{{/a}}", 'rel="a{{^a }}b{{/a}}"'),
     ],
 )
