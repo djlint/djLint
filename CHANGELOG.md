@@ -8,6 +8,7 @@
 
 - An unquoted attribute value keeps the `/` it ends with. Before, `<a href=https://example.com/>Home</a>` became `<a href="https://example.com" />Home</a>`, which is another address and reads as a self-closed tag, and `H025` reported its `</a>` as an orphan, as it did for `<a href=/>Home</a>`. Browsers read that `/` as part of the value; write `<img src=a.png />`, with a space, to close a tag.
 - An unquoted attribute value written in a Go or Handlebars block stays unquoted, as in the other template languages. Before, `{{ if .A }}selected=selected{{ end }}` became `{{ if .A }}selected="selected{{ end }}"`, which leaves a stray `"` in the tag when the condition is false. A value with a whole block in it, such as `href=/{{ if .A }}x{{ end }}`, is still quoted.
+- The formatter keeps the space before a parenthesis in any string of a function call. Before, it only did so in the first argument: `{{ _(name, "a )") }}` became `{{ _(name, "a)") }}`, and `{{ f('it\'s )') }}` lost its space too.
 
 ## [1.54.17] - 2026-12-26
 

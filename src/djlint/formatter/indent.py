@@ -137,7 +137,17 @@ _FUNCTION_CONTENT_PATTERN: Final = compile_pattern(
     (?P<name>(?:(?!}}|{{).)*?\w)
     (?P<paren>
       \(
-      (?:\"(?:(?!{{)[^\"])*+\"|'(?:(?!{{)[^'])*+'|(?:(?!{{)[^()])++|(?&paren))*+
+      (?:
+        # a string, which only a keyword may touch: it's
+        (?:(?<!\w)|(?<=\b(?:and|else|if|in|matches|not|or|with)))
+        (?:
+          \"(?:(?!{{)(?:\\(?!{{).|[^\"\\]))*+\"
+          |'(?:(?!{{)(?:\\(?!{{).|[^'\\]))*+'
+        )
+        |(?:(?!{{)(?:\\[\"']|[^()\"']))++
+        |[\"']           # a quote that starts no string
+        |(?&paren)
+      )*+
       \)
     )
     (?P<index>(?:\[[^\]]*?\]|\.[^\s]+))?
