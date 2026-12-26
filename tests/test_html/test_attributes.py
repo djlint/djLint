@@ -1287,6 +1287,7 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
             "rel=a{{ if .A }}{{/* c */}}b{{ end }}",
             'rel="a{{ if .A }}{{/* c */}}b{{ end }}"',
         ),
+        ("golang", "rel={{End}}", 'rel="{{End}}"'),
         ("jinja", "rel={{end}}", 'rel="{{ end }}"'),
         ("handlebars", "{{#if a }}rel=me{{/if}}", "{{#if a }}rel=me{{/if}}"),
         ("handlebars", "{{#if a }}rel=me{{else}}b{{/if}}", "{{#if a }}rel=me{{else}}b{{/if}}"),

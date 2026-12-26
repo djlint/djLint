@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+import regex as re
+
 from djlint.const import (
     COLLAPSIBLE_WHITESPACE,
     HTML_LOWERCASE_ATTRIBUTE_NAMES,
@@ -18,13 +20,11 @@ from djlint.formatter.class_attributes import (
     split_css_list,
     split_outside_template_tags,
 )
-from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, RE_FLAGS_ISX, child_of_ignored_block
+from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final
-
-    import regex as re
 
     from djlint.formatter.tokenizer import TagToken
     from djlint.settings import Config
@@ -46,15 +46,16 @@ _TRIMS_BEFORE_PATTERN: Final = compile_pattern(r"\s*\{[{%\#]-")
 _TRIMS_AFTER: Final = ("-}}", "-%}", "-#}")
 
 
-# The Go and Handlebars tags that open, branch and close a block.
+# The Go and Handlebars tags that open, branch and close a block. Their
+# keywords are lowercase: `{{ End }}` prints something.
 _BRACE_BLOCK_TAG_PATTERN: Final = compile_pattern(
     r"""\{\{[-~]?\s*(?:
-        (?P<comment>/\*.*?\*/)
+        (?P<comment>/\*.*?(?:\*/|\Z))
         |(?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)[\s(.])
         |(?P<branch>else\b|\^)
         |(?P<close>/(?!\*)|end\s*-?\}\})
     )""",
-    RE_FLAGS_ISX,
+    re.S | re.X,
 )
 
 
