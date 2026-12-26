@@ -18,7 +18,7 @@ from djlint.formatter.class_attributes import (
     split_css_list,
     split_outside_template_tags,
 )
-from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block
+from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, RE_FLAGS_ISX, child_of_ignored_block
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -46,10 +46,44 @@ _TRIMS_BEFORE_PATTERN: Final = compile_pattern(r"\s*\{[{%\#]-")
 _TRIMS_AFTER: Final = ("-}}", "-%}", "-#}")
 
 
-def _glued_to_bare_value(attribute_group: str, value: str, value_end: int) -> bool:
-    """Whether a template tag beside a bare value strips the space ending it."""
-    return bool(_TRIMS_BEFORE_PATTERN.match(attribute_group, value_end)) or (
-        value.endswith(_TRIMS_AFTER) and attribute_group[value_end : value_end + 1].isspace()
+# The Go and Handlebars tags that open, branch and close a block.
+_BRACE_BLOCK_TAG_PATTERN: Final = compile_pattern(
+    r"""\{\{[-~]?\s*(?:
+        (?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)\s)
+        |(?P<branch>else\b|\^)
+        |(?P<close>/|end\s*-?\}\})
+    )""",
+    RE_FLAGS_ISX,
+)
+
+
+def _leaves_a_block(value: str) -> bool:
+    """Whether a bare value runs past the end of a block it is written in.
+
+    In `{{ if .A }}class=b{{ end }}` the block writes the whole attribute, so
+    a quote after `{{ end }}` would be there without the one that opens it.
+    """
+    depth = 0
+    for tag in _BRACE_BLOCK_TAG_PATTERN.finditer(value):
+        if tag["open"]:
+            depth += 1
+        elif depth == 0:
+            return True
+        elif tag["close"]:
+            depth -= 1
+    return False
+
+
+def _cannot_be_quoted(attribute_group: str, value: str, value_end: int) -> bool:
+    """Whether quotes around a bare value would change what the page gets.
+
+    They do if a template tag beside it strips the space ending it, or if it
+    holds the end of a block that opened before it.
+    """
+    return (
+        bool(_TRIMS_BEFORE_PATTERN.match(attribute_group, value_end))
+        or (value.endswith(_TRIMS_AFTER) and attribute_group[value_end : value_end + 1].isspace())
+        or _leaves_a_block(value)
     )
 
 
@@ -151,7 +185,7 @@ def normalize_attributes(config: Config, attribute_group: str) -> str:
             and value
             and not {'"', "'"} & set(value)
             and attribute_group[match.end(2) : match.end(2) + 1] in {"", " ", "\t"}
-            and not _glued_to_bare_value(attribute_group, value, match.end(2))
+            and not _cannot_be_quoted(attribute_group, value, match.end(2))
         ):
             rewrite(match.span(2), f'"{value}"')
 
@@ -486,7 +520,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             attrib_name
             and raw_value
             and not is_quoted
-            and _glued_to_bare_value(attribute_group, raw_value, attr_grp.end(2))
+            and _cannot_be_quoted(attribute_group, raw_value, attr_grp.end(2))
         ):
             attributes.append(f"{attrib_name}={raw_value}")
             continue
