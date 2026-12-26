@@ -6,7 +6,10 @@ uv run pytest tests/test_sarif_output.py
 from __future__ import annotations
 
 import json
+import sys
 from typing import TYPE_CHECKING
+
+import pytest
 
 from djlint._cli import main as djlint  # noqa: PLC2701
 
@@ -57,6 +60,17 @@ def test_artifact_uri_escapes_the_filename(runner: CliRunner, tmp_path: Path) ->
     (finding,) = _document(result.output)["runs"][0]["results"]
     location = finding["locations"][0]["physicalLocation"]
     assert location["artifactLocation"] == {"uri": "templates/100%2520%20%231.html"}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a Windows name")  # pragma: win32 cover
+def test_artifact_uri_takes_a_lone_surrogate(runner: CliRunner, tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("[tool.djlint]\n", encoding="utf-8")
+    (tmp_path / "\ud800.html").write_text('<img src="x">\n', encoding="utf-8")
+
+    result = runner.invoke(djlint, (str(tmp_path), "--lint", "--sarif"))
+
+    assert result.exit_code == 1
+    assert '"uri": "%ED%A0%80.html"' in result.output
 
 
 def test_every_enabled_rule_is_listed(runner: CliRunner) -> None:

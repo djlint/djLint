@@ -55,6 +55,17 @@ test_data = [
         id="syntax_entities_with_leading_zeros_are_kept",
     ),
     pytest.param(
+        (
+            '<p title="one&#10;two&NewLine;three&#x9;four">a&#32;&#32;b&#13;c &#x202E;d&#8199;e&NoBreak;f &nvlt;b&nvgt;</p>\n'
+            "<a title=a&#32;b>c</a>\n"
+        ),
+        (
+            '<p title="one&#10;two&NewLine;three&#x9;four">a&#32;&#32;b&#13;c &#x202E;d&#8199;e&NoBreak;f &nvlt;b&nvgt;</p>\n'
+            '<a title="a&#32;b">c</a>\n'
+        ),
+        id="whitespace_and_control_entities_are_kept",
+    ),
+    pytest.param(
         ('<p>{% trans "a &mdash; b" %} {{ x|default:"&copy;" }} &mdash;</p>\n'),
         ('<p>{% trans "a &mdash; b" %} {{ x|default:"&copy;" }} —</p>\n'),
         id="entities_inside_template_tags_are_kept",
@@ -63,6 +74,11 @@ test_data = [
         ("<p>&mdsah; names nothing</p>\n"),
         ("<p>&mdsah; names nothing</p>\n"),
         id="a_misspelled_entity_is_left_for_the_rule_to_report",
+    ),
+    pytest.param(
+        ('<p title="&quotx;">&ltb; &#1; &semi; <a href="?a=1&copyright;">c</a></p>\n'),
+        ('<p title="&quotx;">&ltb; &#1; ; <a href="?a=1&copyright;">c</a></p>\n'),
+        id="an_entity_that_only_starts_with_a_known_name_is_kept",
     ),
     pytest.param(
         ("<pre>&euro;</pre>\n<script>var s = '&euro;';</script>\n"),

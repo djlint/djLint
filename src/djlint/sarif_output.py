@@ -8,6 +8,7 @@ with history rather than only as annotations on one pull request.
 from __future__ import annotations
 
 import json
+import os
 from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -43,7 +44,7 @@ def _artifact(filename: str, config: Config) -> dict[str, Any]:
     path = Path(build_relative_path(filename, config.project_root))
     if path.is_absolute():
         return {"uri": path.as_uri()}
-    return {"uri": quote(path.as_posix(), errors="surrogateescape")}
+    return {"uri": quote(os.fsencode(path.as_posix()))}
 
 
 def _lint_results(
