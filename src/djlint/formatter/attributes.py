@@ -49,12 +49,17 @@ _TRIMS_AFTER: Final = ("-}}", "-%}", "-#}")
 # The Go and Handlebars tags that open, branch and close a block.
 _BRACE_BLOCK_TAG_PATTERN: Final = compile_pattern(
     r"""\{\{[-~]?\s*(?:
-        (?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)\s)
+        (?P<comment>/\*.*?\*/)
+        |(?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)[\s(.])
         |(?P<branch>else\b|\^)
-        |(?P<close>/|end\s*-?\}\})
+        |(?P<close>/(?!\*)|end\s*-?\}\})
     )""",
     RE_FLAGS_ISX,
 )
+
+
+# In the other template languages `{{ end }}` prints a variable.
+_BRACE_BLOCK_PROFILES: Final = frozenset(("all", "golang", "handlebars"))
 
 
 def _leaves_a_block(value: str) -> bool:
@@ -65,6 +70,8 @@ def _leaves_a_block(value: str) -> bool:
     """
     depth = 0
     for tag in _BRACE_BLOCK_TAG_PATTERN.finditer(value):
+        if tag["comment"]:
+            continue
         if tag["open"]:
             depth += 1
         elif depth == 0:
@@ -74,7 +81,7 @@ def _leaves_a_block(value: str) -> bool:
     return False
 
 
-def _cannot_be_quoted(attribute_group: str, value: str, value_end: int) -> bool:
+def _cannot_be_quoted(config: Config, attribute_group: str, value: str, value_end: int) -> bool:
     """Whether quotes around a bare value would change what the page gets.
 
     They do if a template tag beside it strips the space ending it, or if it
@@ -83,7 +90,7 @@ def _cannot_be_quoted(attribute_group: str, value: str, value_end: int) -> bool:
     return (
         bool(_TRIMS_BEFORE_PATTERN.match(attribute_group, value_end))
         or (value.endswith(_TRIMS_AFTER) and attribute_group[value_end : value_end + 1].isspace())
-        or _leaves_a_block(value)
+        or (config.profile in _BRACE_BLOCK_PROFILES and _leaves_a_block(value))
     )
 
 
@@ -185,7 +192,7 @@ def normalize_attributes(config: Config, attribute_group: str) -> str:
             and value
             and not {'"', "'"} & set(value)
             and attribute_group[match.end(2) : match.end(2) + 1] in {"", " ", "\t"}
-            and not _cannot_be_quoted(attribute_group, value, match.end(2))
+            and not _cannot_be_quoted(config, attribute_group, value, match.end(2))
         ):
             rewrite(match.span(2), f'"{value}"')
 
@@ -520,7 +527,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             attrib_name
             and raw_value
             and not is_quoted
-            and _cannot_be_quoted(attribute_group, raw_value, attr_grp.end(2))
+            and _cannot_be_quoted(config, attribute_group, raw_value, attr_grp.end(2))
         ):
             attributes.append(f"{attrib_name}={raw_value}")
             continue
