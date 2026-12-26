@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.17] - 2026-12-26
+
 ### Bug fixes
 
 - The formatter keeps a character reference with leading zeros, such as `&#034;` or `&#x0022;`, when it keeps the same one without them. Before, `title="say &#034;hi&#034;"` became `title="say "hi""`, which ends the value early, and `&#060;b&#062;` became a tag. `H023` no longer reports these either.
