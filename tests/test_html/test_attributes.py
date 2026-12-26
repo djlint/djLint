@@ -1268,6 +1268,14 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
     assert expected == output
 
 
+def test_an_unquoted_value_keeps_the_slash_it_ends_with(basic_config: Config) -> None:
+    source = "<p>\n    <a href=https://example.com/>Home</a>\n</p>\n"
+    expected = '<p>\n    <a href="https://example.com/">Home</a>\n</p>\n'
+    output = formatter(basic_config, source)
+    printer(expected, source, output)
+    assert output == expected
+
+
 def test_single_quotes_become_double_on_the_names_h008_reports(basic_config: Config) -> None:
     """A data-x attribute is not one of the names H008 reports, so it is left as written."""
     output = formatter(basic_config, "<div class='a' data-x='b'>t</div>\n")

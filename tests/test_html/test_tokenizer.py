@@ -353,3 +353,26 @@ def test_markup_inside_a_raw_text_element_is_text(basic_config: Config) -> None:
 )
 def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> None:
     assert [source[token.start : token.end] for token in tokenize_tags(source)] == tags
+
+
+@pytest.mark.parametrize(
+    ("source", "self_closing"),
+    [
+        ("<a href=/about/>", False),
+        ("<a href=/ >", False),
+        ("<a href=/about/ >", False),
+        ("<a href= {{ url }}/>", False),
+        ("<a href={% url 'about' %}/>", False),
+        ("<img src=a.png />", True),
+        ('<img src="a=b"/>', True),
+        ("<input value=a disabled/>", True),
+        ("<input {{ a }}/>", True),
+        ("<br/>", True),
+        ("<link media=/>", True),
+        # Without the block, the "/" closes the tag.
+        ("<c-icon {% if a %}name=b{% endif %}/>", True),
+        ("<c-icon {{#if a}}name=b{{/if}}/>", True),
+    ],
+)
+def test_a_slash_ending_an_unquoted_value_is_part_of_it(source: str, self_closing: bool) -> None:
+    assert [token.self_closing for token in tokenize_tags(source)] == [self_closing]
