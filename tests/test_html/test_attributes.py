@@ -1300,6 +1300,7 @@ def test_an_unquoted_value_keeps_the_slash_it_ends_with(basic_config: Config) ->
         ("handlebars", "{{#if a }}rel=me{{/if}}", "{{#if a }}rel=me{{/if}}"),
         ("handlebars", "{{#if a }}rel=me{{else}}b{{/if}}", "{{#if a }}rel=me{{else}}b{{/if}}"),
         ("handlebars", "{{^a }}rel=me{{/a}}", "{{^a }}rel=me{{/a}}"),
+        ("handlebars", "{{#if a }}rel={{range.max}}{{/if}}", "{{#if a }}rel={{range.max}}{{/if}}"),
         ("handlebars", "rel=a{{^a }}b{{/a}}", 'rel="a{{^a }}b{{/a}}"'),
     ],
 )

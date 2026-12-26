@@ -49,7 +49,7 @@ _BLOCK_TAG: Final = compile_pattern(
         [\#^]\s*[>*]?\s*(?P<name>[^\s{}~]*)
         |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}~]*)
         |(?P<end>end)\s*-?\}\}
-        |(?:if|range|with|block|define)\b
+        |(?:if|range|with|block|define)[\s(]
     )""",
     re.S | re.X,
 )

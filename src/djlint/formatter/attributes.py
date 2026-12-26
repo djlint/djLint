@@ -51,7 +51,7 @@ _TRIMS_AFTER: Final = ("-}}", "-%}", "-#}")
 _BRACE_BLOCK_TAG_PATTERN: Final = compile_pattern(
     r"""\{\{[-~]?\s*(?:
         (?P<comment>/\*.*?(?:\*/|\Z))
-        |(?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)[\s(.])
+        |(?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)[\s(])
         |(?P<branch>else\b|\^)
         |(?P<close>/(?!\*)|end\s*-?\}\})
     )""",
