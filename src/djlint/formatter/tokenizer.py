@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
 
+import regex as re
+
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -37,7 +39,37 @@ _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
 # template language
 _LONGEST_BRACE_RUN: Final = 4
-_BLOCK_END: Final = compile_pattern(r"\{%[-+]?\s*end|\{\{(?:\{\{)?[-~]?\s*(?:/|end\b)")
+# The tags that open or end a block, as in `{% if %}`, `{{#if}}`, `{{ if }}`
+# and `{{{{raw}}}}`. Any other `{% %}` tag passes for one that opens a block.
+_BLOCK_TAG: Final = compile_pattern(
+    r"""\{%[-+]?\s*(?P<end>end)?(?P<name>\w*)
+    |\{\{\{\{\s*(?P<end>/)?(?P<name>[^\s{}]*)
+    |\{\{[-~]?\s*(?:
+        \#\s*(?P<name>[^\s{}]*)
+        |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}]*)
+        |(?P<end>end)\b
+        |(?:if|range|with|block|define)\b
+    )""",
+    re.S | re.X,
+)
+
+
+def _ends_an_outer_block(source: str, start: int, opened: dict[str, int]) -> bool:
+    """Whether the template tag at `start` ends a block missing from `opened`.
+
+    `opened` counts the blocks by name and is updated for the tag.
+    """
+    tag = _BLOCK_TAG.match(source, start)
+    if tag is None:
+        return False
+    # `{{ end }}` ends any block of a Go template.
+    name = tag["name"] or ""
+    count = opened.get(name, 0)
+    if not tag["end"]:
+        opened[name] = count + 1
+        return False
+    opened[name] = max(count - 1, 0)
+    return count == 0
 
 
 def _after_mako_expression(source: str, start: int, unclosed: set[int]) -> int | None:
@@ -300,6 +332,7 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
         # Where the last unquoted value starts and ends. A "/" at its end is
         # part of it, as html reads it: `<a href=/about/>` is not self closed.
         bare_start = -1
+        opened_in_value: dict[str, int] = {}
         bare_end = -1
         cursor = name_end
         while cursor < length:
@@ -356,9 +389,9 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                     and _has_bare_gt(source, cursor, template_end)
                 )
                 if template_end is not None and not spans_tag_end:
-                    # The end of a block that may have opened before the value
-                    # ends it too, as in `{% if a %}b=c{% endif %}/>`.
-                    if bare_start >= 0 and _BLOCK_END.match(source, cursor):
+                    # The end of a block that opened before the value ends it
+                    # too, as in `{% if a %}b=c{% endif %}/>`.
+                    if bare_start >= 0 and _ends_an_outer_block(source, cursor, opened_in_value):
                         bare_start = -1
                     cursor = template_end
                     continue
@@ -375,6 +408,7 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
             elif quote is None:
                 if char == "=" and bare_start < 0:
                     bare_start = cursor + 1
+                    opened_in_value.clear()
                     while source[bare_start : bare_start + 1].isspace():
                         bare_start += 1
                 elif cursor > bare_start >= 0 and char.isspace():
