@@ -90,6 +90,14 @@ def test_a_broken_named_configuration_is_a_usage_error(tmp_path: Path) -> None:
     [
         pytest.param("- rule: [\n", "while parsing", id="invalid YAML"),
         pytest.param("false\n", "it does not hold a list of rules", id="a scalar"),
+        pytest.param("- broken\n", "rule 1 must hold a rule mapping", id="scalar entry"),
+        pytest.param("- name: T001\n", "rule 1 must hold a rule mapping", id="missing rule"),
+        pytest.param("- rule: null\n", "rule 1 must hold a rule mapping", id="null rule"),
+        pytest.param(
+            "- rule: {}\n- rule: []\n",
+            "rule 2 must hold a rule mapping",
+            id="non-mapping rule after a valid entry",
+        ),
     ],
 )
 def test_a_broken_rules_file_is_a_usage_error(tmp_path: Path, content: str, reason: str) -> None:
@@ -99,6 +107,18 @@ def test_a_broken_rules_file_is_a_usage_error(tmp_path: Path, content: str, reas
     with pytest.raises(UsageError, match=re.escape(f"Could not read {rules}: {reason}")) as error:
         Config(str(tmp_path))
     assert "\n" not in error.value.message
+
+
+def test_a_broken_rules_file_fails_the_run(runner: CliRunner, tmp_path: Path) -> None:
+    rules = tmp_path / ".djlint_rules.yaml"
+    rules.write_text("- rule: null\n", encoding="utf-8")
+    (tmp_path / "a.html").write_text("<div></div>\n", encoding="utf-8")
+
+    result = runner.invoke(djlint, (str(tmp_path), "--lint", "--warn"))
+
+    assert result.exit_code == 2
+    assert f"Error: Could not read {rules}: rule 1 must hold a rule mapping" in result.stderr
+    assert "Traceback" not in result.output
 
 
 def test_an_empty_rules_file_holds_no_rules(tmp_path: Path) -> None:

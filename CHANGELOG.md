@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- A malformed entry in a custom rules YAML file now reports the file and rule number as a configuration error, instead of displaying an unexpected-failure traceback.
+
 ## [1.54.15] - 2026-12-25
 
 ### Bug fixes

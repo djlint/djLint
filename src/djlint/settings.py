@@ -711,6 +711,10 @@ def load_custom_rules(rules_file: Path | None) -> Any:
     if not isinstance(rules, list):
         msg = f"Could not read {rules_file}: it does not hold a list of rules."
         raise UsageError(msg)
+    for index, entry in enumerate(rules, start=1):
+        if not isinstance(entry, dict) or not isinstance(entry.get("rule"), dict):
+            msg = f"Could not read {rules_file}: rule {index} must hold a rule mapping."
+            raise UsageError(msg)
     return rules
 
 
