@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+import regex as re
+
 from djlint.const import (
     COLLAPSIBLE_WHITESPACE,
     HTML_LOWERCASE_ATTRIBUTE_NAMES,
@@ -23,8 +25,6 @@ from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final
-
-    import regex as re
 
     from djlint.formatter.tokenizer import TagToken
     from djlint.settings import Config
@@ -46,10 +46,52 @@ _TRIMS_BEFORE_PATTERN: Final = compile_pattern(r"\s*\{[{%\#]-")
 _TRIMS_AFTER: Final = ("-}}", "-%}", "-#}")
 
 
-def _glued_to_bare_value(attribute_group: str, value: str, value_end: int) -> bool:
-    """Whether a template tag beside a bare value strips the space ending it."""
-    return bool(_TRIMS_BEFORE_PATTERN.match(attribute_group, value_end)) or (
-        value.endswith(_TRIMS_AFTER) and attribute_group[value_end : value_end + 1].isspace()
+# The Go and Handlebars tags that open, branch and close a block. Their
+# keywords are lowercase: `{{ End }}` prints something.
+_BRACE_BLOCK_TAG_PATTERN: Final = compile_pattern(
+    r"""\{\{[-~]?\s*(?:
+        (?P<comment>/\*.*?(?:\*/|\Z))
+        |(?P<open>[#^](?!\s*[~}])|(?:if|range|with|block|define)[\s(.])
+        |(?P<branch>else\b|\^)
+        |(?P<close>/(?!\*)|end\s*-?\}\})
+    )""",
+    re.S | re.X,
+)
+
+
+# In the other template languages `{{ end }}` prints a variable.
+_BRACE_BLOCK_PROFILES: Final = frozenset(("all", "golang", "handlebars"))
+
+
+def _leaves_a_block(value: str) -> bool:
+    """Whether a bare value runs past the end of a block it is written in.
+
+    In `{{ if .A }}class=b{{ end }}` the block writes the whole attribute, so
+    a quote after `{{ end }}` would be there without the one that opens it.
+    """
+    depth = 0
+    for tag in _BRACE_BLOCK_TAG_PATTERN.finditer(value):
+        if tag["comment"]:
+            continue
+        if tag["open"]:
+            depth += 1
+        elif depth == 0:
+            return True
+        elif tag["close"]:
+            depth -= 1
+    return False
+
+
+def _cannot_be_quoted(config: Config, attribute_group: str, value: str, value_end: int) -> bool:
+    """Whether quotes around a bare value would change what the page gets.
+
+    They do if a template tag beside it strips the space ending it, or if it
+    holds the end of a block that opened before it.
+    """
+    return (
+        bool(_TRIMS_BEFORE_PATTERN.match(attribute_group, value_end))
+        or (value.endswith(_TRIMS_AFTER) and attribute_group[value_end : value_end + 1].isspace())
+        or (config.profile in _BRACE_BLOCK_PROFILES and _leaves_a_block(value))
     )
 
 
@@ -151,7 +193,7 @@ def normalize_attributes(config: Config, attribute_group: str) -> str:
             and value
             and not {'"', "'"} & set(value)
             and attribute_group[match.end(2) : match.end(2) + 1] in {"", " ", "\t"}
-            and not _glued_to_bare_value(attribute_group, value, match.end(2))
+            and not _cannot_be_quoted(config, attribute_group, value, match.end(2))
         ):
             rewrite(match.span(2), f'"{value}"')
 
@@ -486,7 +528,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             attrib_name
             and raw_value
             and not is_quoted
-            and _glued_to_bare_value(attribute_group, raw_value, attr_grp.end(2))
+            and _cannot_be_quoted(config, attribute_group, raw_value, attr_grp.end(2))
         ):
             attributes.append(f"{attrib_name}={raw_value}")
             continue

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- An unquoted attribute value written in a Go or Handlebars block stays unquoted, as in the other template languages. Before, `{{ if .A }}selected=selected{{ end }}` became `{{ if .A }}selected="selected{{ end }}"`, which leaves a stray `"` in the tag when the condition is false. A value with a whole block in it, such as `href=/{{ if .A }}x{{ end }}`, is still quoted.
+
 ## [1.54.17] - 2026-12-26
 
 ### Bug fixes
