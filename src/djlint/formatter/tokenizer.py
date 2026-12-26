@@ -43,34 +43,44 @@ _LONGEST_BRACE_RUN: Final = 4
 # `{{#> layout}}`, `{{ if }}` and `{{{{raw}}}}`. Any other `{% %}` tag passes for
 # one that opens a block.
 _BLOCK_TAG: Final = compile_pattern(
-    r"""\{%[-+]?\s*(?P<end>end)?(?P<name>\w*)
-    |\{\{\{\{\s*(?P<end>/)?(?P<name>[^\s{}]*)
+    r"""\{%[-+]?+\s*+(?!set\b[^%|]*=)(?P<end>end)?(?P<name>\w*)
+    |(?P<raw>\{\{\{\{)\s*(?P<end>/)?(?P<name>[^\s{}]*)
     |\{\{[-~]?\s*(?:
-        [\#^]\s*[>*]?\s*(?P<name>[^\s{}]*)
-        |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}]*)
+        [\#^]\s*[>*]?\s*(?P<name>[^\s{}~]*)
+        |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}~]*)
         |(?P<end>end)\s*-?\}\}
         |(?:if|range|with|block|define)\b
     )""",
     re.S | re.X,
 )
+_RAW_BLOCKS: Final = frozenset(("comment", "raw", "verbatim"))
 
 
-def _ends_an_outer_block(source: str, start: int, opened: dict[str, int]) -> bool:
+def _ends_an_outer_block(source: str, start: int, opened: list[str]) -> bool:
     """Whether the template tag at `start` ends a block missing from `opened`.
 
-    `opened` counts the blocks by name and is updated for the tag.
+    `opened` holds the names of the open blocks, the last one innermost, and
+    is updated for the tag.
     """
     tag = _BLOCK_TAG.match(source, start)
     if tag is None:
         return False
-    # `{{ end }}` ends any block of a Go template.
-    name = tag["name"] or ""
-    count = opened.get(name, 0)
-    if not tag["end"]:
-        opened[name] = count + 1
+    # `{{ end }}` ends any block of a Go template, so those have no name.
+    name = (tag["raw"] or "") + (tag["name"] or "")
+    # The tags in a raw block are text, all but its own end.
+    if (
+        opened
+        and (opened[-1] in _RAW_BLOCKS or opened[-1].startswith("{{{{"))
+        and not (tag["end"] and name == opened[-1])
+    ):
         return False
-    opened[name] = max(count - 1, 0)
-    return count == 0
+    if not tag["end"]:
+        opened.append(name)
+        return False
+    while opened:
+        if opened.pop() == name:
+            return False
+    return True
 
 
 def _after_mako_expression(source: str, start: int, unclosed: set[int]) -> int | None:
@@ -333,7 +343,7 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
         # Where the last unquoted value starts and ends. A "/" at its end is
         # part of it, as html reads it: `<a href=/about/>` is not self closed.
         bare_start = -1
-        opened_in_value: dict[str, int] = {}
+        opened_in_value: list[str] = []
         bare_end = -1
         cursor = name_end
         while cursor < length:

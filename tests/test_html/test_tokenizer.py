@@ -383,6 +383,13 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
         ("<a href=/{{#> a}}b{{/a}}/>", False),
         ("<a href=/{{ if .A }}b{{ end }}/>", False),
         ("<a href=/{{ end.url }}/>", False),
+        ("<a href=/{{#a~}}b{{~/a}}/>", False),
+        ("<a href=/{% if a %}{% now 'Y' %}{% endif %}/>", False),
+        # A tag in a raw block is text.
+        ("<a href=/{% raw %}{% endif %}{% endraw %}/>", False),
+        ("<a href=/{{{{raw}}}}{{/if}}{{{{/raw}}}}/>", False),
+        # A set tag with a value opens no block.
+        ("<c-icon {% set x %}name=b{% set y = 1 %}{% endset %}/>", True),
         ("<a href=/{{{{raw}}}}b{{{{/raw}}}}/>", False),
         ("<a href=/{{{{end}}}}/>", False),
         ("<a href=/{{/* a */}}/>", False),
