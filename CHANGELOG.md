@@ -7,6 +7,8 @@
 ### Bug fixes
 
 - The formatter keeps a character reference with leading zeros, such as `&#034;` or `&#x0022;`, when it keeps the same one without them. Before, `title="say &#034;hi&#034;"` became `title="say "hi""`, which ends the value early, and `&#060;b&#062;` became a tag. `H023` no longer reports these either.
+- The formatter keeps a reference to a space, a line break or an invisible character, such as `&#32;`, `&#10;`, `&NewLine;` or `&#x202E;`. Before, only some of them were kept: `<a title=a&#32;b>` became `<a title="a" b>`, `class="a&#10;b"` got a real line break, and a right-to-left override was written into the file as an invisible character. `H023` no longer reports these either.
+- The formatter leaves a reference it does not know as written when its name starts with a known one. Before, `&ltb;` became `<b;`, and `href="?a=1&copyright;"` became `href="?a=1©right;"`. It no longer deletes a reference to a control character such as `&#1;` either.
 - `--sarif` escapes file names in artifact URIs so that spaces, `#` and literal percent signs in a template path no longer point readers to the wrong file.
 
 ## [1.54.16] - 2026-12-26

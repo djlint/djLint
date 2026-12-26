@@ -18,10 +18,10 @@ def format_entities(html: str, config: Config) -> str:
 
     The entities left alone are the ones that have to survive: `&lt;`,
     `&amp;` and the rest carry syntax, and an invisible one such as
-    `&zwnj;` cannot be reviewed as a literal. That is the same set `H023`
-    allows, and the pattern is shared with it. An entity naming nothing,
-    such as the misspelled `&mdsah;`, is left as written for the rule to
-    go on reporting.
+    `&zwnj;` or `&#10;` cannot be reviewed as a literal. That is the same
+    set `H023` allows, and the pattern is shared with it. An entity naming
+    nothing, such as the misspelled `&mdsah;`, is left as written for the
+    rule to go on reporting.
 
     One written inside a template tag is not html text but part of the
     tag, so `{% trans "a &mdash; b" %}` keeps the translation key it was
@@ -34,6 +34,11 @@ def format_entities(html: str, config: Config) -> str:
         if inside_ignored_block(config, html, match) or inside_template_block(config, html, match):
             return match.group()
         character = unescape(match.group())
-        return match.group() if character == match.group() else character
+        # `unescape` drops a control character such as `&#1;`, and reads
+        # only the start of `&ltb;` or `&copyright;`, leaving the rest and
+        # its semicolon.
+        if not character or (len(character) > 1 and character.endswith(";")):
+            return match.group()
+        return character
 
     return config.entity_pattern.sub(replace, html)
