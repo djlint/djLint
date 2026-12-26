@@ -53,32 +53,32 @@ _BLOCK_TAG: Final = compile_pattern(
     )""",
     re.S | re.X,
 )
-_RAW_BLOCKS: Final = frozenset(("comment", "raw", "verbatim"))
+_RAW_BLOCKS: Final = frozenset(("{%comment", "{%raw", "{%verbatim"))
 
 
 def _ends_an_outer_block(source: str, start: int, opened: list[str]) -> bool:
     """Whether the template tag at `start` ends a block missing from `opened`.
 
-    `opened` holds the names of the open blocks, the last one innermost, and
-    is updated for the tag.
+    `opened` holds the open blocks, each as its delimiter and name, the last
+    one innermost, and is updated for the tag.
     """
     tag = _BLOCK_TAG.match(source, start)
     if tag is None:
         return False
     # `{{ end }}` ends any block of a Go template, so those have no name.
-    name = (tag["raw"] or "") + (tag["name"] or "")
+    block = (tag["raw"] or source[start : start + 2]) + (tag["name"] or "")
     # The tags in a raw block are text, all but its own end.
     if (
         opened
         and (opened[-1] in _RAW_BLOCKS or opened[-1].startswith("{{{{"))
-        and not (tag["end"] and name == opened[-1])
+        and not (tag["end"] and block == opened[-1])
     ):
         return False
     if not tag["end"]:
-        opened.append(name)
+        opened.append(block)
         return False
     while opened:
-        if opened.pop() == name:
+        if opened.pop() == block:
             return False
     return True
 
