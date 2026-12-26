@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `--sarif` escapes file names in artifact URIs so that spaces, `#` and literal percent signs in a template path no longer point readers to the wrong file.
+
 ## [1.54.16] - 2026-12-26
 
 ### Bug fixes

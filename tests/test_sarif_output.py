@@ -45,6 +45,20 @@ def test_lint_finding_is_a_result(runner: CliRunner) -> None:
     assert rule["helpUri"] == "https://djlint.com/docs/linter/#h020"
 
 
+def test_artifact_uri_escapes_the_filename(runner: CliRunner, tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("[tool.djlint]\n", encoding="utf-8")
+    templates = tmp_path / "templates"
+    templates.mkdir()
+    (templates / "100%20 #1.html").write_text('<img src="x">\n', encoding="utf-8")
+
+    result = runner.invoke(djlint, (str(tmp_path), "--lint", "--sarif"))
+
+    assert result.exit_code == 1
+    (finding,) = _document(result.output)["runs"][0]["results"]
+    location = finding["locations"][0]["physicalLocation"]
+    assert location["artifactLocation"] == {"uri": "templates/100%2520%20%231.html"}
+
+
 def test_every_enabled_rule_is_listed(runner: CliRunner) -> None:
     result = runner.invoke(
         djlint, ("-", "--lint", "--sarif", "--profile", "django"), input="<p>x</p>"
