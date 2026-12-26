@@ -37,7 +37,7 @@ _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
 # template language
 _LONGEST_BRACE_RUN: Final = 4
-_BLOCK_END: Final = compile_pattern(r"\{%[-+]?\s*end|\{\{[-~]?\s*(?:/|end\b)")
+_BLOCK_END: Final = compile_pattern(r"\{%[-+]?\s*end|\{\{(?:\{\{)?[-~]?\s*(?:/|end\b)")
 
 
 def _after_mako_expression(source: str, start: int, unclosed: set[int]) -> int | None:

@@ -372,6 +372,7 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
         # Without the block, the "/" closes the tag.
         ("<c-icon {% if a %}name=b{% endif %}/>", True),
         ("<c-icon {{#if a}}name=b{{/if}}/>", True),
+        ("<c-icon {{{{raw}}}}name=b{{{{/raw}}}}/>", True),
     ],
 )
 def test_a_slash_ending_an_unquoted_value_is_part_of_it(source: str, self_closing: bool) -> None:
