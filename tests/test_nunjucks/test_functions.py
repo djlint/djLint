@@ -166,6 +166,18 @@ test_data = [
         ({}),
         id="a quote that is never closed starts no string",
     ),
+    pytest.param(
+        ("{{ f( it's ) }} Sam's text ) }}\n{{ f( `it's` ) }} 'b'\n"),
+        ("{{ f(it's) }} Sam's text ) }}\n{{ f(`it's`) }} 'b'\n"),
+        ({}),
+        id="nor does one that only a quote in the text after the tag follows",
+    ),
+    pytest.param(
+        ('{{ f( x, "a }} )" ) }}\n'),
+        ('{{ f(x, "a }} )") }}\n'),
+        ({}),
+        id="a string may hold the end of a tag",
+    ),
 ]
 
 
