@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Container
+from collections.abc import Collection, Hashable, Iterable
 from functools import cache
 from itertools import chain
 from pathlib import Path
@@ -36,7 +36,7 @@ from djlint.lint import build_flags, flags as regex_flags
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator, Mapping, Set as AbstractSet
+    from collections.abc import Callable, Iterator, Mapping, Set as AbstractSet
     from typing import Any, Final
 
     from pathspec import PathSpec, Pattern
@@ -713,39 +713,51 @@ def load_custom_rules(rules_file: Path | None) -> Any:
         msg = f"Could not read {rules_file}: it does not hold a list of rules."
         raise UsageError(msg)
     for number, entry in enumerate(rules, start=1):
-        if not isinstance(entry, dict) or not isinstance(rule := entry.get("rule"), dict):
-            problem = "must hold a rule mapping"
-        elif not isinstance(rule.get("name", ""), str):
-            problem = "has a name that is not a string"
-        elif not isinstance(rule.get("exclude", ()), Container):
-            problem = "has an exclude that is not a list of profiles"
-        else:
-            continue
-        msg = f"Could not read {rules_file}: rule {number} {problem}."
-        raise UsageError(msg)
+        if not isinstance(entry, dict) or not isinstance(entry.get("rule"), dict):
+            msg = f"Could not read {rules_file}: rule {number} must hold a rule mapping."
+            raise UsageError(msg)
     return rules
 
 
-def _enabled_rule_problem(rule: Mapping[str, Any]) -> str | None:
-    """What keeps a rule from running, its regular expressions aside."""
-    if isinstance(rule["message"], (dict, list)):
-        return "its message is not a string"
-    if not isinstance(rule.get("python_module", ""), str):
-        return "its python_module is not a string"
+def _invalid_rule(rule: Mapping[str, Any], problem: str) -> UsageError:
+    return UsageError(f"Invalid rule {rule['name']}: {problem}.")
+
+
+def _excluded_profiles(rule: Mapping[str, Any]) -> Collection[str]:
+    """The profiles a rule never runs under."""
+    profiles = rule.get("exclude", ())
+    if not isinstance(profiles, Collection):
+        raise _invalid_rule(rule, "its exclude is not a list of profiles")
+    return profiles
+
+
+def _check_enabled_rule(rule: Mapping[str, Any]) -> None:
+    """Refuse a rule that would stop the run with a traceback.
+
+    What a python_module rule holds is for its module to read, so it is
+    refused only for what djLint itself cannot use.
+    """
+    has_module = "python_module" in rule
+    if has_module and not isinstance(rule["python_module"], str):
+        raise _invalid_rule(rule, "its python_module is not a string")
+    if not has_module and not isinstance(rule["message"], Hashable):
+        raise _invalid_rule(rule, "its message is not a string")
     if "patterns" not in rule:
-        return None
+        return
     patterns = rule["patterns"]
-    if not isinstance(patterns, list) or not all(isinstance(x, str) for x in patterns):
-        return "its patterns are not a list of strings"
+    if not isinstance(patterns, Iterable if has_module else list) or not all(
+        isinstance(x, str) for x in patterns
+    ):
+        raise _invalid_rule(rule, "its patterns are not a list of strings")
     rule_flags = rule.get("flags", 0)
     if isinstance(rule_flags, int):
-        return None
+        return
     if not isinstance(rule_flags, str):
-        return "its flags are not a string, such as re.I|re.M"
+        raise _invalid_rule(rule, "its flags are not a string, such as re.I|re.M")
     for flag in rule_flags.split("|"):
         if flag.strip() not in regex_flags:
-            return f"unknown flag {flag.strip()!r}. Choose from {', '.join(regex_flags)}"
-    return None
+            choices = ", ".join(regex_flags)
+            raise _invalid_rule(rule, f"unknown flag {flag.strip()!r}. Choose from {choices}")
 
 
 def _compile_patterns(rule: Mapping[str, Any]) -> tuple[re.Pattern[str], ...]:
@@ -757,8 +769,7 @@ def _compile_patterns(rule: Mapping[str, Any]) -> tuple[re.Pattern[str], ...]:
             compiled.append(compile_pattern(pattern, rule_flags))
         # ValueError: the flags don't go together.
         except (re.error, ValueError) as error:
-            msg = f"Invalid rule {rule['name']}: pattern {pattern!r}: {error}."
-            raise UsageError(msg) from None
+            raise _invalid_rule(rule, f"pattern {pattern!r}: {error}") from None
     return tuple(compiled)
 
 
@@ -2037,6 +2048,9 @@ class Config:
             )
             custom_rules = tuple(x for x in custom_rules if "python_module" not in x["rule"])
         rule_set = tuple(validate_rules(chain(default_rules, custom_rules), report))
+        for entry in rule_set:
+            if not isinstance(entry["rule"]["name"], str):
+                raise _invalid_rule(entry["rule"], "its name is not a string")
         ignored_codes = set(split_option_list(self.ignore))
         included_codes = set(split_option_list(self.include))
         rules_by_code = {x["rule"]["name"]: x["rule"] for x in rule_set}
@@ -2064,7 +2078,7 @@ class Config:
             excluded for any one of them.
             """
             name = rule["name"]
-            excluded_profiles = rule.get("exclude", ())
+            excluded_profiles = _excluded_profiles(rule)
             if lint_profile in excluded_profiles or name in profile_codes:
                 return False
             if name in included_codes:
@@ -2080,7 +2094,7 @@ class Config:
             else "no profile, where the linter follows html"
         )
         for code in sorted(included_codes.intersection(rules_by_code)):
-            if lint_profile in rules_by_code[code].get("exclude", ()) or code in profile_codes:
+            if lint_profile in _excluded_profiles(rules_by_code[code]) or code in profile_codes:
                 report(f"include names {code}, which never runs under {profile_name}.")
 
         self.entity_pattern = next(
@@ -2102,9 +2116,7 @@ class Config:
         )
         for entry in self.linter_rules:
             linter_rule = entry["rule"]
-            if problem := _enabled_rule_problem(linter_rule):
-                msg = f"Invalid rule {linter_rule['name']}: {problem}."
-                raise UsageError(msg)
+            _check_enabled_rule(linter_rule)
             if "patterns" in linter_rule:
                 linter_rule["compiled_patterns"] = _compile_patterns(linter_rule)
 

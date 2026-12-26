@@ -98,14 +98,6 @@ def test_a_broken_named_configuration_is_a_usage_error(tmp_path: Path) -> None:
             "rule 2 must hold a rule mapping",
             id="non-mapping rule after a valid entry",
         ),
-        pytest.param(
-            "- rule: {name: 5}\n", "rule 1 has a name that is not a string", id="numeric name"
-        ),
-        pytest.param(
-            "- rule: {exclude: null}\n",
-            "rule 1 has an exclude that is not a list of profiles",
-            id="empty exclude",
-        ),
     ],
 )
 def test_a_broken_rules_file_is_a_usage_error(tmp_path: Path, content: str, reason: str) -> None:
@@ -144,6 +136,7 @@ def test_a_broken_rules_file_fails_the_run(runner: CliRunner, tmp_path: Path) ->
             id="unquoted pattern with a colon",
         ),
         pytest.param("python_module: null", "its python_module is not", id="empty python_module"),
+        pytest.param("patterns: [a], exclude: null", "its exclude is not", id="empty exclude"),
         pytest.param("patterns: [a], message: [x]", "its message is not", id="message list"),
     ],
 )
@@ -159,6 +152,34 @@ def test_a_rule_that_cannot_run_is_a_usage_error(
         Config(str(tmp_path))
     # It stops nothing while it is off.
     Config(str(tmp_path), ignore="C001")
+
+
+def test_a_rule_name_that_is_no_string_is_a_usage_error(tmp_path: Path) -> None:
+    (tmp_path / ".djlint_rules.yaml").write_text(
+        "- rule: {name: 5, message: x, patterns: [a]}\n", encoding="utf-8"
+    )
+
+    with pytest.raises(UsageError, match="Invalid rule 5: its name is not a string"):
+        Config(str(tmp_path))
+
+
+def test_a_python_module_rule_holds_what_its_module_reads(tmp_path: Path) -> None:
+    (tmp_path / ".djlint_rules.yaml").write_text(
+        "- rule: {name: C001, message: [x], python_module: m, flags: any}\n"
+        "- rule: {name: C002, message: x, python_module: m, patterns: text}\n",
+        encoding="utf-8",
+    )
+
+    codes = {x["rule"]["name"] for x in Config(str(tmp_path)).linter_rules}
+    assert {"C001", "C002"} <= codes
+
+
+def test_a_skipped_python_module_rule_is_not_checked(tmp_path: Path) -> None:
+    (tmp_path / ".djlint_rules.yaml").write_text(
+        "- rule: {name: 5, message: x, python_module: m, exclude: null}\n", encoding="utf-8"
+    )
+
+    assert Config(str(tmp_path), python_rules=False).skipped_rules == ("5",)
 
 
 def test_an_empty_rules_file_holds_no_rules(tmp_path: Path) -> None:
