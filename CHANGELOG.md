@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.18] - 2026-12-26
+
 ### Bug fixes
 
 - An unquoted attribute value keeps the `/` it ends with. Before, `<a href=https://example.com/>Home</a>` became `<a href="https://example.com" />Home</a>`, which is another address and reads as a self-closed tag, and `H025` reported its `</a>` as an orphan, as it did for `<a href=/>Home</a>`. Browsers read that `/` as part of the value; write `<img src=a.png />`, with a space, to close a tag.
