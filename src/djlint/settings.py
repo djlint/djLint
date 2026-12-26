@@ -694,29 +694,6 @@ def validate_rules(
 _YAML_LOADER: Final = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
-def _rule_problem(entry: Any) -> str | None:
-    """What keeps an entry of a rules file from being read as a rule."""
-    if not isinstance(entry, dict) or not isinstance(rule := entry.get("rule"), dict):
-        return "must hold a rule mapping"
-    for key in ("name", "python_module"):
-        if not isinstance(rule.get(key, ""), str):
-            return f"has a {key} that is not a string"
-    patterns = rule.get("patterns", [])
-    if not isinstance(patterns, list) or not all(isinstance(x, str) for x in patterns):
-        return "has patterns that are not a list of strings"
-    if not isinstance(rule.get("exclude", ()), Container):
-        return "has an exclude that is not a list of profiles"
-    rule_flags = rule.get("flags", 0)
-    if isinstance(rule_flags, int):
-        return None
-    if not isinstance(rule_flags, str):
-        return "has flags that are not a string, such as re.I|re.M"
-    for flag in rule_flags.split("|"):
-        if flag.strip() not in regex_flags:
-            return f"has an unknown flag {flag.strip()!r}. Choose from {', '.join(regex_flags)}"
-    return None
-
-
 def load_custom_rules(rules_file: Path | None) -> Any:
     """Load custom linter rules from a .djlint_rules.yaml file.
 
@@ -736,20 +713,53 @@ def load_custom_rules(rules_file: Path | None) -> Any:
         msg = f"Could not read {rules_file}: it does not hold a list of rules."
         raise UsageError(msg)
     for number, entry in enumerate(rules, start=1):
-        if problem := _rule_problem(entry):
-            msg = f"Could not read {rules_file}: rule {number} {problem}."
-            raise UsageError(msg)
+        if not isinstance(entry, dict) or not isinstance(rule := entry.get("rule"), dict):
+            problem = "must hold a rule mapping"
+        elif not isinstance(rule.get("name", ""), str):
+            problem = "has a name that is not a string"
+        elif not isinstance(rule.get("exclude", ()), Container):
+            problem = "has an exclude that is not a list of profiles"
+        else:
+            continue
+        msg = f"Could not read {rules_file}: rule {number} {problem}."
+        raise UsageError(msg)
     return rules
 
 
-def _compile_rule_pattern(rule: Mapping[str, Any], pattern: str) -> re.Pattern[str]:
-    """Compile a pattern of a rule, naming the rule if it is no regular expression."""
-    try:
-        return compile_pattern(pattern, build_flags(rule.get("flags", "re.S")))
-    # ValueError: the flags don't go together.
-    except (re.error, ValueError) as error:
-        msg = f"Invalid pattern {pattern!r} in rule {rule['name']}: {error}."
-        raise UsageError(msg) from None
+def _enabled_rule_problem(rule: Mapping[str, Any]) -> str | None:
+    """What keeps a rule from running, its regular expressions aside."""
+    if isinstance(rule["message"], (dict, list)):
+        return "its message is not a string"
+    if not isinstance(rule.get("python_module", ""), str):
+        return "its python_module is not a string"
+    if "patterns" not in rule:
+        return None
+    patterns = rule["patterns"]
+    if not isinstance(patterns, list) or not all(isinstance(x, str) for x in patterns):
+        return "its patterns are not a list of strings"
+    rule_flags = rule.get("flags", 0)
+    if isinstance(rule_flags, int):
+        return None
+    if not isinstance(rule_flags, str):
+        return "its flags are not a string, such as re.I|re.M"
+    for flag in rule_flags.split("|"):
+        if flag.strip() not in regex_flags:
+            return f"unknown flag {flag.strip()!r}. Choose from {', '.join(regex_flags)}"
+    return None
+
+
+def _compile_patterns(rule: Mapping[str, Any]) -> tuple[re.Pattern[str], ...]:
+    """Compile the patterns of a rule."""
+    rule_flags = build_flags(rule.get("flags", "re.S"))
+    compiled = []
+    for pattern in rule["patterns"]:
+        try:
+            compiled.append(compile_pattern(pattern, rule_flags))
+        # ValueError: the flags don't go together.
+        except (re.error, ValueError) as error:
+            msg = f"Invalid rule {rule['name']}: pattern {pattern!r}: {error}."
+            raise UsageError(msg) from None
+    return tuple(compiled)
 
 
 def _as_comma_separated(value: Any) -> Any:
@@ -2092,11 +2102,11 @@ class Config:
         )
         for entry in self.linter_rules:
             linter_rule = entry["rule"]
+            if problem := _enabled_rule_problem(linter_rule):
+                msg = f"Invalid rule {linter_rule['name']}: {problem}."
+                raise UsageError(msg)
             if "patterns" in linter_rule:
-                linter_rule["compiled_patterns"] = tuple(
-                    _compile_rule_pattern(linter_rule, pattern)
-                    for pattern in linter_rule["patterns"]
-                )
+                linter_rule["compiled_patterns"] = _compile_patterns(linter_rule)
 
         if self.lint:
             enabled_rules = {x["rule"]["name"] for x in self.linter_rules}
