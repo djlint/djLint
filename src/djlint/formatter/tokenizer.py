@@ -39,15 +39,16 @@ _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
 # template language
 _LONGEST_BRACE_RUN: Final = 4
-# The tags that open or end a block, as in `{% if %}`, `{{#if}}`, `{{ if }}`
-# and `{{{{raw}}}}`. Any other `{% %}` tag passes for one that opens a block.
+# The tags that open or end a block, as in `{% if %}`, `{{#if}}`, `{{^if}}`,
+# `{{#> layout}}`, `{{ if }}` and `{{{{raw}}}}`. Any other `{% %}` tag passes for
+# one that opens a block.
 _BLOCK_TAG: Final = compile_pattern(
     r"""\{%[-+]?\s*(?P<end>end)?(?P<name>\w*)
     |\{\{\{\{\s*(?P<end>/)?(?P<name>[^\s{}]*)
     |\{\{[-~]?\s*(?:
-        \#\s*(?P<name>[^\s{}]*)
+        [\#^]\s*[>*]?\s*(?P<name>[^\s{}]*)
         |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}]*)
-        |(?P<end>end)\b
+        |(?P<end>end)\s*-?\}\}
         |(?:if|range|with|block|define)\b
     )""",
     re.S | re.X,
@@ -354,8 +355,7 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                 attributes_end = cursor
                 while attributes_end > name_end and source[attributes_end - 1].isspace():
                     attributes_end -= 1
-                # `media=/>` is left as an attribute without a value.
-                if 0 <= bare_start < cursor - 1:
+                if 0 <= bare_start < cursor:
                     bare_end = cursor
                 self_closing = (
                     source[attributes_end - 1 : attributes_end] == "/"

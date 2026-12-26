@@ -359,6 +359,8 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
     ("source", "self_closing"),
     [
         ("<a href=/about/>", False),
+        ("<a href=/>", False),
+        ("<a href= />", False),
         ("<a href=/ >", False),
         ("<a href=/about/ >", False),
         ("<a href= {{ url }}/>", False),
@@ -368,7 +370,6 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
         ("<input value=a disabled/>", True),
         ("<input {{ a }}/>", True),
         ("<br/>", True),
-        ("<link media=/>", True),
         # Without the block, the "/" closes the tag.
         ("<c-icon {% if a %}name=b{% endif %}/>", True),
         ("<c-icon {{#if a}}name=b{{/if}}/>", True),
@@ -378,7 +379,10 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
         # A block that opens in the value is part of it.
         ("<a href=/{% if a %}b{% endif %}/>", False),
         ("<a href=/{{#if a}}b{{else}}c{{/if}}/>", False),
+        ("<a href=/{{^a}}b{{/a}}/>", False),
+        ("<a href=/{{#> a}}b{{/a}}/>", False),
         ("<a href=/{{ if .A }}b{{ end }}/>", False),
+        ("<a href=/{{ end.url }}/>", False),
         ("<a href=/{{{{raw}}}}b{{{{/raw}}}}/>", False),
         ("<a href=/{{{{end}}}}/>", False),
         ("<a href=/{{/* a */}}/>", False),
