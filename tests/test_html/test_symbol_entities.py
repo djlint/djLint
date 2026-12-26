@@ -46,6 +46,15 @@ test_data = [
         id="template_delimiters_are_kept",
     ),
     pytest.param(
+        (
+            '<p title="say &#034;hi&#034;">it&#039;s &#060;b&#062; &#x0026;lt; &#0123;&#0123; &#0160; &#08364;</p>\n'
+        ),
+        (
+            '<p title="say &#034;hi&#034;">it&#039;s &#060;b&#062; &#x0026;lt; &#0123;&#0123; &#0160; €</p>\n'
+        ),
+        id="syntax_entities_with_leading_zeros_are_kept",
+    ),
+    pytest.param(
         ('<p>{% trans "a &mdash; b" %} {{ x|default:"&copy;" }} &mdash;</p>\n'),
         ('<p>{% trans "a &mdash; b" %} {{ x|default:"&copy;" }} —</p>\n'),
         id="entities_inside_template_tags_are_kept",
