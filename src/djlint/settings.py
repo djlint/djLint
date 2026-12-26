@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Container
 from functools import cache
 from itertools import chain
 from pathlib import Path
@@ -31,7 +32,7 @@ from djlint.helpers import (
     IgnoredBlockKind,
     split_option_list,
 )
-from djlint.lint import build_flags
+from djlint.lint import build_flags, flags as regex_flags
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -693,6 +694,29 @@ def validate_rules(
 _YAML_LOADER: Final = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
+def _rule_problem(entry: Any) -> str | None:
+    """What keeps an entry of a rules file from being read as a rule."""
+    if not isinstance(entry, dict) or not isinstance(rule := entry.get("rule"), dict):
+        return "must hold a rule mapping"
+    for key in ("name", "python_module"):
+        if not isinstance(rule.get(key, ""), str):
+            return f"has a {key} that is not a string"
+    patterns = rule.get("patterns", [])
+    if not isinstance(patterns, list) or not all(isinstance(x, str) for x in patterns):
+        return "has patterns that are not a list of strings"
+    if not isinstance(rule.get("exclude", ()), Container):
+        return "has an exclude that is not a list of profiles"
+    rule_flags = rule.get("flags", 0)
+    if isinstance(rule_flags, int):
+        return None
+    if not isinstance(rule_flags, str):
+        return "has flags that are not a string, such as re.I|re.M"
+    for flag in rule_flags.split("|"):
+        if flag.strip() not in regex_flags:
+            return f"has an unknown flag {flag.strip()!r}. Choose from {', '.join(regex_flags)}"
+    return None
+
+
 def load_custom_rules(rules_file: Path | None) -> Any:
     """Load custom linter rules from a .djlint_rules.yaml file.
 
@@ -711,11 +735,21 @@ def load_custom_rules(rules_file: Path | None) -> Any:
     if not isinstance(rules, list):
         msg = f"Could not read {rules_file}: it does not hold a list of rules."
         raise UsageError(msg)
-    for index, entry in enumerate(rules, start=1):
-        if not isinstance(entry, dict) or not isinstance(entry.get("rule"), dict):
-            msg = f"Could not read {rules_file}: rule {index} must hold a rule mapping."
+    for number, entry in enumerate(rules, start=1):
+        if problem := _rule_problem(entry):
+            msg = f"Could not read {rules_file}: rule {number} {problem}."
             raise UsageError(msg)
     return rules
+
+
+def _compile_rule_pattern(rule: Mapping[str, Any], pattern: str) -> re.Pattern[str]:
+    """Compile a pattern of a rule, naming the rule if it is no regular expression."""
+    try:
+        return compile_pattern(pattern, build_flags(rule.get("flags", "re.S")))
+    # ValueError: the flags don't go together.
+    except (re.error, ValueError) as error:
+        msg = f"Invalid pattern {pattern!r} in rule {rule['name']}: {error}."
+        raise UsageError(msg) from None
 
 
 def _as_comma_separated(value: Any) -> Any:
@@ -2059,9 +2093,9 @@ class Config:
         for entry in self.linter_rules:
             linter_rule = entry["rule"]
             if "patterns" in linter_rule:
-                rule_flags = build_flags(linter_rule.get("flags", "re.S"))
                 linter_rule["compiled_patterns"] = tuple(
-                    compile_pattern(pattern, rule_flags) for pattern in linter_rule["patterns"]
+                    _compile_rule_pattern(linter_rule, pattern)
+                    for pattern in linter_rule["patterns"]
                 )
 
         if self.lint:

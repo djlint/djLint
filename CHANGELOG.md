@@ -6,7 +6,7 @@
 
 ### Bug fixes
 
-- A malformed entry in a custom rules YAML file now reports the file and rule number as a configuration error, instead of displaying an unexpected-failure traceback.
+- A mistake in `.djlint_rules.yaml`, such as an entry without `rule:`, a pattern that is no regular expression or an unknown flag, is now reported as a configuration error that names the rule. Before, djLint stopped with a traceback and asked to report it as a bug. `patterns` given as a string instead of a list is an error too: djLint used to look for each of its characters on its own.
 
 ## [1.54.15] - 2026-12-25
 

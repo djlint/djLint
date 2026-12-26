@@ -98,6 +98,44 @@ def test_a_broken_named_configuration_is_a_usage_error(tmp_path: Path) -> None:
             "rule 2 must hold a rule mapping",
             id="non-mapping rule after a valid entry",
         ),
+        pytest.param(
+            "- rule: {name: 5}\n", "rule 1 has a name that is not a string", id="numeric name"
+        ),
+        pytest.param(
+            "- rule: {python_module: null}\n",
+            "rule 1 has a python_module that is not a string",
+            id="empty python_module",
+        ),
+        pytest.param(
+            "- rule: {patterns: null}\n",
+            "rule 1 has patterns that are not a list of strings",
+            id="empty patterns",
+        ),
+        pytest.param(
+            "- rule: {patterns: <br>}\n",
+            "rule 1 has patterns that are not a list of strings",
+            id="patterns without a list",
+        ),
+        pytest.param(
+            "- rule:\n    patterns:\n      - style: x\n",
+            "rule 1 has patterns that are not a list of strings",
+            id="unquoted pattern with a colon",
+        ),
+        pytest.param(
+            "- rule: {exclude: null}\n",
+            "rule 1 has an exclude that is not a list of profiles",
+            id="empty exclude",
+        ),
+        pytest.param(
+            "- rule: {flags: [re.I]}\n",
+            "rule 1 has flags that are not a string, such as re.I|re.M",
+            id="list of flags",
+        ),
+        pytest.param(
+            "- rule: {flags: re.I | re.Q}\n",
+            "rule 1 has an unknown flag 're.Q'. Choose from re.A, ",
+            id="unknown flag",
+        ),
     ],
 )
 def test_a_broken_rules_file_is_a_usage_error(tmp_path: Path, content: str, reason: str) -> None:
@@ -119,6 +157,29 @@ def test_a_broken_rules_file_fails_the_run(runner: CliRunner, tmp_path: Path) ->
     assert result.exit_code == 2
     assert f"Error: Could not read {rules}: rule 1 must hold a rule mapping" in result.stderr
     assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("flags", "pattern", "reason"),
+    [
+        pytest.param("re.I", "(", "missing )", id="invalid regex"),
+        pytest.param("re.A|re.L", "a", "", id="flags that conflict"),
+    ],
+)
+def test_a_pattern_that_does_not_compile_is_a_usage_error(
+    tmp_path: Path, flags: str, pattern: str, reason: str
+) -> None:
+    (tmp_path / ".djlint_rules.yaml").write_text(
+        f"- rule: {{name: C001, message: x, flags: {flags}, patterns: ['{pattern}']}}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        UsageError, match=re.escape(f"Invalid pattern '{pattern}' in rule C001: {reason}")
+    ):
+        Config(str(tmp_path))
+    # An ignored rule is never compiled.
+    Config(str(tmp_path), ignore="C001")
 
 
 def test_an_empty_rules_file_holds_no_rules(tmp_path: Path) -> None:
