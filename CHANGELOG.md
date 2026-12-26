@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter keeps the space before a parenthesis in any string of a function call. Before, it only did so in the first argument: `{{ _(name, "a )") }}` became `{{ _(name, "a)") }}`, and `{{ f('it\'s )') }}` lost its space too.
+
 ## [1.54.17] - 2026-12-26
 
 ### Bug fixes

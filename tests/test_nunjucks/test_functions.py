@@ -142,6 +142,30 @@ test_data = [
         ({}),
         id="and so is a paragraph separator",
     ),
+    pytest.param(
+        ("{{ _(name, 'a )') }}\n{{ f(x, \" ) \") }}\n{{ f(g(1), ' )') }}\n"),
+        ("{{ _(name, 'a )') }}\n{{ f(x, \" ) \") }}\n{{ f(g(1), ' )') }}\n"),
+        ({}),
+        id="a parenthesis in a later string is content",
+    ),
+    pytest.param(
+        ("{{ f('it\\'s )') }}\n{{ f(x, \"it's )\") }}\n"),
+        ('{{ f("it\'s )") }}\n{{ f(x, "it\'s )") }}\n'),
+        ({}),
+        id="and so is one after a quote in a string",
+    ),
+    pytest.param(
+        ("{{ f({'a': ' )'}) }}\n{{ f([' ( ', ' )']) }}\n"),
+        ('{{ f({"a": " )"}) }}\n{{ f([" ( ", " )"]) }}\n'),
+        ({}),
+        id="and so is one in data",
+    ),
+    pytest.param(
+        ("{{ f( it's ) }}\n"),
+        ("{{ f(it's) }}\n"),
+        ({}),
+        id="a quote that is never closed starts no string",
+    ),
 ]
 
 
