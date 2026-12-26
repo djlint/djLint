@@ -138,10 +138,14 @@ _FUNCTION_CONTENT_PATTERN: Final = compile_pattern(
     (?P<paren>
       \(
       (?:
-        \"(?:(?!{{)(?:\\(?!{{).|[^\"\\]))*+\"(?!\w)
-        |'(?:(?!{{)(?:\\(?!{{).|[^'\\]))*+'(?!\w)
+        # a string, which only a keyword may touch: it's
+        (?:(?<!\w)|(?<=\b(?:and|else|if|in|matches|not|or|with)))
+        (?:
+          \"(?:(?!{{)(?:\\(?!{{).|[^\"\\]))*+\"
+          |'(?:(?!{{)(?:\\(?!{{).|[^'\\]))*+'
+        )
         |(?:(?!{{)(?:\\[\"']|[^()\"']))++
-        |[\"']           # no string: the apostrophe of a word
+        |[\"']           # a quote that starts no string
         |(?&paren)
       )*+
       \)
