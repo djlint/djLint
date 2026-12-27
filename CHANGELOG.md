@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter no longer adds quotes that end the attribute around them. With most profiles, `<a title="{{ f('a') }}">` became `<a title="{{ f("a") }}">`, which breaks the page in Vue and Angular, where the value then ends at `f(`.
+- The formatter keeps strings that hold a delimiter, such as `{{`, `}}` or `{%`, in any template tag. Before, `{{ f("}}") }}` became `{{ f(" }}") }}` and `{{ "{%b%}" }}` became `{{ "{% b %}" }}`, so the page showed another text.
+- The formatter keeps the quotes of a call with several arguments and of a list or a tuple in `{% set %}`. Before, `{{ f("a", "b") }}` became `{{ f('a', 'b') }}`, while a call with one argument kept its double quotes.
+- `{{ f({"a": {"b": c}}, d) }}` no longer gets a space inside its closing braces.
+
 ## [1.54.18] - 2026-12-26
 
 ### Bug fixes

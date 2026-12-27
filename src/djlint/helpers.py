@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
@@ -495,6 +496,11 @@ def tokenize_markup(html: str) -> tuple[TagToken, ...]:
     return tuple(tokenize_tags(mask_raw_text_bodies(html)))
 
 
+_QUOTED_VALUE_PATTERN: Final = compile_pattern(
+    rf"=\s*+(?P<value>{QUOTED_ATTRIBUTE_VALUE})", RE_FLAGS_IS
+)
+
+
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
 def _html_attribute_spans(html: str, /) -> tuple[tuple[int, int], ...]:
     return tuple(
@@ -508,6 +514,18 @@ def inside_html_attribute(html: str, match: SpanMatch) -> bool:
     """Check if a re.Match is inside of an html attribute."""
     match_start, match_end = match.span()
     return _inside_non_overlapping_span(_html_attribute_spans(html), match_start, match_end)
+
+
+def enclosing_attribute_quote(html: str, position: int) -> str | None:
+    """Return the quote of the html attribute value that holds a position."""
+    spans = _html_attribute_spans(html)
+    index = bisect_right(spans, (position, _AFTER_EVERY_SPAN)) - 1
+    if index < 0 or position >= spans[index][1]:
+        return None
+    for value in _QUOTED_VALUE_PATTERN.finditer(html, *spans[index]):
+        if value.start("value") < position < value.end():
+            return value["value"][0]
+    return None
 
 
 def ends_inside_html_attribute(html: str, match: SpanMatch) -> bool:

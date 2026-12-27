@@ -138,7 +138,7 @@ test_data = [
     ),
     pytest.param(
         ('{% set table_keys = [ ( "date_started", "Start date"), ( "name", "Name" )] %}'),
-        ("{% set table_keys = [('date_started', 'Start date'), ('name', 'Name')] %}\n"),
+        ('{% set table_keys = [("date_started", "Start date"), ("name", "Name")] %}\n'),
         ({}),
         id="indent py style list",
     ),

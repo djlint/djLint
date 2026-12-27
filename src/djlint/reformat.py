@@ -21,6 +21,7 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
+from djlint.formatter.template_strings import hold_string_braces, restore_string_braces
 from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
 from djlint.patterns import compile_pattern
 
@@ -59,6 +60,7 @@ def formatter(config: Config, rawcode: str) -> str:
             normalized_code, expressions=config.profile == "mako"
         )
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
+    normalized_code, holds_braces = hold_string_braces(normalized_code)
 
     normalized_code = format_entities(normalized_code, config)
     normalized_code = sort_load_tags(normalized_code, config)
@@ -90,6 +92,9 @@ def formatter(config: Config, rawcode: str) -> str:
         beautified_code = restore_class_attribute_newlines(beautified_code)
 
     beautified_code = restore_verbatim_attribute_newlines(beautified_code)
+
+    if holds_braces:
+        beautified_code = restore_string_braces(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
 
