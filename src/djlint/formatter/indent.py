@@ -35,7 +35,9 @@ from djlint.helpers import (
     RE_FLAGS_IMX,
     RE_FLAGS_IS,
     RE_FLAGS_IX,
+    IgnoredBlockOpening,
     enclosing_attribute_quote,
+    ignored_block_kind,
     ignored_block_opening,
     inside_html_attribute,
     inside_ignored_block,
@@ -566,6 +568,12 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
     # still counted for indentation. Each such line maps to where markup may
     # start on it, -1 for none, as on a line the tag covers.
     markup_starts: dict[int, int] = {}
+    # The lines after the first of a tag that opens an ignored block, as a filter block.
+    # That block keeps its whitespace up to here, so the old indentation of these lines
+    # still has to go. The last one maps to the kind of the block.
+    ignored_block_tag_lines: dict[int, IgnoredBlockKind | None] = {}
+    # The last lines of those whose first line counts as opening a template block.
+    ignored_template_block_lines: set[int] = set()
     tag_spans = multiline_template_tag_spans(rawcode)
     if tag_spans:
         line_starts = [0]
@@ -577,6 +585,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
             for line_index in range(first + 1, last):
                 markup_starts[line_index] = -1
             markup_starts[last] = span_end - line_starts[last]
+            if kind := ignored_block_kind(config, rawcode[span_start:span_end]):
+                ignored_block_tag_lines.update(dict.fromkeys(range(first + 1, last)))
+                ignored_block_tag_lines[last] = kind
+                if config.template_indent_imx_pattern.match(rawcode, span_start):
+                    ignored_template_block_lines.add(last)
 
     indent = config.indent
 
@@ -783,8 +796,13 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         was_block_raw = open_block is not None
         block_end = 0
         if open_block:
+            contents_start = 0
+            if open_block.nesting and ignored_block_tag_lines.get(line_index) is open_block:
+                # A tag that ends on this line opened a block of the same kind.
+                contents_start = markup_start
+                open_block_depth += 1
             block_end, open_block_depth, in_open_block_comment = open_block.end(
-                line, 0, open_block_depth, in_comment=in_open_block_comment
+                line, contents_start, open_block_depth, in_comment=in_open_block_comment
             )
         opening = ignored_block_opening(config, line, block_end) if block_end >= 0 else None
         # What the line holds outside the blocks it ends and opens.
@@ -812,6 +830,23 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         is_raw_first_line = opening is not None and not ignored_block and not is_block_raw
         if is_raw_first_line:
             is_block_raw = True
+
+        if not is_block_raw and line_index in ignored_block_tag_lines:
+            item = item.lstrip()
+            if kind := ignored_block_tag_lines[line_index]:
+                end, depth, in_comment = kind.end(line, markup_start)
+                if end < 0:
+                    # What comes after the tag is in the block, and stays as written.
+                    opening = IgnoredBlockOpening(markup_start, kind, depth, in_comment)
+                    ignored_block = line[markup_start:]
+                    item = line[:markup_start].lstrip()
+                    in_template_text = True
+                    # Its contents and its end tag are text, so it is no template block.
+                    if in_multiline_tag:
+                        multiline_tag_is_block = False
+                    elif template_block_stack and line_index in ignored_template_block_lines:
+                        block = template_block_stack.pop()
+                        dedent_after += block.inner_level - block.level
 
         # A branch tag that starts the line belongs to this one, even if the line
         # closes it, as `{% else %}b{% endif %}` does.
@@ -869,14 +904,23 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
             del multiline_brackets[max(len(multiline_brackets) + lowest, 0) :]
             multiline_opened = depth_change - lowest
 
+        # A comment or an element after the end of a tag written across lines, as in
+        # `) }}{# a #}`, doesn't make the line one of its own: it still ends that tag.
+        goes_on_with_a_tag = in_set_tag or in_multiline_tag
+
         if was_block_raw and not is_block_raw:
             tmp = (indent * indent_level) + item.lstrip() + "\n"
 
         elif (
             is_raw_first_line
-            or (not is_block_raw and ignored_inline_start_pattern.search(item))
             or (
                 not is_block_raw
+                and not goes_on_with_a_tag
+                and ignored_inline_start_pattern.search(item)
+            )
+            or (
+                not is_block_raw
+                and not goes_on_with_a_tag
                 and single_line_tag_pattern.search(_without_template_quotes(item.lstrip()))
                 and not starts_unclosed_html_tag(item)
                 and not template_unindent_pattern.match(item.lstrip())
@@ -943,8 +987,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 indent_level = open_template_block(
                     multiline_tag_level, opens_line=multiline_tag_opens_line
                 )
-            closes_an_html_tag_too = bool(tag_unindent_pattern.search(item.lstrip()))
-            if closes_an_html_tag_too:
+            if unclosed_closes and tag_unindent_pattern.search(item.lstrip()):
                 indent_level = max(indent_level - 1, 0)
             if multiline_open := _MULTILINE_TAG_OPEN_PATTERN.search(item):
                 multiline_tag_level = indent_level

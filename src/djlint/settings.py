@@ -1567,6 +1567,10 @@ _IGNORED_TRANS_BLOCKS_PATTERN: Final = compile_pattern(
     """,
     RE_FLAGS_ISX,
 )
+# The blocks whose contents a filter or a translation gets as they are written.
+_VERBATIM_TEXT_BLOCKS_PATTERN: Final = compile_pattern(
+    _IGNORED_TRANS_BLOCKS_PATTERN.pattern + "|" + _FILTER_BLOCK, RE_FLAGS_ISX
+)
 _TRANS_TRIMMED_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
       {%[-+]?[ ]*blocktranslate\b(?:(?!%}).)*?\btrimmed\b(?:(?!%}).)*?%}.*?{%[-+]?[ ]*endblocktranslate[ ]*[-+]?%}
@@ -1716,6 +1720,7 @@ class Config:
         "unformatted_blocks_coarse_pattern",
         "unformatted_blocks_pattern",
         "use_gitignore",
+        "verbatim_text_blocks_pattern",
         "warn",
     )
 
@@ -2317,6 +2322,7 @@ class Config:
         self.lint_ignored_inline_blocks_ix_pattern = _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN
         self.ignored_linter_blocks_pattern = _IGNORED_LINTER_BLOCKS_PATTERN
         self.ignored_trans_blocks_pattern = _IGNORED_TRANS_BLOCKS_PATTERN
+        self.verbatim_text_blocks_pattern = _VERBATIM_TEXT_BLOCKS_PATTERN
         self.ignored_trans_blocks_closing_pattern = _IGNORED_TRANS_BLOCKS_CLOSING_PATTERN
         self.trans_trimmed_blocks_pattern = _TRANS_TRIMMED_BLOCKS_PATTERN
         self.safe_closing_block_pattern = _SAFE_CLOSING_BLOCK_PATTERN

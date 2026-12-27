@@ -98,6 +98,41 @@ test_data = [
         id="filters three deep",
     ),
     pytest.param("{%- filter a -%}\n  a\n   b\n{%- endfilter -%}", "jinja", id="a trimming filter"),
+    pytest.param(
+        "{% blocktrans %}\n<div>\n a</div><p>b</p>\n c{% endblocktrans %}",
+        "django",
+        id="text before the end of a blocktrans",
+    ),
+    pytest.param(
+        "{% filter a %}\n<div>\n a</div><p>b</p>\n c{% endfilter %}",
+        "jinja",
+        id="text before the end of a filter",
+    ),
+    pytest.param(
+        "<pre>\n<div>\n a</div><p>b</p>\n c{% if d %}e{% endif %}</pre>",
+        "jinja",
+        id="a template block before the end of a pre",
+    ),
+    pytest.param(
+        "<!--\n<div>\n a</div><p>b</p>\n c{% if d %}e{% endif %} -->",
+        "jinja",
+        id="a template block before the end of a comment",
+    ),
+    pytest.param(
+        "text {% if d %}e{% endif %} <!--\n<div>\n a</div><p>b</p>\n-->",
+        "jinja",
+        id="a template block before a comment",
+    ),
+    pytest.param(
+        "{% blocktrans %}a<br/>b <A  href='c' >d</A>{% endblocktrans %}",
+        "django",
+        id="tags in a blocktrans",
+    ),
+    pytest.param(
+        "{% filter force_escape %}\n<br/><img src='a'>\n<b\n  id=c>d</b>\n{% endfilter %}",
+        "django",
+        id="tags in a filter",
+    ),
 ]
 
 
