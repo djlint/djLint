@@ -1233,7 +1233,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                     None if isinstance(literal, str) else _with_strings_of(contents, str(literal))
                 )
             except Exception:
-                evaluated = None
+                literal = evaluated = None
             if evaluated is None:
                 if "\n" in contents:
                     return contents.strip(" \t")
