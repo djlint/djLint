@@ -140,6 +140,44 @@ test_data = [
         '<a href="{{ url_for(page, [) }}">x</a>\n',
         id="arguments in an attribute that python cannot read are left alone",
     ),
+    pytest.param(
+        '<p>{{ "abc".startswith(("a", "b"), 1) }}</p>',
+        '<p>{{ "abc".startswith(("a", "b"), 1) }}</p>\n',
+        id="issue_3294_tuple_as_first_argument",
+    ),
+    pytest.param(
+        "{{ f((1,2), (3,4)) }}", "{{ f((1, 2), (3, 4)) }}\n", id="issue_3294_two_tuple_arguments"
+    ),
+    pytest.param(
+        "{{ f((1, 2),) }}", "{{ f((1, 2),) }}\n", id="issue_3294_tuple_with_trailing_comma"
+    ),
+    pytest.param(
+        '{{ f( (")", 2) ) }}',
+        '{{ f((")", 2)) }}\n',
+        id="issue_3294_one_tuple_with_a_quoted_parenthesis",
+    ),
+    pytest.param(
+        "{{ f([('a'), \"b\"]) }}", '{{ f(["a", "b"]) }}\n', id="a_string_in_parentheses_in_a_list"
+    ),
+    pytest.param("{{ f({a: 1}) }}", "{{ f({a: 1}) }}\n", id="a_variable_as_a_key"),
+    pytest.param(
+        "{{ f([{None: (1)}, {True:2}]) }}",
+        "{{ f([{None: 1}, {True: 2}]) }}\n",
+        id="constants_as_keys",
+    ),
+    pytest.param(
+        "{{ f({'a': \"{b: c}, d: //\"}) }}",
+        '{{ f({"a": "{b: c}, d: //"}) }}\n',
+        id="what_looks_like_a_key_in_a_string",
+    ),
+    pytest.param(
+        """{{ f(["a\\\n'b'//c"]) }}""",
+        """{{ f(["a'b'//c"]) }}\n""",
+        id="slashes_after_an_escaped_line_break_in_a_string",
+    ),
+    pytest.param(
+        "{{ f([6 //2\n, 3]) }}", "{{ f([6 //2\n    , 3]) }}\n", id="a_division_before_a_line_break"
+    ),
 ]
 
 

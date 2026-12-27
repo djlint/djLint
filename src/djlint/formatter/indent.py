@@ -67,6 +67,8 @@ _ESCAPE: Final = "\\"
 # neither json.dumps() nor repr() escapes.
 _HELD_BACKSLASH: Final = "\u29f7"
 # The escape of the character itself is held too, so that it stays an escape.
+_BARE_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+[^\W\d]\w*+\s*+:")
+_BARE_CONSTANT_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+(?:None|True|False)\s*+:")
 _UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
     r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux]|u29[fF]7)"""
 )
@@ -83,7 +85,7 @@ _QUOTED_ARGUMENT_TAG_PATTERN: Final = compile_pattern(
     r"(?:(?![-+]?%\}|\{%).)*+[-+]?%\}",
     RE_FLAGS_IS,
 )
-_TAG_STRING_PATTERN: Final = compile_pattern(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")
+_TAG_STRING_PATTERN: Final = compile_pattern(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", RE_FLAGS_IS)
 
 _TAG_SPACING_PATTERN: Final = compile_pattern(r"({%[-+]?)[ ]*?(\w(?:(?!%}).)*?)[ ]*?([-+]?%})")
 # The braces of a dict in the tag are read in pairs, so that the "}}" of a nested
@@ -230,6 +232,32 @@ def _line_brackets(line: str, quote: str) -> tuple[int, int, int, str]:
         elif not char.isspace():
             at_start = False
     return leading, depth, lowest, quote
+
+
+def _has_outer_parentheses(contents: str) -> bool:
+    """Whether one pair of parentheses encloses the whole value."""
+    value = contents.strip()
+    if not (value.startswith("(") and value.endswith(")")):
+        return False
+    # In (1, 2), (3, 4) the first pair closes before the end.
+    _, _, lowest, _ = _line_brackets(value[1:-1], "")
+    return lowest == 0
+
+
+def _load_json(config: Config, source: str) -> object:
+    """Read the source as json.
+
+    Raises ValueError also when json reads it, but as something else than the template
+    engine does. A bare key is a string there, and a `//` starts a comment. In Jinja
+    `{a: 1}` has the value of `a` for its key, `None` is no string in any language that
+    has it, and `//` divides.
+    """
+    code = _TAG_STRING_PATTERN.sub('""', source)
+    bare_key = _BARE_KEY_PATTERN if config.profile == "jinja" else _BARE_CONSTANT_KEY_PATTERN
+    if "//" in code or bare_key.search(code):
+        msg = "Json reads it as something else"
+        raise ValueError(msg)
+    return json.loads(source)
 
 
 def _hold_backslashes(contents: str) -> str:
@@ -1233,7 +1261,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         joiner = "\n"
         source = _hold_backslashes(contents)
         try:
-            data = json.loads(source)
+            data = _load_json(config, source)
             layout = json.dumps(
                 data,
                 trailing_commas=False,
@@ -1266,13 +1294,26 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                     None if isinstance(literal, str) else _with_strings_of(contents, str(literal))
                 )
             except Exception:
-                evaluated = None
+                literal = evaluated = None
             if evaluated is None:
                 if "\n" in contents:
                     return contents.strip(" \t")
                 contents = contents.strip()
+            elif isinstance(literal, (dict, list)) and evaluated != contents.strip():
+                # Without the parentheses around a value in it, as in `[("a")]`, json
+                # may read it.
+                return format_data(
+                    config,
+                    evaluated,
+                    tag_size,
+                    leading_space,
+                    quote_style=quote_style,
+                    normalize_string_quotes=normalize_string_quotes,
+                )
             else:
-                added_parentheses = contents[:1] != "(" and evaluated[:1] == "("
+                added_parentheses = evaluated.startswith("(") and not _has_outer_parentheses(
+                    contents
+                )
                 contents = evaluated[1:-1] if added_parentheses else evaluated
 
             if normalize_string_quotes:

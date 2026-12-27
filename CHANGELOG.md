@@ -6,6 +6,9 @@
 
 ### Bug fixes
 
+- The formatter keeps tuple arguments separate. Before, `{{ f((1, 2), 3) }}` became `{{ f(((1, 2), 3)) }}`, passing one argument instead of two. It also keeps the parentheses of a tuple in `{% set %}`. Before, `{% set x = (1, 2) %}` became `{% set x = 1, 2 %}`, and `{% set x = () %}` became `{% set x =  %}`, a syntax error.
+- With the `jinja` profile, the formatter keeps a dict key without quotes, which is a variable there. Before, `{{ f({a: 1}) }}` became `{{ f({"a": 1}) }}`, which passes another key. `None`, `True` and `False` stay as keys with every profile, and a division such as `[6 // 2]` is no longer cut off when a line break follows it.
+- A list or a dict with parentheses around a string, such as `{{ f([("a")]) }}`, is laid out in one run. Before, a second run could change it again.
 - The formatter leaves the contents of a `{% filter %}` or an untrimmed `{% blocktrans %}` block as written when its opening tag spans several lines, as it does when the tag is on one line. Before, each run indented the contents and the lines of the tag further, so `--check` always failed, and the filter got other text.
 - The formatter leaves the contents of a `<pre>`, a comment, a `{% filter %}` or an untrimmed `{% blocktrans %}` as written when the first or the last line of the block also has text and a template tag. Before, a last line such as `text{% endblocktrans %}` put line breaks around the elements in the block, which changed what `<pre>` shows and the text that translations are looked up by.
 - The formatter leaves the tags in a `{% filter %}` or an untrimmed `{% blocktrans %}` as written. Before, `{% blocktrans %}a<br/>b{% endblocktrans %}` became `{% blocktrans %}a<br />b{% endblocktrans %}`, so the text no longer matched its translation.
