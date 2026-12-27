@@ -92,6 +92,7 @@ def test_unclosed_run_is_left_as_written(unit: str) -> None:
         pytest.param('<a title="{{ f("a  b") }}">c</a>\n', id="T032"),
         pytest.param('{% if a == "{%%}" %}<p>b</p>{% endif %}\n', id="T038"),
         pytest.param('<a title="{% trans "it\'s >" %}" href=\'#b\'>c</a>\n', id="apostrophe"),
+        pytest.param("<a title='{{ f(\"it's\") }}'>b</a>\n", id="H008"),
     ],
 )
 def test_no_rule_reads_a_string(source: str, profile: str) -> None:
