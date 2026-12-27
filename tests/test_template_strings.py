@@ -93,6 +93,7 @@ def test_unclosed_run_is_left_as_written(unit: str) -> None:
         pytest.param('{% if a == "{%%}" %}<p>b</p>{% endif %}\n', id="T038"),
         pytest.param('<a title="{% trans "it\'s >" %}" href=\'#b\'>c</a>\n', id="apostrophe"),
         pytest.param("<a title='{{ f(\"it's\") }}'>b</a>\n", id="H008"),
+        pytest.param("<a title='\"b\" {{ f('a') }}'>c</a>\n", id="H008_quote_in_the_text"),
     ],
 )
 def test_no_rule_reads_a_string(source: str, profile: str) -> None:
@@ -110,10 +111,9 @@ def test_a_finding_shows_the_template_as_written(string: str) -> None:
     assert {error["match"] for error in output["-"]} == {source.strip()[:20]}
 
 
-@pytest.mark.parametrize("value", ["\u29fe", "{{ x }}\u29fe"])
-def test_a_held_character_in_the_text_is_no_quote(value: str) -> None:
+def test_a_symbol_in_the_text_is_no_quote() -> None:
     config = config_builder({"profile": "jinja"})
-    output = linter(config, f"<a title='{value}'>b</a>\n", "-", "-")
+    output = linter(config, "<a title='\u29fc\u29fe {{ x }}'>b</a>\n", "-", "-")
 
     assert [error["code"] for error in output["-"]] == ["H008"]
 

@@ -23,15 +23,15 @@ from djlint.patterns import compile_pattern
 if TYPE_CHECKING:
     from typing import Final
 
-# What stands for a brace or a quote: symbols repr() and json.dumps() print as
-# they are.
+# What stands for a brace: symbols repr() and json.dumps() print as they are.
 _HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
-_HOLD_QUOTES: Final = str.maketrans("\"'", "\u29fe\u29ff")
-_RESTORE: Final = str.maketrans("\u29fc\u29fd\u29fe\u29ff", "{}\"'")
+# What stands for a quote: noncharacters, which HTML does not allow in a page.
+_HOLD_QUOTES: Final = str.maketrans("\"'", "\ufdd0\ufdd1")
+_RESTORE: Final = str.maketrans("\u29fc\u29fd\ufdd0\ufdd1", "{}\"'")
 # One of them in the template, also as an escape or a character reference,
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
-    r"[\u29fc-\u29ff]|29f[c-f]|1074[89]|1075[01]", re.IGNORECASE
+    r"[\u29fc\u29fd\ufdd0\ufdd1]|29f[cd]|1074[89]", re.IGNORECASE
 )
 
 # A quote after a word starts no string, as in "it's", except after an operator.

@@ -62,9 +62,9 @@
     flags: re.DOTALL|re.I
     patterns:
       # a value holding a double quote has to keep its single quotes, also
-      # when template_strings.py swapped the one in a template tag for \u29fe,
-      # and the name must start on a name boundary so data-title is not title
-      - <(?:\w+)\b(\"[^\"]*\"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'\"<>{}])*(?<![-.:\w])(?:class|id|src|width|height|alt|style|lang|title|srcset|media)\s*='(?:[^'\"{]++|{(?![{%])|{[{%](?:(?![%}]}|{[{%])[^'\"\u29fe])*+(?!\u29fe))*+'
+      # when template_strings.py swapped that quote for \ufdd0, and the name
+      # must start on a name boundary so data-title is not title
+      - <(?:\w+)\b(\"[^\"]*\"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'\"<>{}])*(?<![-.:\w])(?:class|id|src|width|height|alt|style|lang|title|srcset|media)\s*='[^'\"\ufdd0]*'
 - rule:
     name: H009
     message: Tag names should be lowercase.
