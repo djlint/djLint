@@ -353,3 +353,50 @@ def test_markup_inside_a_raw_text_element_is_text(basic_config: Config) -> None:
 )
 def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> None:
     assert [source[token.start : token.end] for token in tokenize_tags(source)] == tags
+
+
+@pytest.mark.parametrize(
+    ("source", "self_closing"),
+    [
+        ("<a href=/about/>", False),
+        ("<a href=/>", False),
+        ("<a href= />", False),
+        ("<a href=/ >", False),
+        ("<a href=/about/ >", False),
+        ("<a href= {{ url }}/>", False),
+        ("<a href={% url 'about' %}/>", False),
+        ("<img src=a.png />", True),
+        ('<img src="a=b"/>', True),
+        ("<input value=a disabled/>", True),
+        ("<input {{ a }}/>", True),
+        ("<br/>", True),
+        # Without the block, the "/" closes the tag.
+        ("<c-icon {% if a %}name=b{% endif %}/>", True),
+        ("<c-icon {{#if a}}name=b{{/if}}/>", True),
+        ("<c-icon {{{{raw}}}}name=b{{{{/raw}}}}/>", True),
+        ("<c-icon {{ if .A }}name=b{{ end }}/>", True),
+        ("<c-icon {% if a %}name=b{% if c %}d{% endif %}{% endif %}/>", True),
+        # A block that opens in the value is part of it.
+        ("<a href=/{% if a %}b{% endif %}/>", False),
+        ("<a href=/{{#if a}}b{{else}}c{{/if}}/>", False),
+        ("<a href=/{{^a}}b{{/a}}/>", False),
+        ("<a href=/{{#> a}}b{{/a}}/>", False),
+        ("<a href=/{{ if .A }}b{{ end }}/>", False),
+        ("<a href=/{{ end.url }}/>", False),
+        ("<a href=/{{#a~}}b{{~/a}}/>", False),
+        ("<a href=/{% if a %}{% now 'Y' %}{% endif %}/>", False),
+        # A tag in a raw block is text.
+        ("<a href=/{% raw %}{% endif %}{% endraw %}/>", False),
+        ("<a href=/{{{{raw}}}}{{/if}}{{{{/raw}}}}/>", False),
+        ("<a href=/{% raw %}{{/raw}}{% endraw %}/>", False),
+        ("<a href=/{{#raw}}a{{#raw}}b{{/raw}}{{/raw}}/>", False),
+        ("<c-icon {{ if .A }}name={{ block.url }}{{ end }}/>", True),
+        # A set tag with a value opens no block.
+        ("<c-icon {% set x %}name=b{% set y = 1 %}{% endset %}/>", True),
+        ("<a href=/{{{{raw}}}}b{{{{/raw}}}}/>", False),
+        ("<a href=/{{{{end}}}}/>", False),
+        ("<a href=/{{/* a */}}/>", False),
+    ],
+)
+def test_a_slash_ending_an_unquoted_value_is_part_of_it(source: str, self_closing: bool) -> None:
+    assert [token.self_closing for token in tokenize_tags(source)] == [self_closing]

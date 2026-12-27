@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
@@ -27,7 +28,7 @@ else:  # pragma: <3.13 cover
     from typing_extensions import NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
     from typing import Final
 
     from typing_extensions import TypeVar
@@ -168,6 +169,15 @@ def _ignored_block_opening(
                 if start < 0:
                     return IgnoredBlockOpening(match.start(), kind, depth, in_comment)
                 break
+    return None
+
+
+def ignored_block_kind(config: Config, tag: str) -> IgnoredBlockKind | None:
+    """Which kind of ignored block a template tag written across lines opens."""
+    tag = tag.replace("\n", " ")
+    for kind in config.ignored_block_kinds:
+        if (opening := kind.opening.match(tag)) and opening.end() == len(tag):
+            return kind
     return None
 
 
@@ -495,6 +505,11 @@ def tokenize_markup(html: str) -> tuple[TagToken, ...]:
     return tuple(tokenize_tags(mask_raw_text_bodies(html)))
 
 
+_QUOTED_VALUE_PATTERN: Final = compile_pattern(
+    rf"=\s*+(?P<value>{QUOTED_ATTRIBUTE_VALUE})", RE_FLAGS_IS
+)
+
+
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
 def _html_attribute_spans(html: str, /) -> tuple[tuple[int, int], ...]:
     return tuple(
@@ -508,6 +523,24 @@ def inside_html_attribute(html: str, match: SpanMatch) -> bool:
     """Check if a re.Match is inside of an html attribute."""
     match_start, match_end = match.span()
     return _inside_non_overlapping_span(_html_attribute_spans(html), match_start, match_end)
+
+
+def quoted_attribute_values(html: str) -> Iterator[re.Match[str]]:
+    """Yield the quoted attribute values, each as the group "value"."""
+    for start, end in _html_attribute_spans(html):
+        yield from _QUOTED_VALUE_PATTERN.finditer(html, start, end)
+
+
+def enclosing_attribute_quote(html: str, position: int) -> str | None:
+    """Return the quote of the html attribute value that holds a position."""
+    spans = _html_attribute_spans(html)
+    index = bisect_right(spans, (position, _AFTER_EVERY_SPAN)) - 1
+    if index < 0 or position >= spans[index][1]:
+        return None
+    for value in _QUOTED_VALUE_PATTERN.finditer(html, *spans[index]):
+        if value.start("value") < position < value.end():
+            return value["value"][0]
+    return None
 
 
 def ends_inside_html_attribute(html: str, match: SpanMatch) -> bool:
@@ -575,6 +608,22 @@ def _ignored_block_reach(
         starts.append(start)
         reach.append(furthest)
     return tuple(starts), tuple(reach)
+
+
+def ignored_block_spans(config: Config, html: str) -> list[tuple[int, int]]:
+    """Where the ignored blocks start and end, with those that overlap as one."""
+    starts, reach = _ignored_block_reach(
+        html,
+        ignored_blocks=config.ignored_blocks_pattern,
+        ignored_inline_blocks=config.ignored_inline_blocks_ix_pattern,
+    )
+    spans: list[tuple[int, int]] = []
+    for start, end in zip(starts, reach, strict=True):
+        if spans and start < spans[-1][1]:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((start, end))
+    return spans
 
 
 def inside_ignored_block_span(config: Config, html: str, start: int, end: int) -> bool:

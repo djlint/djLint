@@ -196,7 +196,7 @@ test_data = [
     ),
     pytest.param(
         '{{ field("\\d+", "\\8") }}',
-        "{{ field('\\d+', '\\8') }}\n",
+        '{{ field("\\d+", "\\8") }}\n',
         id="backslashes_in_a_call_with_several_arguments_are_kept",
     ),
     pytest.param(
@@ -228,6 +228,12 @@ test_data = [
         '{% set x = "\\\t" %}',
         '{% set x = "\\\t" %}\n',
         id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",
+    ),
+    pytest.param("{% set x = () %}", "{% set x = () %}\n", id="issue_3294_empty_tuple"),
+    pytest.param("{% set x = (1,2) %}", "{% set x = (1, 2) %}\n", id="tuple"),
+    pytest.param("{% set x = 1,2 %}", "{% set x = 1, 2 %}\n", id="tuple_without_parentheses"),
+    pytest.param(
+        "{% set x = (1, 2), (3,) %}", "{% set x = (1, 2), (3,) %}\n", id="tuple_of_tuples"
     ),
 ]
 

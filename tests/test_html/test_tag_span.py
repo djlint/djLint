@@ -416,7 +416,7 @@ def test_a_line_of_inline_tags_before_a_block_is_indented_at_once(django_config:
     line = "<span>x</span> " * 30 + "<div>"
 
     started = time.perf_counter()
-    indented = indent_html(line, django_config)
+    indented, _ = indent_html(line, django_config)
 
     assert indented.startswith("<span>x</span> <span>x</span>")
     assert time.perf_counter() - started < 1

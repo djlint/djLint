@@ -26,6 +26,27 @@ if TYPE_CHECKING:
 
 test_data = [
     pytest.param(
+        (
+            "<p>\n"
+            "{% blocktrans with\n"
+            "  a=b\n"
+            "  c=d %}The width\n"
+            "  is: {{ a }}\n"
+            "{% endblocktrans %}\n"
+            "</p>\n"
+        ),
+        (
+            "<p>\n"
+            "    {% blocktrans with\n"
+            "        a=b\n"
+            "        c=d %}The width\n"
+            "  is: {{ a }}\n"
+            "{% endblocktrans %}\n"
+            "</p>\n"
+        ),
+        id="tag_on_several_lines",
+    ),
+    pytest.param(
         ("{% blocktranslate %} The width is: {{ width }}{% endblocktranslate %}"),
         ("{% blocktranslate %} The width is: {{ width }}{% endblocktranslate %}\n"),
         id="blocktranslate_no_attr",

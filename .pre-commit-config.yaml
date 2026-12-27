@@ -18,7 +18,7 @@ repos:
           - --fix=lf
       - id: trailing-whitespace
   - repo: https://github.com/thibaudcolas/pre-commit-stylelint
-    rev: 15ad78bc9325f6f9490f98a786dc2a1e7d5ffb3e # frozen: v18.2.0
+    rev: a0809dee6e8363266af261eaa51fea8a2d7999af # frozen: v18.3.0
     hooks:
       - id: stylelint
         language: node
@@ -27,11 +27,11 @@ repos:
           - --fix
         additional_dependencies:
           - postcss-html@2.0.1
-          - stylelint@18.2.0
+          - stylelint@18.3.0
           - stylelint-config-recess-order@7.10.2
           - stylelint-config-standard@41.1.0
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 5cc0c4cc287dae6446dfa03319daaa93bce5568f # frozen: v1.12.1
+    rev: 560fc294424d54ce9a1e6498e5abe83ba5755ab5 # frozen: v1.12.4
     hooks:
       - id: tombi-format
         exclude: ^uv.lock$
@@ -67,8 +67,8 @@ repos:
           - json5==0.17.3
           - pathspec==1.1.1
           - pytest==9.2.0
-          - types-pyyaml==6.0.12.20261220
-          - types-regex==2026.12.19.20261222
+          - types-pyyaml==6.0.12.20261223
+          - types-regex==2026.12.23.20261224
           - zopfli==0.4.3
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1

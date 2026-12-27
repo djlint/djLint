@@ -21,6 +21,7 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
+from djlint.formatter.template_strings import hold_string_braces, restore_strings
 from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
 from djlint.patterns import compile_pattern
 
@@ -45,11 +46,21 @@ def formatter(config: Config, rawcode: str) -> str:
     Those are content: rewriting one as a newline breaks a javascript
     string that holds it.
     """
+    formatted, spread = _format_once(config, rawcode)
+    return _format_once(config, formatted)[0] if spread else formatted
+
+
+def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
+    """Format, and tell if a tag amid a line was spread over several.
+
+    The element around such a tag is laid out before it, as one that fits a
+    line, and gets its own lines only once the tag has several.
+    """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
     markup = rawcode.removeprefix("\ufeff")
     if not markup:
-        return rawcode
+        return rawcode, False
     byte_order_mark = rawcode[: len(rawcode) - len(markup)]
 
     normalized_code = _CARRIAGE_RETURN_LINE_ENDING_PATTERN.sub("\n", markup).removesuffix("\n")
@@ -59,6 +70,7 @@ def formatter(config: Config, rawcode: str) -> str:
             normalized_code, expressions=config.profile == "mako"
         )
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
+    normalized_code, holds_braces = hold_string_braces(normalized_code)
 
     normalized_code = format_entities(normalized_code, config)
     normalized_code = sort_load_tags(normalized_code, config)
@@ -70,7 +82,7 @@ def formatter(config: Config, rawcode: str) -> str:
 
     condensed = clean_whitespace(expanded, config)
 
-    indented_code = indent_html(condensed, config)
+    indented_code, spread = indent_html(condensed, config)
 
     beautified_code = condense_html(indented_code, config, authored_html=compressed)
 
@@ -91,13 +103,16 @@ def formatter(config: Config, rawcode: str) -> str:
 
     beautified_code = restore_verbatim_attribute_newlines(beautified_code)
 
+    if holds_braces:
+        beautified_code = restore_strings(beautified_code)
+
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
 
     restored = restore_mako(beautified_code, mako_masked)
     if restored is None:
-        return rawcode
+        return rawcode, False
 
-    return byte_order_mark + _match_source_line_endings(restored, rawcode)
+    return byte_order_mark + _match_source_line_endings(restored, rawcode), spread
 
 
 def _match_source_line_endings(formatted: str, rawcode: str) -> str:
