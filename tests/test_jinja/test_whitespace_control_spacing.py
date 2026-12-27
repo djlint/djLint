@@ -28,6 +28,16 @@ test_data = [
         id="the_tag_above_strips_the_line_break_so_the_space_is_kept",
     ),
     pytest.param(
+        "{{ name }}\n{%- if title %} ({{ title }}){% endif %}\n",
+        "{{ name }}\n{%- if title %} ({{ title }}){% endif %}\n",
+        id="its_own_tag_strips_the_line_break_so_the_space_is_kept",
+    ),
+    pytest.param(
+        "\n{%- if title %} {{ title }}{% endif %}\n",
+        "{%- if title %}{{ title }}{% endif %}\n",
+        id="nothing_shows_before_the_first_text",
+    ),
+    pytest.param(
         "{% for i in xs %}{{ i }}{%- if not loop.last -%}, {% endif %}{% endfor %}\n",
         "{% for i in xs %}{{ i }}{%- if not loop.last -%}, {% endif %}{% endfor %}\n",
         id="a_real_neighbour_keeps_the_space_as_before",
