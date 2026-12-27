@@ -156,6 +156,9 @@ test_data = [
         '{{ f((")", 2)) }}\n',
         id="issue_3294_one_tuple_with_a_quoted_parenthesis",
     ),
+    pytest.param(
+        "{{ f([('a'), \"b\"]) }}", '{{ f(["a", "b"]) }}\n', id="a_string_in_parentheses_in_a_list"
+    ),
 ]
 
 

@@ -6,7 +6,8 @@
 
 ### Bug fixes
 
-- The formatter keeps tuple arguments separate. Before, `{{ f((1, 2), 3) }}` became `{{ f(((1, 2), 3)) }}`, passing one argument instead of two. It also keeps the empty tuple in `{% set x = () %}`.
+- The formatter keeps tuple arguments separate. Before, `{{ f((1, 2), 3) }}` became `{{ f(((1, 2), 3)) }}`, passing one argument instead of two. It also keeps the parentheses of a tuple in `{% set %}`. Before, `{% set x = (1, 2) %}` became `{% set x = 1, 2 %}`, and `{% set x = () %}` became `{% set x =  %}`, a syntax error.
+- A list or a dict with parentheses around a string, such as `{{ f([("a")]) }}`, is laid out in one run. Before, a second run could change it again.
 
 ## [1.54.19] - 2026-12-27
 

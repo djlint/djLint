@@ -1238,6 +1238,17 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 if "\n" in contents:
                     return contents.strip(" \t")
                 contents = contents.strip()
+            elif isinstance(literal, (dict, list)) and evaluated != contents.strip():
+                # Without the parentheses around a value in it, as in `[("a")]`, json
+                # may read it.
+                return format_data(
+                    config,
+                    evaluated,
+                    tag_size,
+                    leading_space,
+                    quote_style=quote_style,
+                    normalize_string_quotes=normalize_string_quotes,
+                )
             else:
                 added_parentheses = evaluated.startswith("(") and not _has_outer_parentheses(
                     contents
