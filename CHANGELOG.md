@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter leaves the contents of a `{% filter %}` or an untrimmed `{% blocktrans %}` block as written when its opening tag spans several lines, as it does when the tag is on one line. Before, each run indented the contents and the lines of the tag further, so `--check` always failed, and the filter got other text.
+- The formatter leaves the contents of a `<pre>`, a comment, a `{% filter %}` or an untrimmed `{% blocktrans %}` as written when the first or the last line of the block also has text and a template tag. Before, a last line such as `text{% endblocktrans %}` put line breaks around the elements in the block, which changed what `<pre>` shows and the text that translations are looked up by.
+- The formatter leaves the tags in a `{% filter %}` or an untrimmed `{% blocktrans %}` as written. Before, `{% blocktrans %}a<br/>b{% endblocktrans %}` became `{% blocktrans %}a<br />b{% endblocktrans %}`, so the text no longer matched its translation.
+- What follows a call or a `{% set %}` written over several lines keeps its indentation when a comment or an element comes right after it, as in `) }}{# note #}` or `) }}<b>text</b>`. Before, the rest of the file was indented a level or two deeper.
+
 ## [1.54.19] - 2026-12-27
 
 ### Bug fixes

@@ -172,6 +172,15 @@ def _ignored_block_opening(
     return None
 
 
+def ignored_block_kind(config: Config, tag: str) -> IgnoredBlockKind | None:
+    """Which kind of ignored block a template tag written across lines opens."""
+    tag = tag.replace("\n", " ")
+    for kind in config.ignored_block_kinds:
+        if (opening := kind.opening.match(tag)) and opening.end() == len(tag):
+            return kind
+    return None
+
+
 def is_ignored_block_opening(config: Config, item: str) -> bool:
     """Whether the line opens an ignored block it does not close."""
     return ignored_block_opening(config, item) is not None
@@ -599,6 +608,22 @@ def _ignored_block_reach(
         starts.append(start)
         reach.append(furthest)
     return tuple(starts), tuple(reach)
+
+
+def ignored_block_spans(config: Config, html: str) -> list[tuple[int, int]]:
+    """Where the ignored blocks start and end, with those that overlap as one."""
+    starts, reach = _ignored_block_reach(
+        html,
+        ignored_blocks=config.ignored_blocks_pattern,
+        ignored_inline_blocks=config.ignored_inline_blocks_ix_pattern,
+    )
+    spans: list[tuple[int, int]] = []
+    for start, end in zip(starts, reach, strict=True):
+        if spans and start < spans[-1][1]:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((start, end))
+    return spans
 
 
 def inside_ignored_block_span(config: Config, html: str, start: int, end: int) -> bool:
