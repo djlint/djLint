@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter leaves the contents of a `{% filter %}` or an untrimmed `{% blocktrans %}` block as written when its opening tag spans several lines, as it does when the tag is on one line. Before, each run indented the contents and the lines of the tag further, so `--check` always failed, and the filter got other text.
+
 ## [1.54.19] - 2026-12-27
 
 ### Bug fixes

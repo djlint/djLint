@@ -35,7 +35,9 @@ from djlint.helpers import (
     RE_FLAGS_IMX,
     RE_FLAGS_IS,
     RE_FLAGS_IX,
+    IgnoredBlockOpening,
     enclosing_attribute_quote,
+    ignored_block_kind,
     ignored_block_opening,
     inside_html_attribute,
     inside_ignored_block,
@@ -538,6 +540,10 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
     # still counted for indentation. Each such line maps to where markup may
     # start on it, -1 for none, as on a line the tag covers.
     markup_starts: dict[int, int] = {}
+    # The lines after the first of a tag that opens an ignored block, as a filter block.
+    # That block keeps its whitespace up to here, so the old indentation of these lines
+    # still has to go. The last one maps to the kind of the block.
+    ignored_block_tag_lines: dict[int, IgnoredBlockKind | None] = {}
     tag_spans = multiline_template_tag_spans(rawcode)
     if tag_spans:
         line_starts = [0]
@@ -549,6 +555,9 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
             for line_index in range(first + 1, last):
                 markup_starts[line_index] = -1
             markup_starts[last] = span_end - line_starts[last]
+            if kind := ignored_block_kind(config, rawcode[span_start:span_end]):
+                ignored_block_tag_lines.update(dict.fromkeys(range(first + 1, last)))
+                ignored_block_tag_lines[last] = kind
 
     indent = config.indent
 
@@ -784,6 +793,19 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         is_raw_first_line = opening is not None and not ignored_block and not is_block_raw
         if is_raw_first_line:
             is_block_raw = True
+
+        if in_multiline_tag and line_index in ignored_block_tag_lines:
+            item = line.lstrip()
+            if kind := ignored_block_tag_lines[line_index]:
+                contents_start = markup_start - len(line) + len(item)
+                end, depth, in_comment = kind.end(item, contents_start)
+                if end < 0:
+                    # What comes after the tag is in the block, and stays as written.
+                    opening = IgnoredBlockOpening(contents_start, kind, depth, in_comment)
+                    ignored_block = item[contents_start:]
+                    item = item[:contents_start]
+                    in_template_text = True
+                    multiline_tag_is_block = False
 
         # A branch tag that starts the line belongs to this one, even if the line
         # closes it, as `{% else %}b{% endif %}` does.

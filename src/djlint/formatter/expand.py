@@ -27,6 +27,7 @@ from djlint.helpers import (
     RE_FLAGS_IX,
     breaks_an_ignored_block,
     ends_inside_html_attribute,
+    ignored_block_kind,
     inside_html_attribute,
     inside_ignored_block,
     inside_template_block,
@@ -540,6 +541,15 @@ def expand_html(html: str, config: Config) -> str:
         end of a tag (issue #640).
         """
         if inside_ignored_block(config, html, match):
+            return match.group(1)
+
+        # What comes after a tag that opens such a block is in the block. One on a
+        # single line is kept with it by protect_line().
+        if (
+            out_format == _BREAK_AFTER_TAG
+            and "\n" in match.group(1)
+            and ignored_block_kind(config, match.group(1))
+        ):
             return match.group(1)
 
         if inside_html_attribute(html, match):

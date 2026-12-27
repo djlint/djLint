@@ -172,6 +172,15 @@ def _ignored_block_opening(
     return None
 
 
+def ignored_block_kind(config: Config, tag: str) -> IgnoredBlockKind | None:
+    """Which kind of ignored block a template tag written across lines opens."""
+    tag = tag.replace("\n", " ")
+    for kind in config.ignored_block_kinds:
+        if (opening := kind.opening.match(tag)) and opening.end() == len(tag):
+            return kind
+    return None
+
+
 def is_ignored_block_opening(config: Config, item: str) -> bool:
     """Whether the line opens an ignored block it does not close."""
     return ignored_block_opening(config, item) is not None
