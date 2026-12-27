@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.20] - 2026-12-27
+
 ### Bug fixes
 
 - The formatter keeps tuple arguments separate. Before, `{{ f((1, 2), 3) }}` became `{{ f(((1, 2), 3)) }}`, passing one argument instead of two. It also keeps the parentheses of a tuple in `{% set %}`. Before, `{% set x = (1, 2) %}` became `{% set x = 1, 2 %}`, and `{% set x = () %}` became `{% set x =  %}`, a syntax error.
