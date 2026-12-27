@@ -764,8 +764,13 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         was_block_raw = open_block is not None
         block_end = 0
         if open_block:
+            contents_start = 0
+            if open_block.nesting and ignored_block_tag_lines.get(line_index) is open_block:
+                # A tag that ends on this line opened a block of the same kind.
+                contents_start = markup_start
+                open_block_depth += 1
             block_end, open_block_depth, in_open_block_comment = open_block.end(
-                line, 0, open_block_depth, in_comment=in_open_block_comment
+                line, contents_start, open_block_depth, in_comment=in_open_block_comment
             )
         opening = ignored_block_opening(config, line, block_end) if block_end >= 0 else None
         # What the line holds outside the blocks it ends and opens.
@@ -794,16 +799,15 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         if is_raw_first_line:
             is_block_raw = True
 
-        if in_multiline_tag and line_index in ignored_block_tag_lines:
-            item = line.lstrip()
+        if not is_block_raw and line_index in ignored_block_tag_lines:
+            item = item.lstrip()
             if kind := ignored_block_tag_lines[line_index]:
-                contents_start = markup_start - len(line) + len(item)
-                end, depth, in_comment = kind.end(item, contents_start)
+                end, depth, in_comment = kind.end(line, markup_start)
                 if end < 0:
                     # What comes after the tag is in the block, and stays as written.
-                    opening = IgnoredBlockOpening(contents_start, kind, depth, in_comment)
-                    ignored_block = item[contents_start:]
-                    item = item[:contents_start]
+                    opening = IgnoredBlockOpening(markup_start, kind, depth, in_comment)
+                    ignored_block = line[markup_start:]
+                    item = line[:markup_start].lstrip()
                     in_template_text = True
                     multiline_tag_is_block = False
 

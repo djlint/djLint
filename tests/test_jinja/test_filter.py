@@ -156,6 +156,11 @@ test_data = [
         ("{% filter indent(\n    4) %}x{% endfilter %}<!--\n  a\n-->\n"),
         id="comment_after_the_block",
     ),
+    pytest.param(
+        ("<!--\n  a\n--> {% filter indent(\n4) %}\n  x\n{% endfilter %}\n"),
+        ("<!--\n  a\n--> {% filter indent(\n    4) %}\n  x\n{% endfilter %}\n"),
+        id="comment_before_the_block",
+    ),
 ]
 
 
