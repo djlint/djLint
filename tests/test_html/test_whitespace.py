@@ -633,6 +633,12 @@ def test_space_between_two_runs_of_a_loop_is_kept(source: str, expected: str) ->
             "liquid",
             id="capture",
         ),
+        pytest.param(
+            "{% component card() %} b {% endcomponent %}\n",
+            "{% component card() %} b {% endcomponent %}\n",
+            "tera",
+            id="component",
+        ),
     ],
 )
 def test_edge_whitespace_of_a_block_that_renders_elsewhere_is_kept(
