@@ -140,6 +140,22 @@ test_data = [
         '<a href="{{ url_for(page, [) }}">x</a>\n',
         id="arguments in an attribute that python cannot read are left alone",
     ),
+    pytest.param(
+        '<p>{{ "abc".startswith(("a", "b"), 1) }}</p>',
+        '<p>{{ "abc".startswith(("a", "b"), 1) }}</p>\n',
+        id="issue_3294_tuple_as_first_argument",
+    ),
+    pytest.param(
+        "{{ f((1,2), (3,4)) }}", "{{ f((1, 2), (3, 4)) }}\n", id="issue_3294_two_tuple_arguments"
+    ),
+    pytest.param(
+        "{{ f((1, 2),) }}", "{{ f((1, 2),) }}\n", id="issue_3294_tuple_with_trailing_comma"
+    ),
+    pytest.param(
+        '{{ f( (")", 2) ) }}',
+        '{{ f((")", 2)) }}\n',
+        id="issue_3294_one_tuple_with_a_quoted_parenthesis",
+    ),
 ]
 
 

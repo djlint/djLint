@@ -230,6 +230,16 @@ def _line_brackets(line: str, quote: str) -> tuple[int, int, int, str]:
     return leading, depth, lowest, quote
 
 
+def _has_outer_parentheses(contents: str) -> bool:
+    """Whether one pair of parentheses encloses the whole value."""
+    value = contents.strip()
+    if not (value.startswith("(") and value.endswith(")")):
+        return False
+    # In (1, 2), (3, 4) the first pair closes before the end.
+    _, _, lowest, _ = _line_brackets(value[1:-1], "")
+    return lowest == 0
+
+
 def _hold_backslashes(contents: str) -> str:
     """Hold the backslashes of unknown escapes."""
     return _UNKNOWN_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
@@ -1229,7 +1239,9 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                     return contents.strip(" \t")
                 contents = contents.strip()
             else:
-                added_parentheses = contents[:1] != "(" and evaluated[:1] == "("
+                added_parentheses = evaluated.startswith("(") and not _has_outer_parentheses(
+                    contents
+                )
                 contents = evaluated[1:-1] if added_parentheses else evaluated
 
             if normalize_string_quotes:

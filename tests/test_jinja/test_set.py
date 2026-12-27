@@ -229,6 +229,7 @@ test_data = [
         '{% set x = "\\\t" %}\n',
         id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",
     ),
+    pytest.param("{% set x = () %}", "{% set x = () %}\n", id="issue_3294_empty_tuple"),
 ]
 
 
