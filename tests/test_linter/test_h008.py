@@ -57,8 +57,15 @@ test_data = [
             '<link rel="stylesheet" href="styles.css" media="print" onload="this.media=\'all\'" media='
             "/>"
         ),
-        ([]),
-        id="attribute without a value",
+        ([
+            {
+                "code": "H037",
+                "line": "1:41",
+                "match": "media",
+                "message": "Duplicate attribute found.",
+            }
+        ]),
+        id="a slash as the whole value",
     ),
     pytest.param(
         ('<link rel="stylesheet" href="styles.css" media="print" onload="this.media=\'all\'"/>'),

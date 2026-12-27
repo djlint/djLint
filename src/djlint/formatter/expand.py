@@ -6,8 +6,9 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from functools import cache, partial
+from itertools import accumulate
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,8 @@ from djlint.helpers import (
     RE_FLAGS_IX,
     breaks_an_ignored_block,
     ends_inside_html_attribute,
+    ignored_block_kind,
+    ignored_block_spans,
     inside_html_attribute,
     inside_ignored_block,
     inside_template_block,
@@ -259,11 +262,10 @@ def expand_html(html: str, config: Config) -> str:
 
         return inside_trimmed_translation or bool(open_match)
 
-    def protect_line(line: str, scanned: str, *, inside_trimmed_translation: bool) -> str:
+    def is_protected_line(scanned: str, *, inside_trimmed_translation: bool) -> bool:
         stripped = scanned.strip()
-        if (
-            not has_template_block_tag(scanned)
-            or (
+        return has_template_block_tag(scanned) and not (
+            (
                 stripped.startswith("<")
                 and stripped.endswith(">")
                 and "</" not in stripped
@@ -273,18 +275,18 @@ def expand_html(html: str, config: Config) -> str:
                 scanned, inside_trimmed_translation=inside_trimmed_translation
             )
             or not (has_rendered_text(scanned) or _VERBATIM_SET_BLOCK_PATTERN.search(scanned))
-        ):
-            return line
+        )
 
+    def protect(text: str) -> str:
         marker = f"{marker_prefix}{len(protected_lines)}__"
-        protected_lines.append(line)
+        protected_lines.append(text)
         return marker
 
-    lines: list[str] = []
+    protected: list[bool] = []
     inside_trimmed_translation = False
-    for line, scanned in zip(html.split("\n"), mask_raw_text_bodies(html).split("\n"), strict=True):
-        lines.append(
-            protect_line(line, scanned, inside_trimmed_translation=inside_trimmed_translation)
+    for scanned in mask_raw_text_bodies(html).split("\n"):
+        protected.append(
+            is_protected_line(scanned, inside_trimmed_translation=inside_trimmed_translation)
         )
         if _TRIMMED_TRANSLATION_OPEN_PATTERN.search(
             scanned
@@ -292,7 +294,29 @@ def expand_html(html: str, config: Config) -> str:
             inside_trimmed_translation = True
         if _TRIMMED_TRANSLATION_CLOSE_PATTERN.search(scanned):
             inside_trimmed_translation = False
-    html = "\n".join(lines)
+
+    if any(protected):
+        lines = html.split("\n")
+        line_starts = [0, *accumulate(len(line) + 1 for line in lines[:-1])]
+        # Behind a marker, a line may hide where an ignored block starts or ends, so
+        # what other lines hold of that block goes behind markers too.
+        for start, end in reversed(ignored_block_spans(config, html)):
+            first = bisect_right(line_starts, start) - 1
+            last = bisect_left(line_starts, end) - 1
+            if first == last or not any(protected[first : last + 1]):
+                continue
+            for index in range(first, last + 1):
+                line = lines[index]
+                from_column = max(start - line_starts[index], 0)
+                to_column = min(end - line_starts[index], len(line))
+                if not protected[index] and from_column < to_column:
+                    lines[index] = (
+                        line[:from_column] + protect(line[from_column:to_column]) + line[to_column:]
+                    )
+        html = "\n".join(
+            protect(line) if is_protected else line
+            for line, is_protected in zip(lines, protected, strict=True)
+        )
 
     html_tags = config.break_html_tags
     optional_single_line_tag_pattern = config.optional_single_line_html_pattern
@@ -540,6 +564,15 @@ def expand_html(html: str, config: Config) -> str:
         end of a tag (issue #640).
         """
         if inside_ignored_block(config, html, match):
+            return match.group(1)
+
+        # What comes after a tag that opens such a block is in the block. One on a
+        # single line is kept with it by protect_line().
+        if (
+            out_format == _BREAK_AFTER_TAG
+            and "\n" in match.group(1)
+            and ignored_block_kind(config, match.group(1))
+        ):
             return match.group(1)
 
         if inside_html_attribute(html, match):

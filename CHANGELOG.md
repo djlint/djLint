@@ -4,6 +4,52 @@
 
 ## [Unreleased]
 
+## [1.54.20] - 2026-12-27
+
+### Bug fixes
+
+- The formatter keeps tuple arguments separate. Before, `{{ f((1, 2), 3) }}` became `{{ f(((1, 2), 3)) }}`, passing one argument instead of two. It also keeps the parentheses of a tuple in `{% set %}`. Before, `{% set x = (1, 2) %}` became `{% set x = 1, 2 %}`, and `{% set x = () %}` became `{% set x =  %}`, a syntax error.
+- With the `jinja` profile, the formatter keeps a dict key without quotes, which is a variable there. Before, `{{ f({a: 1}) }}` became `{{ f({"a": 1}) }}`, which passes another key. `None`, `True` and `False` stay as keys with every profile, and a division such as `[6 // 2]` is no longer cut off when a line break follows it.
+- A list or a dict with parentheses around a string, such as `{{ f([("a")]) }}`, is laid out in one run. Before, a second run could change it again.
+- The formatter leaves the contents of a `{% filter %}` or an untrimmed `{% blocktrans %}` block as written when its opening tag spans several lines, as it does when the tag is on one line. Before, each run indented the contents and the lines of the tag further, so `--check` always failed, and the filter got other text.
+- The formatter leaves the contents of a `<pre>`, a comment, a `{% filter %}` or an untrimmed `{% blocktrans %}` as written when the first or the last line of the block also has text and a template tag. Before, a last line such as `text{% endblocktrans %}` put line breaks around the elements in the block, which changed what `<pre>` shows and the text that translations are looked up by.
+- The formatter leaves the tags in a `{% filter %}` or an untrimmed `{% blocktrans %}` as written. Before, `{% blocktrans %}a<br/>b{% endblocktrans %}` became `{% blocktrans %}a<br />b{% endblocktrans %}`, so the text no longer matched its translation.
+- What follows a call or a `{% set %}` written over several lines keeps its indentation when a comment or an element comes right after it, as in `) }}{# note #}` or `) }}<b>text</b>`. Before, the rest of the file was indented a level or two deeper.
+
+## [1.54.19] - 2026-12-27
+
+### Bug fixes
+
+- The formatter no longer adds quotes that end the attribute around them. With most profiles, `<a title="{{ f('a') }}">` became `<a title="{{ f("a") }}">`, which breaks the page in Vue and Angular, where the value then ends at `f(`.
+- The formatter keeps strings that hold a delimiter, such as `{{`, `}}` or `{%`, in any template tag. Before, `{{ f("}}") }}` became `{{ f(" }}") }}` and `{{ "{%b%}" }}` became `{{ "{% b %}" }}`, so the page showed another text.
+- The formatter keeps the quotes of a call with several arguments and of a list or a tuple in `{% set %}`. Before, `{{ f("a", "b") }}` became `{{ f('a', 'b') }}`, while a call with one argument kept its double quotes.
+- `{{ f({"a": {"b": c}}, d) }}` no longer gets a space inside its closing braces.
+- A long call or `{% set %}` inside an element, such as `<p>{{ f([{"a": "…"}]) }}</p>`, is laid out in one run. Before, the first run spread the call and only the second gave `<p>` its own lines, so `--check` failed right after `--reformat`. Its lines are also indented from the line it starts on, not by the space in front of it.
+- The linter no longer reads the strings of template tags as markup. Before, `<a href="{{ "{{" }} url">` was reported by `H025`, `<img title="{% trans "Next >" %}" alt="">` by `H013` and `<a title="{{ f("a = b") }}">` by `H012`. The rules of a project still see the template as it is written.
+
+## [1.54.18] - 2026-12-26
+
+### Bug fixes
+
+- An unquoted attribute value keeps the `/` it ends with. Before, `<a href=https://example.com/>Home</a>` became `<a href="https://example.com" />Home</a>`, which is another address and reads as a self-closed tag, and `H025` reported its `</a>` as an orphan, as it did for `<a href=/>Home</a>`. Browsers read that `/` as part of the value; write `<img src=a.png />`, with a space, to close a tag.
+- An unquoted attribute value written in a Go or Handlebars block stays unquoted, as in the other template languages. Before, `{{ if .A }}selected=selected{{ end }}` became `{{ if .A }}selected="selected{{ end }}"`, which leaves a stray `"` in the tag when the condition is false. A value with a whole block in it, such as `href=/{{ if .A }}x{{ end }}`, is still quoted.
+- The formatter keeps the space before a parenthesis in any string of a function call. Before, it only did so in the first argument: `{{ _(name, "a )") }}` became `{{ _(name, "a)") }}`, and `{{ f('it\'s )') }}` lost its space too.
+
+## [1.54.17] - 2026-12-26
+
+### Bug fixes
+
+- The formatter keeps a character reference with leading zeros, such as `&#034;` or `&#x0022;`, when it keeps the same one without them. Before, `title="say &#034;hi&#034;"` became `title="say "hi""`, which ends the value early, and `&#060;b&#062;` became a tag. `H023` no longer reports these either.
+- The formatter keeps a reference to a space, a line break or an invisible character, such as `&#32;`, `&#10;`, `&NewLine;` or `&#x202E;`. Before, only some of them were kept: `<a title=a&#32;b>` became `<a title="a" b>`, `class="a&#10;b"` got a real line break, and a right-to-left override was written into the file as an invisible character. `H023` no longer reports these either.
+- The formatter leaves a reference it does not know as written when its name starts with a known one. Before, `&ltb;` became `<b;`, and `href="?a=1&copyright;"` became `href="?a=1©right;"`. It no longer deletes a reference to a control character such as `&#1;` either.
+- `--sarif` escapes file names in artifact URIs so that spaces, `#` and literal percent signs in a template path no longer point readers to the wrong file.
+
+## [1.54.16] - 2026-12-26
+
+### Bug fixes
+
+- A mistake in `.djlint_rules.yaml`, such as an entry without `rule:`, a pattern that is no regular expression or an unknown flag, is now reported as a configuration error that names the rule. Before, djLint stopped with a traceback and asked to report it as a bug. `patterns` given as a string instead of a list is an error too: djLint used to look for each of its characters on its own.
+
 ## [1.54.15] - 2026-12-25
 
 ### Bug fixes

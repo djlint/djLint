@@ -6,6 +6,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
 
+import regex as re
+
+from djlint.patterns import compile_pattern
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from typing import Final
@@ -35,6 +39,48 @@ _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
 # template language
 _LONGEST_BRACE_RUN: Final = 4
+# The tags that open or end a block, as in `{% if %}`, `{{#if}}`, `{{^if}}`,
+# `{{#> layout}}`, `{{ if }}` and `{{{{raw}}}}`. Any other `{% %}` tag passes for
+# one that opens a block.
+_BLOCK_TAG: Final = compile_pattern(
+    r"""\{%[-+]?+\s*+(?!set\b[^%|]*=)(?P<end>end)?(?P<name>\w*)
+    |(?P<raw>\{\{\{\{)\s*(?P<end>/)?(?P<name>[^\s{}]*)
+    |\{\{[-~]?\s*(?:
+        [\#^]\s*[>*]?\s*(?P<name>[^\s{}~]*)
+        |(?P<end>/)(?!\*)\s*(?P<name>[^\s{}~]*)
+        |(?P<end>end)\s*-?\}\}
+        |(?:if|range|with|block|define)[\s(]
+    )""",
+    re.S | re.X,
+)
+_RAW_BLOCKS: Final = frozenset(("{%comment", "{%raw", "{%verbatim"))
+
+
+def _ends_an_outer_block(source: str, start: int, opened: list[str]) -> bool:
+    """Whether the template tag at `start` ends a block missing from `opened`.
+
+    `opened` holds the open blocks, each as its delimiter and name, the last
+    one innermost, and is updated for the tag.
+    """
+    tag = _BLOCK_TAG.match(source, start)
+    if tag is None:
+        return False
+    # `{{ end }}` ends any block of a Go template, so those have no name.
+    block = (tag["raw"] or source[start : start + 2]) + (tag["name"] or "")
+    # The tags in a raw block are text, all but its own end.
+    if (
+        opened
+        and (opened[-1] in _RAW_BLOCKS or opened[-1].startswith("{{{{"))
+        and not (tag["end"] and block == opened[-1])
+    ):
+        return False
+    if not tag["end"]:
+        opened.append(block)
+        return False
+    while opened:
+        if opened.pop() == block:
+            return False
+    return True
 
 
 def _after_mako_expression(source: str, start: int, unclosed: set[int]) -> int | None:
@@ -294,6 +340,11 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
 
         quote: str | None = None
         quote_end = -1
+        # Where the last unquoted value starts and ends. A "/" at its end is
+        # part of it, as html reads it: `<a href=/about/>` is not self closed.
+        bare_start = -1
+        opened_in_value: list[str] = []
+        bare_end = -1
         cursor = name_end
         while cursor < length:
             if quote is not None:
@@ -314,7 +365,12 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                 attributes_end = cursor
                 while attributes_end > name_end and source[attributes_end - 1].isspace():
                     attributes_end -= 1
-                self_closing = source[attributes_end - 1 : attributes_end] == "/"
+                if 0 <= bare_start < cursor:
+                    bare_end = cursor
+                self_closing = (
+                    source[attributes_end - 1 : attributes_end] == "/"
+                    and attributes_end != bare_end
+                )
                 if self_closing:
                     attributes_end -= 1
                     while attributes_end > name_end and source[attributes_end - 1].isspace():
@@ -343,6 +399,10 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                     and _has_bare_gt(source, cursor, template_end)
                 )
                 if template_end is not None and not spans_tag_end:
+                    # The end of a block that opened before the value ends it
+                    # too, as in `{% if a %}b=c{% endif %}/>`.
+                    if bare_start >= 0 and _ends_an_outer_block(source, cursor, opened_in_value):
+                        bare_start = -1
                     cursor = template_end
                     continue
 
@@ -351,9 +411,18 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                     quote = None
                 elif _opens_a_value(source, name_end, cursor):
                     quote = char
+                    bare_start = -1
             elif char in "{}" and quote is None:
                 search_from = start + 1
                 break
+            elif quote is None:
+                if char == "=" and bare_start < 0:
+                    bare_start = cursor + 1
+                    opened_in_value.clear()
+                    while source[bare_start : bare_start + 1].isspace():
+                        bare_start += 1
+                elif cursor > bare_start >= 0 and char.isspace():
+                    bare_start, bare_end = -1, cursor
             cursor += 1
         else:
             return

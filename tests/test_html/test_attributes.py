@@ -117,7 +117,7 @@ test_data = [
             '            color:red"\n'
             '     alt="">\n'
             '<img class="something long enough to spread the attributes over lines"\n'
-            """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
+            """     srcset="{{ f('a w, ${') }}'}' 1x,\n"""
             '             b.png 2x"\n'
             '     alt="">\n'
             '<div class="something long enough to spread the attributes over lines"\n'
@@ -247,7 +247,7 @@ test_data = [
             '       class="form-control"\n'
             '       type="text"\n'
             '       name="driver_id"\n'
-            '       value="{{ id|default(" sample_text ") }}" />\n'
+            "       value=\"{{ id|default(' sample_text ') }}\" />\n"
         ),
         id="another_boolean_after_tag",
     ),
@@ -1266,6 +1266,53 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+def test_an_unquoted_value_keeps_the_slash_it_ends_with(basic_config: Config) -> None:
+    source = "<p>\n    <a href=https://example.com/>Home</a>\n</p>\n"
+    expected = '<p>\n    <a href="https://example.com/">Home</a>\n</p>\n'
+    output = formatter(basic_config, source)
+    printer(expected, source, output)
+    assert output == expected
+
+
+@pytest.mark.parametrize("more", ["", f' data-a="{"a" * 40}" data-b="{"b" * 40}"'])
+@pytest.mark.parametrize(
+    ("profile", "attribute", "expected"),
+    [
+        ("golang", "{{ if .A }}rel=me{{ end }}", "{{ if .A }}rel=me{{ end }}"),
+        ("golang", "{{ if .A }}rel=me{{- end -}}", "{{ if .A }}rel=me{{- end -}}"),
+        (
+            "golang",
+            "rel=a{{ if .A }}b{{ else }}c{{ end }}",
+            'rel="a{{ if .A }}b{{ else }}c{{ end }}"',
+        ),
+        ("golang", "rel={{ .Ending }}", 'rel="{{ .Ending }}"'),
+        ("golang", "rel=a{{if(eq .A 1)}}b{{end}}", 'rel="a{{ if(eq .A 1) }}b{{end}}"'),
+        ("golang", "rel={{/* c */}}{{ .A }}", 'rel="{{/* c */}}{{ .A }}"'),
+        (
+            "golang",
+            "rel=a{{ if .A }}{{/* c */}}b{{ end }}",
+            'rel="a{{ if .A }}{{/* c */}}b{{ end }}"',
+        ),
+        ("golang", "rel={{End}}", 'rel="{{End}}"'),
+        ("jinja", "rel={{end}}", 'rel="{{ end }}"'),
+        ("handlebars", "{{#if a }}rel=me{{/if}}", "{{#if a }}rel=me{{/if}}"),
+        ("handlebars", "{{#if a }}rel=me{{else}}b{{/if}}", "{{#if a }}rel=me{{else}}b{{/if}}"),
+        ("handlebars", "{{^a }}rel=me{{/a}}", "{{^a }}rel=me{{/a}}"),
+        ("handlebars", "{{#if a }}rel={{range.max}}{{/if}}", "{{#if a }}rel={{range.max}}{{/if}}"),
+        ("handlebars", "rel=a{{^a }}b{{/a}}", 'rel="a{{^a }}b{{/a}}"'),
+    ],
+)
+def test_an_unquoted_value_ending_a_block_is_not_quoted(
+    profile: str, attribute: str, expected: str, more: str
+) -> None:
+    """The quote that closes the value would be outside the block."""
+    source = f"<a {attribute}{more}>x</a>\n"
+    output = formatter(config_builder({"profile": profile}), source)
+    printer(expected, source, output)
+    assert output.startswith(f"<a {expected}")
+    assert formatter(config_builder({"profile": profile}), output) == output
 
 
 def test_single_quotes_become_double_on_the_names_h008_reports(basic_config: Config) -> None:

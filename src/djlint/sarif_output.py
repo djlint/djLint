@@ -8,9 +8,11 @@ with history rather than only as annotations on one pull request.
 from __future__ import annotations
 
 import json
+import os
 from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import quote
 
 from click import echo
 
@@ -39,8 +41,10 @@ _FORMATTING_RULE: Final = "formatting"
 def _artifact(filename: str, config: Config) -> dict[str, Any]:
     if config.stdin:
         return {"uri": "stdin"}
-    relative = build_relative_path(filename, config.project_root)
-    return {"uri": Path(relative).as_posix()}
+    path = Path(build_relative_path(filename, config.project_root))
+    if path.is_absolute():
+        return {"uri": path.as_uri()}
+    return {"uri": quote(os.fsencode(path.as_posix()))}
 
 
 def _lint_results(

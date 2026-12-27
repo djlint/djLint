@@ -130,3 +130,50 @@ def test_multiline_call(source: str, expected: str) -> None:
     printer(expected, source, output)
     assert output == expected
     assert formatter(config, output) == output
+
+
+@pytest.mark.parametrize("after", ["{# c #}", "<b>c</b>", "<!-- c -->", "{# c #}<b>d</b>"])
+@pytest.mark.parametrize(
+    "tag", ["{{ f(\n        a,\n        b) }}", "{% set x = [\n        a,\n        b] %}"]
+)
+def test_what_follows_a_tag_over_several_lines_keeps_its_level(tag: str, after: str) -> None:
+    source = f"<div>\n    {tag}{after}\n    <p>e</p>\n</div>\n"
+    config = config_builder({"profile": "jinja"})
+
+    output = formatter(config, source)
+
+    printer(source, source, output)
+    assert output == source
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            '<div><p>a {{ f([{"key": "a long enough value"}]) }} b</p></div>\n',
+            "<div>\n"
+            "  <p>\n"
+            "    a {{ f([\n"
+            "      {\n"
+            '        "key": "a long enough value"\n'
+            "      }\n"
+            "    ]) }} b\n"
+            "  </p>\n"
+            "</div>\n",
+            id="call",
+        ),
+        pytest.param(
+            '<p>{% set x = [{"key": "a long enough value"}] %}</p>\n',
+            '<p>\n  {% set x = [\n    {\n      "key": "a long enough value"\n    }\n  ] %}\n</p>\n',
+            id="set",
+        ),
+    ],
+)
+def test_a_tag_spread_amid_a_line_is_laid_out_at_once(source: str, expected: str) -> None:
+    config = config_builder({"profile": "jinja", "indent": 2, "max_line_length": 40})
+
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert output == expected
+    assert formatter(config, output) == output
