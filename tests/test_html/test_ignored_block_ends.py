@@ -123,6 +123,16 @@ test_data = [
         "jinja",
         id="a template block before a comment",
     ),
+    pytest.param(
+        "{% blocktrans %}a<br/>b <A  href='c' >d</A>{% endblocktrans %}",
+        "django",
+        id="tags in a blocktrans",
+    ),
+    pytest.param(
+        "{% filter force_escape %}\n<br/><img src='a'>\n<b\n  id=c>d</b>\n{% endfilter %}",
+        "django",
+        id="tags in a filter",
+    ),
 ]
 
 

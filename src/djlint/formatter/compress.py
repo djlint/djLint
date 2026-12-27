@@ -84,19 +84,22 @@ def _tokenizer_source(html: str, config: Config) -> str:
 
     A raw text element holds text: the "<" of `var s = "<div>"` inside a
     `<script>` opens no tag, and rewriting it would change what the page
-    shows. Template comments are skipped for the same reason. Each is
+    shows. Template comments are skipped for the same reason, and so are
+    the blocks a filter or a translation reads as text: `<br/>` rewritten
+    in a `{% blocktrans %}` is a message no translation has. Each is
     replaced by a blank of the same length, so a token's offsets still
     index the original html.
     """
     html = mask_raw_text_bodies(html)
 
-    if config.profile not in _TEMPLATE_COMMENT_PROFILES:
-        return html
+    if config.profile in _TEMPLATE_COMMENT_PROFILES:
+        if "{#" in html:
+            html = config.unformatted_blocks_pattern.sub(_same_length_blank, html)
+        if "comment" in html:
+            html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(_same_length_blank, html)
 
-    if "{#" in html:
-        html = config.unformatted_blocks_pattern.sub(_same_length_blank, html)
-    if "comment" in html:
-        html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(_same_length_blank, html)
+    if "endblocktrans" in html or "endfilter" in html:
+        html = config.verbatim_text_blocks_pattern.sub(_same_length_blank, html)
     return html
 
 
