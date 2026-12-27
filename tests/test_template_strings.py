@@ -110,6 +110,14 @@ def test_a_finding_shows_the_template_as_written(string: str) -> None:
     assert {error["match"] for error in output["-"]} == {source.strip()[:20]}
 
 
+@pytest.mark.parametrize("value", ["\u29fe", "{{ x }}\u29fe"])
+def test_a_held_character_in_the_text_is_no_quote(value: str) -> None:
+    config = config_builder({"profile": "jinja"})
+    output = linter(config, f"<a title='{value}'>b</a>\n", "-", "-")
+
+    assert [error["code"] for error in output["-"]] == ["H008"]
+
+
 def test_a_rule_of_the_project_sees_the_strings(tmp_path: Path) -> None:
     rules = tmp_path / ".djlint_rules.yaml"
     rules.write_text(
