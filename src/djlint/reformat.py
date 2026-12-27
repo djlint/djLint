@@ -46,11 +46,21 @@ def formatter(config: Config, rawcode: str) -> str:
     Those are content: rewriting one as a newline breaks a javascript
     string that holds it.
     """
+    formatted, spread = _format_once(config, rawcode)
+    return _format_once(config, formatted)[0] if spread else formatted
+
+
+def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
+    """Format, and tell if a tag amid a line was spread over several.
+
+    The element around such a tag is laid out before it, as one that fits a
+    line, and gets its own lines only once the tag has several.
+    """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
     markup = rawcode.removeprefix("\ufeff")
     if not markup:
-        return rawcode
+        return rawcode, False
     byte_order_mark = rawcode[: len(rawcode) - len(markup)]
 
     normalized_code = _CARRIAGE_RETURN_LINE_ENDING_PATTERN.sub("\n", markup).removesuffix("\n")
@@ -72,7 +82,7 @@ def formatter(config: Config, rawcode: str) -> str:
 
     condensed = clean_whitespace(expanded, config)
 
-    indented_code = indent_html(condensed, config)
+    indented_code, spread = indent_html(condensed, config)
 
     beautified_code = condense_html(indented_code, config, authored_html=compressed)
 
@@ -100,9 +110,9 @@ def formatter(config: Config, rawcode: str) -> str:
 
     restored = restore_mako(beautified_code, mako_masked)
     if restored is None:
-        return rawcode
+        return rawcode, False
 
-    return byte_order_mark + _match_source_line_endings(restored, rawcode)
+    return byte_order_mark + _match_source_line_endings(restored, rawcode), spread
 
 
 def _match_source_line_endings(formatted: str, rawcode: str) -> str:

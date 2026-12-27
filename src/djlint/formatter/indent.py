@@ -183,6 +183,12 @@ def _without_template_quotes(line: str) -> str:
     return _LINE_TEMPLATE_TAG_PATTERN.sub(_blank_quotes, line)
 
 
+def _line_indent(html: str, position: int) -> str:
+    """The spaces that start the line of a position."""
+    line = html[html.rfind("\n", 0, position) + 1 : position]
+    return line[: len(line) - len(line.lstrip(" "))]
+
+
 def _offset(line_offsets: list[int], position: tuple[int, int]) -> int:
     row, column = position
     return line_offsets[row - 1] + column
@@ -416,7 +422,7 @@ class _TemplateBlock:
     consistent: bool = True
 
 
-def indent_html(rawcode: str, config: Config) -> str:
+def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
     """Indent raw code.
 
     `template_block_stack` holds every open template block. Closing one
@@ -1233,11 +1239,24 @@ def indent_html(rawcode: str, config: Config) -> str:
         # and form feed, which are content, as in a string argument
         return joiner.join(contents.removesuffix("\n").split("\n"))
 
+    spread = False
+
+    def note_spread(html: str, match: re.Match[str], laid_out: str) -> str:
+        nonlocal spread
+        if not spread and "\n" in laid_out and "\n" not in match.group():
+            line_start = html.rfind("\n", 0, match.start()) + 1
+            line_end = html.find("\n", match.end())
+            spread = bool(
+                html[line_start : match.start()].strip() or html[match.end() : line_end].strip()
+            )
+        return laid_out
+
     def format_set(config: Config, html: str, match: re.Match[str]) -> str:
         if inside_ignored_block(config, html, match):
             return match.group()
 
-        leading_space = match.group(1)
+        indent = match.group(1)
+        leading_space = _line_indent(html, match.start(2))
         open_bracket = match.group(2)
         tag = match.group(3)
         close_bracket = match.group(5)
@@ -1257,13 +1276,14 @@ def indent_html(rawcode: str, config: Config) -> str:
                 )
             )
 
-        return f"{leading_space}{open_bracket} {tag} {contents} {close_bracket}"
+        return note_spread(html, match, f"{indent}{open_bracket} {tag} {contents} {close_bracket}")
 
     def format_function(config: Config, html: str, match: re.Match[str]) -> str:
         if inside_ignored_block(config, html, match):
             return match.group()
 
-        indent = leading_space = match["indent"]
+        indent = match["indent"]
+        leading_space = _line_indent(html, match.start("open"))
         open_bracket = match["open"]
         name = match["name"]
         tag = name.strip()
@@ -1292,9 +1312,11 @@ def indent_html(rawcode: str, config: Config) -> str:
 
         separator = " " if close_bracket.lstrip("-+").startswith("}}") else match["gap"]
         closing_space = leading_space if contents.endswith("\n") else ""
-        return (
+        return note_spread(
+            html,
+            match,
             f"{indent}{open_bracket}{opening_gap}{tag}({contents}{closing_space})"
-            f"{index}{separator}{close_bracket}"
+            f"{index}{separator}{close_bracket}",
         )
 
     if not config.no_set_formatting:
@@ -1310,4 +1332,4 @@ def indent_html(rawcode: str, config: Config) -> str:
     if not config.preserve_blank_lines:
         beautified_code = beautified_code.lstrip(COLLAPSIBLE_WHITESPACE)
 
-    return beautified_code.rstrip(COLLAPSIBLE_WHITESPACE) + "\n"
+    return beautified_code.rstrip(COLLAPSIBLE_WHITESPACE) + "\n", spread
