@@ -101,6 +101,61 @@ test_data = [
         ),
         id="nested",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% filter indent(\n"
+            "4) %}\n"
+            "  {% filter wordwrap(\n"
+            "  9) %}\n"
+            "  x\n"
+            "  {% endfilter %}\n"
+            "      y\n"
+            "{% endfilter %}\n"
+            "<p>z</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% filter indent(\n"
+            "        4) %}\n"
+            "  {% filter wordwrap(\n"
+            "  9) %}\n"
+            "  x\n"
+            "  {% endfilter %}\n"
+            "      y\n"
+            "{% endfilter %}\n"
+            "    <p>z</p>\n"
+            "</div>\n"
+        ),
+        id="nested_in_an_element",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% filter indent(4) %}{% filter wordwrap(\n"
+            "  9) %}x{% endfilter %}\n"
+            "      y\n"
+            "{% endfilter %}\n"
+            "<p>z</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% filter indent(4) %}{% filter wordwrap(\n"
+            "  9) %}x{% endfilter %}\n"
+            "      y\n"
+            "{% endfilter %}\n"
+            "    <p>z</p>\n"
+            "</div>\n"
+        ),
+        id="nested_in_a_tag_on_one_line",
+    ),
+    pytest.param(
+        ("{% filter indent(\n4) %}x{% endfilter %}<!--\n  a\n-->\n"),
+        ("{% filter indent(\n    4) %}x{% endfilter %}<!--\n  a\n-->\n"),
+        id="comment_after_the_block",
+    ),
 ]
 
 
