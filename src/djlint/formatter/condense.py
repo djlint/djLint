@@ -47,6 +47,9 @@ _RAW_TEXT_ELEMENTS: Final = frozenset(("script", "style"))
 # "+" marker asks for it to be kept, so only "-" counts here.
 _STRIPS_WHITESPACE_BEFORE: Final = compile_pattern(r"\{[{%#]-")
 _STRIPS_WHITESPACE_AFTER: Final = ("-%}", "-}}", "-#}")
+# Tags whose body is put in another place: a parent template, the variable of a
+# capture or the call of a component.
+_RENDERS_ELSEWHERE: Final = frozenset(("block", "capture", "component"))
 
 
 @final
@@ -300,13 +303,56 @@ def _neighbour_after(text: str, position: int) -> _Neighbour:
 
 
 def _neighbour_before(text: str, position: int) -> _Neighbour:
-    """What stands before the block once the template has run."""
+    """What stands before the block once the template has run.
+
+    The run of whitespace is gone too if the block's own tag strips it.
+    """
     start = position
     while start > 0 and text[start - 1] in _COLLAPSIBLE_WHITESPACE_CHARS:
         start -= 1
-    if start < position and text[:start].endswith(_STRIPS_WHITESPACE_AFTER):
+    if 0 < start < position and (
+        text.endswith(_STRIPS_WHITESPACE_AFTER, 0, start)
+        or _STRIPS_WHITESPACE_BEFORE.match(text, position)
+    ):
         return _Neighbour.RENDERS
     return _neighbour(text[position - 1 : position])
+
+
+def _outlasts_template(text: str, start: int, end: int) -> bool:
+    """Whether the space in text[start:end] is still there once the template has run.
+
+    A line break does not count: a block that was written with one stays on
+    its lines, so the one here was put in while expanding the html.
+    """
+    return (
+        start < end
+        and "\n" not in text[start:end]
+        and not text.endswith(_STRIPS_WHITESPACE_AFTER, 0, start)
+        and not _STRIPS_WHITESPACE_BEFORE.match(text, end)
+    )
+
+
+def _neighbours_of_body(
+    tag: str, match: re.Match[str], before: _Neighbour, after: _Neighbour
+) -> tuple[_Neighbour, _Neighbour]:
+    """What stands beside the body of a template block, given what stands beside the block.
+
+    They differ where the body is not rendered once and in place. What is
+    beside the body of a `{% block %}` is in the parent template. The body
+    of a loop also stands beside itself, so one of its edges has to render
+    the space between two runs.
+    """
+    leads = _outlasts_template(match.string, match.end(1), match.start(3))
+    trails = _outlasts_template(match.string, match.end(3), match.start(4))
+    if tag in _RENDERS_ELSEWHERE:
+        before = _Neighbour.RENDERS if leads else before
+        after = _Neighbour.RENDERS if trails else after
+    elif tag == "for":
+        if leads and not trails:
+            before = _Neighbour.RENDERS
+        elif trails and not (leads and before is _Neighbour.RENDERS):
+            after = _Neighbour.RENDERS
+    return before, after
 
 
 def _line_around(text: str, start: int, end: int, limit: int) -> int:
@@ -361,7 +407,9 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         for tag in split_option_list(config.blank_line_before_tag)
     )
 
-    def condense_line(config: Config, html: str, match: re.Match[str], *, inline: bool) -> str:
+    def condense_line(
+        config: Config, html: str, match: re.Match[str], *, inline: bool, template: bool = False
+    ) -> str:
         """Put contents on a single line if below max line length.
 
         `inline` says whether the element shares a line box with what sits
@@ -385,6 +433,10 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
             after = _neighbour_after(match.string, end) if inline else _Neighbour.COLLAPSES
             content = match.group(3)
             if content:
+                if template:
+                    before, after = _neighbours_of_body(
+                        match.group(2).lower(), match, before, after
+                    )
                 leading = _rendered_whitespace(
                     match.string[match.end(1) : match.start(3)], before, _neighbour(content[0])
                 )
@@ -480,7 +532,7 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
             multiline_blocks[key] -= 1
             return match.group()
 
-        return condense_line(config, html, match, inline=True)
+        return condense_line(config, html, match, inline=True, template=True)
 
     func = partial(condense_template_line, config, html)
     return compile_pattern(
