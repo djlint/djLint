@@ -196,7 +196,7 @@ test_data = [
     ),
     pytest.param(
         '{{ field("\\d+", "\\8") }}',
-        "{{ field('\\d+', '\\8') }}\n",
+        '{{ field("\\d+", "\\8") }}\n',
         id="backslashes_in_a_call_with_several_arguments_are_kept",
     ),
     pytest.param(

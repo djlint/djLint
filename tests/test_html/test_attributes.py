@@ -117,7 +117,7 @@ test_data = [
             '            color:red"\n'
             '     alt="">\n'
             '<img class="something long enough to spread the attributes over lines"\n'
-            """     srcset="{{ f("a w, ${") }}'}' 1x,\n"""
+            """     srcset="{{ f('a w, ${') }}'}' 1x,\n"""
             '             b.png 2x"\n'
             '     alt="">\n'
             '<div class="something long enough to spread the attributes over lines"\n'
@@ -247,7 +247,7 @@ test_data = [
             '       class="form-control"\n'
             '       type="text"\n'
             '       name="driver_id"\n'
-            '       value="{{ id|default(" sample_text ") }}" />\n'
+            "       value=\"{{ id|default(' sample_text ') }}\" />\n"
         ),
         id="another_boolean_after_tag",
     ),

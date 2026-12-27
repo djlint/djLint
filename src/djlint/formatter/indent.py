@@ -35,6 +35,7 @@ from djlint.helpers import (
     RE_FLAGS_IMX,
     RE_FLAGS_IS,
     RE_FLAGS_IX,
+    enclosing_attribute_quote,
     ignored_block_opening,
     inside_html_attribute,
     inside_ignored_block,
@@ -83,7 +84,13 @@ _QUOTED_ARGUMENT_TAG_PATTERN: Final = compile_pattern(
 _TAG_STRING_PATTERN: Final = compile_pattern(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")
 
 _TAG_SPACING_PATTERN: Final = compile_pattern(r"({%[-+]?)[ ]*?(\w(?:(?!%}).)*?)[ ]*?([-+]?%})")
-_INTERPOLATION_SPACING_PATTERN: Final = compile_pattern(r"({{)[ ]*?(\w(?:(?!}}).)*?)[ ]*?(\+?-?}})")
+# The braces of a dict in the tag are read in pairs, so that the "}}" of a nested
+# one does not end the tag; the strings hold no braces by then. Three levels are
+# the limit, which keeps a run of unclosed ones linear.
+_BRACES: Final = r"\{(?![{%#])(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*+\})*+\})*+\}"
+_INTERPOLATION_SPACING_PATTERN: Final = compile_pattern(
+    rf"({{{{)[ ]*?(\w(?:{_BRACES}|(?!}}}}).)*?)[ ]*?(\+?-?}}}})"
+)
 # Indentation after a preserved attribute line break is the author's layout,
 # not padding inside the tag, so it is held whole rather than collapsed.
 _EXTRA_TAG_WHITESPACE_PATTERN: Final = compile_pattern(
@@ -176,36 +183,10 @@ def _without_template_quotes(line: str) -> str:
     return _LINE_TEMPLATE_TAG_PATTERN.sub(_blank_quotes, line)
 
 
-def _attribute_quote_at(html: str, start: int) -> str | None:
-    """Return the surrounding HTML attribute quote at start, if any."""
-    tag_start = html.rfind("<", 0, start)
-    if tag_start == -1:
-        return None
-
-    quote = None
-
-    for index in range(tag_start + 1, start):
-        char = html[index]
-
-        if quote is not None:
-            if char == quote:
-                quote = None
-            continue
-
-        if char == ">":
-            return None
-
-        if char not in {"'", '"'}:
-            continue
-
-        attr_index = index - 1
-        while attr_index > tag_start and html[attr_index].isspace():
-            attr_index -= 1
-
-        if attr_index > tag_start and html[attr_index] == "=":
-            quote = char
-
-    return quote
+def _line_indent(html: str, position: int) -> str:
+    """The spaces that start the line of a position."""
+    line = html[html.rfind("\n", 0, position) + 1 : position]
+    return line[: len(line) - len(line.lstrip(" "))]
 
 
 def _offset(line_offsets: list[int], position: tuple[int, int]) -> int:
@@ -264,6 +245,33 @@ def _restore_backslashes(contents: str) -> str:
         msg = "A held backslash is followed by an escape"
         raise ValueError(msg)
     return contents.replace(_HELD_BACKSLASH, _ESCAPE)
+
+
+def _with_strings_of(source: str, layout: str) -> str | None:
+    """The layout of a literal with its strings as the source writes them.
+
+    None if the two hold a different number of strings, as when a dict repeats
+    a key.
+    """
+    strings = _TAG_STRING_PATTERN.findall(source)
+    if len(_TAG_STRING_PATTERN.findall(layout)) != len(strings):
+        return None
+    remaining = iter(strings)
+    return _TAG_STRING_PATTERN.sub(lambda _match: next(remaining), layout)
+
+
+def _string_quotes(config: Config, html: str, start: int, contents: str) -> QuoteStyle:
+    """The quotes for the strings of the tag at start.
+
+    In an attribute they must not be the attribute's own, which would end it
+    in Vue and Angular. Contents that hold that quote already are read by the
+    template engine first, and only jinja's are known to be free to requote:
+    in Go, `'a'` is no string.
+    """
+    outer = enclosing_attribute_quote(html, start)
+    if outer is None or (config.profile != "jinja" and outer in contents):
+        return _QUOTE_STYLES[config.quote_style]
+    return QuoteStyle.ALWAYS_SINGLE if outer == '"' else QuoteStyle.ALWAYS_DOUBLE
 
 
 def _format_string_token(token_value: str, quote_style: QuoteStyle) -> str:
@@ -414,7 +422,7 @@ class _TemplateBlock:
     consistent: bool = True
 
 
-def indent_html(rawcode: str, config: Config) -> str:
+def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
     """Indent raw code.
 
     `template_block_stack` holds every open template block. Closing one
@@ -1211,7 +1219,9 @@ def indent_html(rawcode: str, config: Config) -> str:
                 literal = ast.literal_eval(source)
                 # A string json cannot read, as `"a" "b"`, is left as written
                 # too: str() would drop its quotes and leave a name.
-                evaluated = None if isinstance(literal, str) else _restore_backslashes(str(literal))
+                evaluated = (
+                    None if isinstance(literal, str) else _with_strings_of(contents, str(literal))
+                )
             except Exception:
                 evaluated = None
             if evaluated is None:
@@ -1229,11 +1239,24 @@ def indent_html(rawcode: str, config: Config) -> str:
         # and form feed, which are content, as in a string argument
         return joiner.join(contents.removesuffix("\n").split("\n"))
 
+    spread = False
+
+    def note_spread(html: str, match: re.Match[str], laid_out: str) -> str:
+        nonlocal spread
+        if not spread and "\n" in laid_out and "\n" not in match.group():
+            line_start = html.rfind("\n", 0, match.start()) + 1
+            line_end = html.find("\n", match.end())
+            spread = bool(
+                html[line_start : match.start()].strip() or html[match.end() : line_end].strip()
+            )
+        return laid_out
+
     def format_set(config: Config, html: str, match: re.Match[str]) -> str:
         if inside_ignored_block(config, html, match):
             return match.group()
 
-        leading_space = match.group(1)
+        indent = match.group(1)
+        leading_space = _line_indent(html, match.start(2))
         open_bracket = match.group(2)
         tag = match.group(3)
         close_bracket = match.group(5)
@@ -1249,17 +1272,18 @@ def indent_html(rawcode: str, config: Config) -> str:
                     contents_split[-1],
                     len(f"{open_bracket} {tag}  {close_bracket}"),
                     leading_space,
-                    quote_style=_QUOTE_STYLES[config.quote_style],
+                    quote_style=_string_quotes(config, html, match.start(2), contents_split[-1]),
                 )
             )
 
-        return f"{leading_space}{open_bracket} {tag} {contents} {close_bracket}"
+        return note_spread(html, match, f"{indent}{open_bracket} {tag} {contents} {close_bracket}")
 
     def format_function(config: Config, html: str, match: re.Match[str]) -> str:
         if inside_ignored_block(config, html, match):
             return match.group()
 
-        indent = leading_space = match["indent"]
+        indent = match["indent"]
+        leading_space = _line_indent(html, match.start("open"))
         open_bracket = match["open"]
         name = match["name"]
         tag = name.strip()
@@ -1274,20 +1298,7 @@ def indent_html(rawcode: str, config: Config) -> str:
             leading_space = opening_gap[opening_gap.rfind("\n") + 1 :]
         index = match["index"] or ""
         close_bracket = match["close"]
-        quote_style = _QUOTE_STYLES[config.quote_style]
-        normalize_string_quotes = False
-
-        if config.profile == "jinja":
-            outer_quote = _attribute_quote_at(html, match.start("open"))
-            match outer_quote:
-                case '"':
-                    quote_style = QuoteStyle.ALWAYS_SINGLE
-                    normalize_string_quotes = True
-                case "'":
-                    quote_style = QuoteStyle.ALWAYS_DOUBLE
-                    normalize_string_quotes = True
-                case _:
-                    pass
+        quote_style = _string_quotes(config, html, match.start("open"), match["paren"])
 
         contents = format_data(
             config,
@@ -1295,14 +1306,17 @@ def indent_html(rawcode: str, config: Config) -> str:
             len(f"{open_bracket} {tag}() {close_bracket}"),
             leading_space,
             quote_style=quote_style,
-            normalize_string_quotes=normalize_string_quotes,
+            normalize_string_quotes=config.profile == "jinja"
+            and quote_style in {QuoteStyle.ALWAYS_SINGLE, QuoteStyle.ALWAYS_DOUBLE},
         )
 
         separator = " " if close_bracket.lstrip("-+").startswith("}}") else match["gap"]
         closing_space = leading_space if contents.endswith("\n") else ""
-        return (
+        return note_spread(
+            html,
+            match,
             f"{indent}{open_bracket}{opening_gap}{tag}({contents}{closing_space})"
-            f"{index}{separator}{close_bracket}"
+            f"{index}{separator}{close_bracket}",
         )
 
     if not config.no_set_formatting:
@@ -1318,4 +1332,4 @@ def indent_html(rawcode: str, config: Config) -> str:
     if not config.preserve_blank_lines:
         beautified_code = beautified_code.lstrip(COLLAPSIBLE_WHITESPACE)
 
-    return beautified_code.rstrip(COLLAPSIBLE_WHITESPACE) + "\n"
+    return beautified_code.rstrip(COLLAPSIBLE_WHITESPACE) + "\n", spread

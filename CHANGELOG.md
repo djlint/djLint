@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter no longer adds quotes that end the attribute around them. With most profiles, `<a title="{{ f('a') }}">` became `<a title="{{ f("a") }}">`, which breaks the page in Vue and Angular, where the value then ends at `f(`.
+- The formatter keeps strings that hold a delimiter, such as `{{`, `}}` or `{%`, in any template tag. Before, `{{ f("}}") }}` became `{{ f(" }}") }}` and `{{ "{%b%}" }}` became `{{ "{% b %}" }}`, so the page showed another text.
+- The formatter keeps the quotes of a call with several arguments and of a list or a tuple in `{% set %}`. Before, `{{ f("a", "b") }}` became `{{ f('a', 'b') }}`, while a call with one argument kept its double quotes.
+- `{{ f({"a": {"b": c}}, d) }}` no longer gets a space inside its closing braces.
+- A long call or `{% set %}` inside an element, such as `<p>{{ f([{"a": "…"}]) }}</p>`, is laid out in one run. Before, the first run spread the call and only the second gave `<p>` its own lines, so `--check` failed right after `--reformat`. Its lines are also indented from the line it starts on, not by the space in front of it.
+- The linter no longer reads the strings of template tags as markup. Before, `<a href="{{ "{{" }} url">` was reported by `H025`, `<img title="{% trans "Next >" %}" alt="">` by `H013` and `<a title="{{ f("a = b") }}">` by `H012`. The rules of a project still see the template as it is written.
+
 ## [1.54.18] - 2026-12-26
 
 ### Bug fixes

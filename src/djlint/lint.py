@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.formatter.template_strings import hold_strings_for_rules, restore_strings
 from djlint.helpers import (
     inside_html_attribute,
     inside_ignored_linter_block,
@@ -188,8 +189,14 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
 
     A byte order mark is not markup, so no rule sees it and columns are
     counted from the character after it, as editors count them.
+
+    What the strings of template tags hold is kept from the rules of djLint, and
+    from the ones about markup also the quotes of a tag nested in an attribute;
+    those about template tags have to see them. A project's own rules see the
+    file as it is written.
     """
     html = html.removeprefix("\ufeff")
+    html_for_tags, html_for_markup = hold_strings_for_rules(html)
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 
@@ -205,10 +212,18 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
         if rule["name"] in ignored_rules:
             continue
 
+        if not rule.get("bundled"):
+            source = html
+        elif rule["name"].startswith("T"):
+            source = html_for_tags
+        else:
+            source = html_for_markup
+        rule_errors: list[LintError] = []
+
         if "python_module" in rule:
             rule_module = _import_rule_module(config, rule["python_module"])
             module_errors = rule_module.run(
-                rule=rule, config=config, html=html, filepath=filepath, line_ends=line_ends
+                rule=rule, config=config, html=source, filepath=filepath, line_ends=line_ends
             )
             if not isinstance(module_errors, Sequence):
                 msg = (
@@ -216,11 +231,11 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
                     " a sequence of dict with keys: code, line, match, message."
                 )
                 raise AssertionError(msg)
-            file_errors.extend(_module_error(rule, error, line_ends) for error in module_errors)
+            rule_errors.extend(_module_error(rule, error, line_ends) for error in module_errors)
 
         else:
             for pattern in rule["compiled_patterns"]:
-                file_errors.extend(
+                rule_errors.extend(
                     {
                         "code": rule["name"],
                         "line": get_line(match.start(), line_ends),
@@ -228,9 +243,14 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
                         "match": match.group().strip()[:20],
                         "message": rule["message"],
                     }
-                    for match in pattern.finditer(html)
-                    if _is_reported(config, html, match, rule)
+                    for match in pattern.finditer(source)
+                    if _is_reported(config, source, match, rule)
                 )
+
+        if source is not html:
+            for error in rule_errors:
+                error["match"] = restore_strings(error["match"])
+        file_errors.extend(rule_errors)
 
     seen: set[tuple[str, ...]] = set()
     unique_errors = []

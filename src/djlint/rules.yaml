@@ -61,9 +61,10 @@
     message: Attributes should be double quoted.
     flags: re.DOTALL|re.I
     patterns:
-      # a value holding a double quote has to keep its single quotes, and
-      # the name must start on a name boundary so data-title is not title
-      - <(?:\w+)\b(\"[^\"]*\"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'\"<>{}])*(?<![-.:\w])(?:class|id|src|width|height|alt|style|lang|title|srcset|media)\s*='[^'\"]*'
+      # a value holding a double quote has to keep its single quotes, also
+      # when template_strings.py swapped that quote for \ufdd0, and the name
+      # must start on a name boundary so data-title is not title
+      - <(?:\w+)\b(\"[^\"]*\"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'\"<>{}])*(?<![-.:\w])(?:class|id|src|width|height|alt|style|lang|title|srcset|media)\s*='[^'\"\ufdd0]*'
 - rule:
     name: H009
     message: Tag names should be lowercase.

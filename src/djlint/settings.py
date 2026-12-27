@@ -2038,6 +2038,8 @@ class Config:
         self.include = str(include or _as_comma_separated(djlint_settings.get("include", "")))
         with (Path(__file__).parent / "rules.yaml").open("rb") as f:
             default_rules = yaml.load(f, Loader=_YAML_LOADER)  # noqa: S506
+        for entry in default_rules:
+            entry["rule"]["bundled"] = True
         custom_rules = load_custom_rules(rules or find_djlint_rules(self.project_root))
         self.skipped_rules: tuple[str, ...] = ()
         if not python_rules:
