@@ -85,7 +85,7 @@ _QUOTED_ARGUMENT_TAG_PATTERN: Final = compile_pattern(
     r"(?:(?![-+]?%\}|\{%).)*+[-+]?%\}",
     RE_FLAGS_IS,
 )
-_TAG_STRING_PATTERN: Final = compile_pattern(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")
+_TAG_STRING_PATTERN: Final = compile_pattern(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", RE_FLAGS_IS)
 
 _TAG_SPACING_PATTERN: Final = compile_pattern(r"({%[-+]?)[ ]*?(\w(?:(?!%}).)*?)[ ]*?([-+]?%})")
 # The braces of a dict in the tag are read in pairs, so that the "}}" of a nested

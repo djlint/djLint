@@ -171,6 +171,11 @@ test_data = [
         id="what_looks_like_a_key_in_a_string",
     ),
     pytest.param(
+        """{{ f(["a\\\n'b'//c"]) }}""",
+        """{{ f(["a'b'//c"]) }}\n""",
+        id="slashes_after_an_escaped_line_break_in_a_string",
+    ),
+    pytest.param(
         "{{ f([6 //2\n, 3]) }}", "{{ f([6 //2\n    , 3]) }}\n", id="a_division_before_a_line_break"
     ),
 ]
