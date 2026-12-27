@@ -159,6 +159,20 @@ test_data = [
     pytest.param(
         "{{ f([('a'), \"b\"]) }}", '{{ f(["a", "b"]) }}\n', id="a_string_in_parentheses_in_a_list"
     ),
+    pytest.param("{{ f({a: 1}) }}", "{{ f({a: 1}) }}\n", id="a_variable_as_a_key"),
+    pytest.param(
+        "{{ f([{None: (1)}, {True:2}]) }}",
+        "{{ f([{None: 1}, {True: 2}]) }}\n",
+        id="constants_as_keys",
+    ),
+    pytest.param(
+        "{{ f({'a': \"{b: c}, d: //\"}) }}",
+        '{{ f({"a": "{b: c}, d: //"}) }}\n',
+        id="what_looks_like_a_key_in_a_string",
+    ),
+    pytest.param(
+        "{{ f([6 //2\n, 3]) }}", "{{ f([6 //2\n    , 3]) }}\n", id="a_division_before_a_line_break"
+    ),
 ]
 
 

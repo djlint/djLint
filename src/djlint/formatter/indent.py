@@ -65,6 +65,8 @@ _ESCAPE: Final = "\\"
 # neither json.dumps() nor repr() escapes.
 _HELD_BACKSLASH: Final = "\u29f7"
 # The escape of the character itself is held too, so that it stays an escape.
+_BARE_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+[^\W\d]\w*+\s*+:")
+_BARE_CONSTANT_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+(?:None|True|False)\s*+:")
 _UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
     r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux]|u29[fF]7)"""
 )
@@ -238,6 +240,22 @@ def _has_outer_parentheses(contents: str) -> bool:
     # In (1, 2), (3, 4) the first pair closes before the end.
     _, _, lowest, _ = _line_brackets(value[1:-1], "")
     return lowest == 0
+
+
+def _load_json(config: Config, source: str) -> object:
+    """Read the source as json.
+
+    Raises ValueError also when json reads it, but as something else than the template
+    engine does. A bare key is a string there, and a `//` starts a comment. In Jinja
+    `{a: 1}` has the value of `a` for its key, `None` is no string in any language that
+    has it, and `//` divides.
+    """
+    code = _TAG_STRING_PATTERN.sub('""', source)
+    bare_key = _BARE_KEY_PATTERN if config.profile == "jinja" else _BARE_CONSTANT_KEY_PATTERN
+    if "//" in code or bare_key.search(code):
+        msg = "Json reads it as something else"
+        raise ValueError(msg)
+    return json.loads(source)
 
 
 def _hold_backslashes(contents: str) -> str:
@@ -1200,7 +1218,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         joiner = "\n"
         source = _hold_backslashes(contents)
         try:
-            data = json.loads(source)
+            data = _load_json(config, source)
             layout = json.dumps(
                 data,
                 trailing_commas=False,
