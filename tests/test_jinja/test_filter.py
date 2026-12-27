@@ -161,6 +161,30 @@ test_data = [
         ("<!--\n  a\n--> {% filter indent(\n    4) %}\n  x\n{% endfilter %}\n"),
         id="comment_before_the_block",
     ),
+    pytest.param(
+        ("<div>\n<b>a</b>{% filter indent(\n4) %}\n  x\n{% endfilter %}\n<p>z</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    <b>a</b>{% filter indent(\n"
+            "    4) %}\n"
+            "  x\n"
+            "{% endfilter %}\n"
+            "    <p>z</p>\n"
+            "</div>\n"
+        ),
+        id="element_before_the_tag",
+    ),
+    pytest.param(
+        ("<div>\n{% filter indent(\n4) %}{# {% endfilter %} #}{% endfilter %}\n<p>z</p>\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% filter indent(\n"
+            "        4) %}{# {% endfilter %} #}{% endfilter %}\n"
+            "    <p>z</p>\n"
+            "</div>\n"
+        ),
+        id="comment_after_the_tag",
+    ),
 ]
 
 
