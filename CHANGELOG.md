@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.19] - 2026-12-27
+
 ### Bug fixes
 
 - The formatter no longer adds quotes that end the attribute around them. With most profiles, `<a title="{{ f('a') }}">` became `<a title="{{ f("a") }}">`, which breaks the page in Vue and Angular, where the value then ends at `f(`.
