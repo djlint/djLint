@@ -1,10 +1,14 @@
-"""Keep the braces in a template tag's strings out of the formatter's hands.
+"""Keep what the strings of template tags hold from being read as markup.
 
 A string in a template tag may hold a delimiter, as in `{{ f("}}") }}` or
 `{% if a == "{{" %}`. The formatter looks for the delimiters themselves, so it
 would end the tag in the string, or start one there and space it. The braces in
 strings are swapped for characters that mean nothing to it, one for one so that
 no line changes its length, and put back afterwards.
+
+The linter does the same, and also swaps the quotes of a tag written in an
+attribute with the same quotes, as in `title="{% trans "Next >" %}"`: its rules
+read an attribute value from one quote to the next.
 """
 
 from __future__ import annotations
@@ -13,18 +17,22 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.helpers import RE_FLAGS_ISX
+from djlint.helpers import RE_FLAGS_ISX, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
     from typing import Final
 
-# What stands for a brace: symbols repr() and json.dumps() print as they are.
-_HOLD: Final = str.maketrans("{}", "\u29fc\u29fd")
-_RESTORE: Final = str.maketrans("\u29fc\u29fd", "{}")
+# What stands for a brace or a quote: symbols repr() and json.dumps() print as
+# they are.
+_HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
+_HOLD_QUOTES: Final = str.maketrans("\"'", "\u29fe\u29ff")
+_RESTORE: Final = str.maketrans("\u29fc\u29fd\u29fe\u29ff", "{}\"'")
 # One of them in the template, also as an escape or a character reference,
-# would come back as a brace.
-_HELD_CHARACTER_PATTERN: Final = compile_pattern(r"[\u29fc\u29fd]|29f[cd]|1074[89]", re.IGNORECASE)
+# would come back as what it stands for.
+_HELD_CHARACTER_PATTERN: Final = compile_pattern(
+    r"[\u29fc-\u29ff]|29f[c-f]|1074[89]|1075[01]", re.IGNORECASE
+)
 
 # A quote after a word starts no string, as in "it's", except after an operator.
 _STRING: Final = r"""
@@ -67,7 +75,7 @@ _TAG_PATTERN: Final = compile_pattern(
 
 
 def _hold_string(match: re.Match[str]) -> str:
-    return match.group().translate(_HOLD)
+    return match.group().translate(_HOLD_BRACES)
 
 
 def _hold_tag(match: re.Match[str]) -> str:
@@ -84,6 +92,26 @@ def hold_string_braces(html: str) -> tuple[str, bool]:
     return held, held != html
 
 
-def restore_string_braces(html: str) -> str:
-    """Put the swapped braces back."""
+def hold_strings_for_rules(html: str) -> tuple[str, str]:
+    """Return the template for the rules about template tags, and about markup.
+
+    The first has the braces in strings swapped. The second also has the quotes
+    in an attribute value that holds its own quote; both kinds are, or the
+    apostrophe in `"{% trans "it's" %}"` would open a string.
+    """
+    if ("{{" not in html and "{%" not in html) or _HELD_CHARACTER_PATTERN.search(html):
+        return html, html
+    html, _ = hold_string_braces(html)
+    parts: list[str] = []
+    position = 0
+    for value in quoted_attribute_values(html):
+        start, end = value.span("value")
+        if html.find(html[start], start + 1, end - 1) >= 0:
+            parts += html[position : start + 1], html[start + 1 : end - 1].translate(_HOLD_QUOTES)
+            position = end - 1
+    return html, "".join((*parts, html[position:])) if parts else html
+
+
+def restore_strings(html: str) -> str:
+    """Put what was swapped back."""
     return html.translate(_RESTORE)

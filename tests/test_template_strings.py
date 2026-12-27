@@ -1,15 +1,22 @@
-"""Test that the formatter keeps the strings in template tags as written.
+"""Test that the strings in template tags are not read as markup.
 
 uv run pytest tests/test_template_strings.py
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from djlint.formatter.template_strings import hold_string_braces
+from djlint.lint import linter
 from djlint.reformat import formatter
-from tests.conftest import config_builder, printer
+from djlint.settings import Config
+from tests.conftest import config_builder, lint_printer, printer
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Formatted as it stands under every profile.
 kept = [
@@ -71,3 +78,46 @@ def test_unclosed_run_is_left_as_written(unit: str) -> None:
     source = unit * 2000
 
     assert hold_string_braces(source) == (source, False)
+
+
+@pytest.mark.parametrize("profile", ["all", "django", "handlebars", "jinja"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param('<a href="{{ "{{" }} url {{ "}}" }}">b</a>\n', id="H025"),
+        pytest.param(
+            '<img src="a" height="1" width="1" title="{% trans "Next >" %}" alt="b">\n', id="H013"
+        ),
+        pytest.param('<a title="{{ f("a = b") }}">c</a>\n', id="H012"),
+        pytest.param('<a title="{{ f("a  b") }}">c</a>\n', id="T032"),
+        pytest.param('{% if a == "{%%}" %}<p>b</p>{% endif %}\n', id="T038"),
+        pytest.param('<a title="{% trans "it\'s >" %}" href=\'#b\'>c</a>\n', id="apostrophe"),
+    ],
+)
+def test_no_rule_reads_a_string(source: str, profile: str) -> None:
+    output = linter(config_builder({"profile": profile}), source, "-", "-")
+
+    lint_printer(source, [], output["-"])
+    assert not output["-"]
+
+
+@pytest.mark.parametrize("string", ["{a}", "\u29fca"])
+def test_a_finding_shows_the_template_as_written(string: str) -> None:
+    source = f'<img src="{{{{ f("{string}") }}}}">\n'
+    output = linter(config_builder({"profile": "jinja", "include": "H006"}), source, "-", "-")
+
+    assert {error["match"] for error in output["-"]} == {source.strip()[:20]}
+
+
+def test_a_rule_of_the_project_sees_the_strings(tmp_path: Path) -> None:
+    rules = tmp_path / ".djlint_rules.yaml"
+    rules.write_text(
+        "- rule:\n    name: X001\n    message: No.\n    patterns:\n      - '{{ f\\(\"{a}\"\\) }}'\n",
+        encoding="utf-8",
+    )
+    config = Config("-", profile="jinja", rules=rules)
+    output = linter(config, '<a title="{{ f("{a}") }}">b</a>\n', "-", "-")
+
+    assert [(error["code"], error["match"]) for error in output["-"]] == [
+        ("X001", '{{ f("{a}") }}')
+    ]

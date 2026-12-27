@@ -28,7 +28,7 @@ else:  # pragma: <3.13 cover
     from typing_extensions import NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
     from typing import Final
 
     from typing_extensions import TypeVar
@@ -514,6 +514,12 @@ def inside_html_attribute(html: str, match: SpanMatch) -> bool:
     """Check if a re.Match is inside of an html attribute."""
     match_start, match_end = match.span()
     return _inside_non_overlapping_span(_html_attribute_spans(html), match_start, match_end)
+
+
+def quoted_attribute_values(html: str) -> Iterator[re.Match[str]]:
+    """Yield the quoted attribute values, each as the group "value"."""
+    for start, end in _html_attribute_spans(html):
+        yield from _QUOTED_VALUE_PATTERN.finditer(html, start, end)
 
 
 def enclosing_attribute_quote(html: str, position: int) -> str | None:

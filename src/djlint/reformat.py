@@ -21,7 +21,7 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
-from djlint.formatter.template_strings import hold_string_braces, restore_string_braces
+from djlint.formatter.template_strings import hold_string_braces, restore_strings
 from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
 from djlint.patterns import compile_pattern
 
@@ -104,7 +104,7 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     beautified_code = restore_verbatim_attribute_newlines(beautified_code)
 
     if holds_braces:
-        beautified_code = restore_string_braces(beautified_code)
+        beautified_code = restore_strings(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
 
