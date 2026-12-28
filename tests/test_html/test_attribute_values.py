@@ -289,6 +289,16 @@ test_data = [
         ),
         id="a tag written inside a template tag is left alone",
     ),
+    pytest.param(
+        "<p title='<form method=\"POST\">'></p>\n<p title='<script type=\"text/javascript\">'></p>\n",
+        "<p title='<form method=\"POST\">'></p>\n<p title='<script type=\"text/javascript\">'></p>\n",
+        id="a tag written in an attribute value is left alone",
+    ),
+    pytest.param(
+        "<style-card>\n    <DIV class='b'>x</DIV>\n</style-card>\n",
+        '<style-card>\n    <div class="b">x</div>\n</style-card>\n',
+        id="a custom element named after a style holds markup",
+    ),
 ]
 
 

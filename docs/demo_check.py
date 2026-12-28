@@ -34,6 +34,7 @@ RULES = yaml.safe_load(Path(djlint.__file__).with_name("rules.yaml").read_text(e
 EVERYTHING = {
     "close_void_tags": True,
     "custom_blocks": "toc",
+    "form_method_case": "uppercase",
     "format_attribute_js_json": True,
     "format_attribute_template_tags": True,
     "format_css": True,

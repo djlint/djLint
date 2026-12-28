@@ -482,9 +482,9 @@ def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> 
 # A template tag in the opening tag is read whole, so a ">" in one, as in
 # data-x="{{ "a > b" }}", does not end the tag and start the body.
 _RAW_TEXT_ELEMENT: Final = rf"""
-    (?P<opening><(?P<name>script|style|textarea)\b{TAG_ATTRIBUTES}>)
+    (?P<opening><(?P<name>script|style|textarea)(?![-.:\w]){TAG_ATTRIBUTES}>)
     (?P<body>.*?)
-    (?=</(?P=name))
+    (?=</(?P=name)(?![-.:\w]))
 """
 _RAW_TEXT_ELEMENT_PATTERN: Final = compile_pattern(_RAW_TEXT_ELEMENT, RE_FLAGS_ISX)
 # A comment is stepped over, so a tag written in one, as in
@@ -518,7 +518,9 @@ def _blank_raw_text(match: re.Match[str], *, comments: bool) -> str:
     return match.group()
 
 
-_RAW_TEXT_TAG_PATTERN: Final = compile_pattern(r"<(/?)(script|style|pre|textarea)(>?)", re.I)
+_RAW_TEXT_TAG_PATTERN: Final = compile_pattern(
+    r"<(/?)(script|style|pre|textarea)(?![-.:\w])(>?)", re.I
+)
 
 
 def _disarm_unclosed_raw_text(html: str, *, closed_by_gt: bool) -> tuple[str, tuple[int, ...]]:
@@ -644,6 +646,23 @@ def enclosing_attribute_quote(html: str, position: int) -> str | None:
         if value.start("value") < position < value.end():
             return value["value"][0]
     return None
+
+
+@lru_cache(maxsize=_SPAN_CACHE_SIZE)
+def _markup_value_spans(html: str, /) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        value.span("value")
+        for token in tokenize_markup(html)
+        for value in _QUOTED_VALUE_PATTERN.finditer(html, token.name_end, token.attributes_end)
+    )
+
+
+def is_text_of_an_attribute(html: str, position: int) -> bool:
+    """Whether a quoted attribute value of the page's own markup holds a position.
+
+    A quote left open in a script, as in `'<a title="'`, opens no value here.
+    """
+    return _inside_non_overlapping_span(_markup_value_spans(html), position, position + 1)
 
 
 def ends_inside_html_attribute(html: str, match: SpanMatch) -> bool:

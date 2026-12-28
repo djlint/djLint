@@ -753,6 +753,8 @@ Sondern so:
 
 Die HTML-Spezifikation definiert die Schlüsselwörter für die Formularmethode in Kleinbuchstaben (get, post); großgeschriebene Varianten akzeptieren Browser nur dank eines Abgleichs, der Groß- und Kleinschreibung ignoriert. Die kanonische Kleinschreibung hält Templates einheitlich und mit grep durchsuchbar und vermeidet Beanstandungen durch strenge Validatoren und XHTML-basierte Toolchains.
 
+`--reformat` schreibt die Methode für Sie um. Mit `form_method_case = "uppercase"` verlangt die Regel stattdessen Großbuchstaben, mit `"preserve"` wird sie nicht gemeldet.
+
 Nicht so:
 
 ```html

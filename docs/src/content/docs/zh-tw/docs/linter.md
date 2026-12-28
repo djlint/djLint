@@ -753,6 +753,8 @@ text/javascript 和 text/css 是 HTML5 中 `<script>` 和 `<style>` 的預設值
 
 HTML 規格將表單的 method 關鍵字定義為小寫（get、post）；瀏覽器只是透過不區分大小寫的備援比對來接受大寫寫法。保持標準的小寫形式可以讓範本一致、容易 grep，並避免嚴格的驗證器和以 XHTML 為基礎的工具鏈發出警告。
 
+`--reformat` 會替你改寫 method。使用 `form_method_case = "uppercase"` 時，這條規則會改為要求大寫；設為 `"preserve"` 時不會回報。
+
 不要這樣寫：
 
 ```html

@@ -153,6 +153,33 @@
     "tags": ["formatter"]
   },
   {
+    "name": "form_method_case",
+    "since": "1.55.0",
+    "default": "lowercase",
+    "description": {
+      "en": "Case of a form's `method`: `lowercase`, `uppercase`, or `preserve` to leave it as written. `H029` asks for the same case, and is not reported with `preserve`.",
+      "zh": "表单 `method` 的大小写：`lowercase`、`uppercase`，或用 `preserve` 保持原样。`H029` 要求使用相同的大小写，设为 `preserve` 时不会报告。",
+      "ja": "フォームの `method` の大文字・小文字です。`lowercase`、`uppercase`、または書かれたまま残す `preserve` を指定します。`H029` も同じ表記を求め、`preserve` の場合は報告されません。",
+      "es": "Mayúsculas o minúsculas del `method` de un formulario: `lowercase`, `uppercase` o `preserve` para dejarlo como está escrito. `H029` pide lo mismo y no se notifica con `preserve`.",
+      "pt-br": "Maiúsculas ou minúsculas no `method` de um formulário: `lowercase`, `uppercase` ou `preserve` para deixá-lo como está escrito. A `H029` exige o mesmo e não é relatada com `preserve`.",
+      "ru": "Регистр `method` у формы: `lowercase`, `uppercase` или `preserve`, чтобы оставить как написано. `H029` требует того же регистра, а при `preserve` не срабатывает.",
+      "ko": "폼 `method`의 대소문자로, `lowercase`, `uppercase` 또는 작성된 그대로 두는 `preserve` 중 하나입니다. `H029`도 같은 대소문자를 요구하며, `preserve`에서는 보고하지 않습니다.",
+      "fr": "Casse de l'attribut `method` d'un formulaire : `lowercase`, `uppercase`, ou `preserve` pour le laisser tel quel. `H029` exige la même casse et n'est pas signalée avec `preserve`.",
+      "de": "Schreibweise der `method` eines Formulars: `lowercase`, `uppercase` oder `preserve`, um sie unverändert zu lassen. `H029` verlangt dieselbe Schreibweise und wird mit `preserve` nicht gemeldet.",
+      "zh-tw": "表單 `method` 的大小寫：`lowercase`、`uppercase`，或用 `preserve` 保持原樣。`H029` 會要求使用相同的大小寫，設為 `preserve` 時不會回報。",
+      "it": "Maiuscole o minuscole nel `method` di un form: `lowercase`, `uppercase` oppure `preserve` per lasciarlo com'è scritto. `H029` richiede lo stesso e con `preserve` non viene segnalata.",
+      "pl": "Wielkość liter w `method` formularza: `lowercase`, `uppercase` lub `preserve`, aby zostawić zapis bez zmian. `H029` wymaga tej samej wielkości liter, a przy `preserve` nie jest zgłaszana.",
+      "cs": "Velikost písmen v `method` formuláře: `lowercase`, `uppercase`, nebo `preserve`, které ji ponechá beze změny. `H029` vyžaduje stejnou velikost a s `preserve` se nehlásí.",
+      "tr": "Bir formun `method` değerindeki harf büyüklüğü: `lowercase`, `uppercase` ya da yazıldığı gibi bırakmak için `preserve`. `H029` aynı harf büyüklüğünü ister ve `preserve` ile bildirilmez."
+    },
+    "usage": [
+      { "name": "pyproject.toml", "value": "form_method_case=\"uppercase\"" },
+      { "name": ".djlintrc", "value": "\"form_method_case\": \"uppercase\"" },
+      { "name": "cli", "value": "--form-method-case uppercase" }
+    ],
+    "tags": ["formatter", "linter"]
+  },
+  {
     "name": "quote_style",
     "since": "1.45.0",
     "default": "double",

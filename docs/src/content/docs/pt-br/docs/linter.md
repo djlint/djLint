@@ -753,6 +753,8 @@ Faça:
 
 A especificação do HTML define as palavras-chave do method de formulários em minúsculas (get, post); os navegadores só aceitam as variantes em maiúsculas por meio de uma correspondência alternativa que não diferencia maiúsculas de minúsculas. Manter a forma canônica em minúsculas deixa os templates consistentes e fáceis de buscar com grep, e evita reclamações de validadores rígidos e de toolchains baseadas em XHTML.
 
+O `--reformat` reescreve o method para você. Com `form_method_case = "uppercase"`, a regra exige maiúsculas, e com `"preserve"` não é relatada.
+
 Não faça:
 
 ```html

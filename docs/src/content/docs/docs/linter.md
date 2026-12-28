@@ -753,6 +753,8 @@ Do:
 
 The HTML spec defines the form method keywords as lowercase (get, post); browsers only accept uppercase variants through case-insensitive fallback matching. Keeping the canonical lowercase form makes templates consistent and greppable and avoids complaints from strict validators and XHTML-based toolchains.
 
+`--reformat` rewrites the method for you. With `form_method_case = "uppercase"` the rule asks for uppercase instead, and with `"preserve"` it is not reported.
+
 Don't:
 
 ```html

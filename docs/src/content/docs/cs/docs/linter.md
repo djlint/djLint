@@ -753,6 +753,8 @@ Správně:
 
 Specifikace HTML definuje klíčová slova pro method formuláře malými písmeny (get, post); varianty velkými písmeny prohlížeče přijímají jen díky náhradnímu porovnávání bez ohledu na velikost písmen. Dodržování kanonického tvaru malými písmeny udržuje šablony jednotné a dohledatelné grepem a předchází stížnostem přísných validátorů a nástrojů založených na XHTML.
 
+`--reformat` metodu přepíše za vás. S `form_method_case = "uppercase"` pravidlo naopak vyžaduje velká písmena a s `"preserve"` se nehlásí.
+
 Špatně:
 
 ```html

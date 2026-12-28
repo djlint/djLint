@@ -63,6 +63,10 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "form_method_case": {
+      "description": "Case of a form's `method`: `lowercase`, `uppercase`, or `preserve` to leave it as written. `H029` asks for the same case, and is not reported with `preserve`.",
+      "enum": ["lowercase", "uppercase", "preserve"]
+    },
     "format_attribute_js_json": {
       "description": "Also format JavaScript and JSON in attributes such as `onclick` and `x-data`, the ones `format_attribute_js_json_pattern` names. An object with fewer properties than `format_attribute_js_json_min_props` stays on one line.",
       "type": "boolean"

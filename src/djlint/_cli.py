@@ -203,6 +203,7 @@ _HELP_SECTIONS: Final = (
         (
             "close_void_tags",
             "ignore_case",
+            "form_method_case",
             "sort_attributes",
             "sort_load_tags",
             "name_endblocks",
@@ -601,6 +602,12 @@ class _SectionedHelpCommand(click.Command):
     help="Do not rewrite entity references such as &copy; as the characters they name.",
 )
 @click.option(
+    "--form-method-case",
+    type=click.Choice(("lowercase", "uppercase", "preserve")),
+    help="Case of a form's method. [default: lowercase]",
+    show_default=False,
+)
+@click.option(
     "--quote-style",
     type=click.Choice(("double", "single")),
     help="Quotes for strings inside template tags. [default: double]",
@@ -686,6 +693,7 @@ def main(
     no_entity_formatting: bool,
     keep_br_inline: bool,
     quote_style: str | None,
+    form_method_case: str | None,
     max_blank_lines: int | None,
     github_output: bool | None = None,
     sarif: bool = False,
@@ -760,6 +768,7 @@ def main(
         "no_entity_formatting": no_entity_formatting,
         "keep_br_inline": keep_br_inline,
         "quote_style": quote_style,
+        "form_method_case": form_method_case,
         "max_blank_lines": max_blank_lines,
         "github_output": github_output,
         "sarif": sarif,
