@@ -157,9 +157,13 @@ def clean_whitespace(html: str, config: Config) -> str:
         html = strip_spaces(rf"^{line_contents}([{trailing_contents}]*)$", html)
 
     def add_blank_line_after(config: Config, html: str, match: re.Match[str]) -> str:
-        """Add break after if not in ignored block."""
+        """Add a blank line after the tags, unless something rules it out.
+
+        Tags with more on their line get none: a line break there can show as
+        a space. Nor do tags that have a blank line already.
+        """
         match_end = match.end()
-        if html[match_end : match_end + 1] == "\n":
+        if not match.group().endswith("\n") or html[match_end : match_end + 1] == "\n":
             return match.group()
 
         if inside_ignored_block(config, html, match):
