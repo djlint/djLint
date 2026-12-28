@@ -619,12 +619,12 @@ def expand_html(html: str, config: Config) -> str:
             break_char
             + r"\K((?:{%|{{\#)[ ]*?(?:"
             + config.break_template_tags
-            + r")(?:(?!\{[{%])[^}])+?[%}]})",
+            + r")(?:(?!\{[{%])[^}])*?[%}]})",
             RE_FLAGS_IMX,
         ).sub(break_before_template_tag, html)
 
         html = compile_pattern(
-            rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])+?[%}}]}})(?=[^\n])",
+            rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])*?[%}}]}})(?=[^\n])",
             RE_FLAGS_IMX,
         ).sub(break_after_template_tag, html)
         if html == before_template_breaks:
