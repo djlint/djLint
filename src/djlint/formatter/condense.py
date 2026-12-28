@@ -271,7 +271,7 @@ def _authored_bodies(authored_html: str | None, html: str, config: Config) -> di
         rf"""
         {{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}}
         ([^%]*?)
-        {{%[-+]?[ ]++end\1[ ]*?%}}
+        {{%[-+]?[ ]*+end\1[ ]*?%}}
         """,
         RE_FLAGS_IMX,
     )

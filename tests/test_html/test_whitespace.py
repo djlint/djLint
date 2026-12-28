@@ -606,11 +606,13 @@ def test_template_block_edge_whitespace_the_neighbour_renders_is_dropped() -> No
             id="none around a tag that gets its own line",
         ),
         pytest.param(
+            '{%for i in images%}<img src="{{ i }}">{%endfor%}\n'
             '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
             '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n'
             '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
             '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
-            id="the same loop written in two ways",
+            id="the same loop written in different ways",
         ),
         pytest.param(
             "{% for t in tags %} {% endfor %}\n",
