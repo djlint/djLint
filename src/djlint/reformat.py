@@ -115,9 +115,10 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         beautified_code = restore_strings(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
-    beautified_code = restore_highlighted_code(beautified_code, highlighted_code)
 
     restored = restore_mako(beautified_code, mako_masked)
+    if restored is not None:
+        restored = restore_highlighted_code(restored, highlighted_code)
     if restored is None:
         return rawcode, False
 

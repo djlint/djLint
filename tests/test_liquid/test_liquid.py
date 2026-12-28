@@ -184,6 +184,23 @@ def test_highlighted_code_is_any_text(code: str) -> None:
     assert source == output
 
 
+def test_highlighted_code_in_a_script() -> None:
+    """The lines around the code are indented with the script, the code is not."""
+    source = (
+        "<script>\n/* {% highlight html %}\n<b>\n  x\n{% endhighlight %} */\nvar a=1;\n</script>\n"
+    )
+    expected = (
+        "<script>\n    /* {% highlight html %}\n<b>\n  x\n{% endhighlight %} */\n"
+        "    var a = 1;\n</script>\n"
+    )
+    config = config_builder({"profile": "liquid", "format_js": True})
+
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
 def test_highlighted_code_is_not_linted() -> None:
     source = (
         "{% highlight html %}\n<IMG src=a>\n{{x}}\n<script>\n{% endhighlight %}\n"

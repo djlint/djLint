@@ -376,14 +376,25 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
     return html
 
 
+_HIGHLIGHT_CLOSING_PATTERN: Final = compile_pattern(
+    r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}", RE_FLAGS_IX
+)
 _HIGHLIGHTED_CODE_PATTERN: Final = compile_pattern(
-    r"""
-    ({%[-+]?[ ]*highlight\b(?:(?!%}).)*?%})
-    (.*?)
-    (?={%[-+]?[ ]*endhighlight[ ]*[-+]?%})
-    """,
+    rf"({{%[-+]?[ ]*highlight\b(?:(?!%}}).)*?%}})(.*?)(?={_HIGHLIGHT_CLOSING_PATTERN.pattern})",
     RE_FLAGS_IMSX,
 )
+
+
+def _sub_highlighted_code(repl: Callable[[re.Match[str]], str], html: str) -> str:
+    """Substitute the code in Liquid's highlight blocks.
+
+    Only up to the last end tag, or each opening tag after it would be read to
+    the end of the file.
+    """
+    if "endhighlight" not in html.lower():
+        return html
+    end = max((match.end() for match in _HIGHLIGHT_CLOSING_PATTERN.finditer(html)), default=0)
+    return _HIGHLIGHTED_CODE_PATTERN.sub(repl, html[:end]) + html[end:]
 
 
 def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
@@ -393,9 +404,6 @@ def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
     is on its own line if the code has line breaks, and as long as the code if
     not, so the block is laid out the same.
     """
-    if "endhighlight" not in html:
-        return html, []
-
     replacements: list[tuple[str, str]] = []
     marker_prefix = "__DJLINT_HIGHLIGHTED_CODE_"
     while marker_prefix in html:
@@ -404,28 +412,33 @@ def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
     def replace(match: re.Match[str]) -> str:
         code = match.group(2)
         marker = f"{marker_prefix}{len(replacements)}__"
-        marker = f"\n{marker}\n" if "\n" in code else marker.ljust(len(code), "_")
+        if "\n" not in code:
+            marker = marker.ljust(len(code), "_")
         replacements.append((marker, code))
-        return match.group(1) + marker
+        return match.group(1) + (f"\n{marker}\n" if "\n" in code else marker)
 
-    return _HIGHLIGHTED_CODE_PATTERN.sub(replace, html), replacements
+    return _sub_highlighted_code(replace, html), replacements
 
 
 def blank_highlighted_code(html: str) -> str:
     """Blank the code in Liquid's highlight blocks, keeping offsets and lines."""
-    if "endhighlight" not in html:
-        return html
-
-    return _HIGHLIGHTED_CODE_PATTERN.sub(
-        lambda match: match.group(1) + _blank(match.group(2)), html
-    )
+    return _sub_highlighted_code(lambda match: match.group(1) + _blank(match.group(2)), html)
 
 
-def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> str:
-    """Put the masked code of Liquid's highlight blocks back after formatting."""
+def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> str | None:
+    """Put the masked code of Liquid's highlight blocks back after formatting.
+
+    The code has its own whitespace at the edges, so what stands around the
+    marker goes: a block in a `<script>` is indented along with it. Returns None
+    if a marker is lost.
+    """
+    parts: list[str] = []
     for marker, code in replacements:
-        html = html.replace(marker, code)
-    return html
+        before, found, html = html.partition(marker)
+        if not found:
+            return None
+        parts += before.strip() if parts else before.rstrip(), code
+    return "".join((*parts, html.lstrip() if parts else html))
 
 
 # A template tag in the opening tag is read whole, so a ">" in one, as in
