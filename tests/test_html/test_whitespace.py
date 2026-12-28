@@ -552,6 +552,173 @@ def test_template_block_edge_whitespace_the_neighbour_renders_is_dropped() -> No
     assert expected == output
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            "<p>\n    {% for t in tags %}<b>{{ t }}</b> {% endfor %}\n</p>\n",
+            "<p>\n    {% for t in tags %}<b>{{ t }}</b> {% endfor %}\n</p>\n",
+            id="end",
+        ),
+        pytest.param(
+            "{% for t in tags %} {{ t }}{% endfor %}\n",
+            "{% for t in tags %} {{ t }}{% endfor %}\n",
+            id="start",
+        ),
+        pytest.param(
+            "{% for t in tags %}  {{ t }}  {% endfor %}\n",
+            "{% for t in tags %}{{ t }} {% endfor %}\n",
+            id="one of two",
+        ),
+        pytest.param(
+            "{{ a -}} {% for t in tags %} {{ t }} {% endfor %}\n",
+            "{{ a -}} {% for t in tags %} {{ t }}{% endfor %}\n",
+            id="the one that also renders before the loop",
+        ),
+        pytest.param(
+            "{% for t in tags -%} {{ t }} {% endfor %}\n",
+            "{% for t in tags -%}{{ t }} {% endfor %}\n",
+            id="start is stripped",
+        ),
+        pytest.param(
+            "{% for t in tags %} {{ t }} {%- endfor %}\n",
+            "{% for t in tags %} {{ t }}{%- endfor %}\n",
+            id="end is stripped",
+        ),
+        pytest.param(
+            "{% for t in tags -%} {{ t }} {%- endfor %}\n",
+            "{% for t in tags -%}{{ t }}{%- endfor %}\n",
+            id="both are stripped",
+        ),
+        pytest.param(
+            "{% for t in tags %}<br>{% endfor %}\n",
+            "{% for t in tags %}<br>{% endfor %}\n",
+            id="none",
+        ),
+        pytest.param(
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n',
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n',
+            id="after a tag that gets its own line",
+        ),
+        pytest.param(
+            '{{ a -}}\n{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            '{{ a -}}\n{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            id="none around a tag that gets its own line",
+        ),
+        pytest.param(
+            '{%for i in images%}<img src="{{ i }}">{%endfor%}\n'
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n'
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            id="the same loop written in different ways",
+        ),
+        pytest.param(
+            "{% for t in tags %} {% endfor %}\n",
+            "{% for t in tags %}{% endfor %}\n",
+            id="blank body",
+        ),
+    ],
+)
+def test_space_between_two_runs_of_a_loop_is_kept(source: str, expected: str) -> None:
+    """The body of a loop also stands beside itself."""
+    output = formatter(config_builder({"profile": "jinja"}), source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert expected == formatter(config_builder({"profile": "jinja"}), output)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected", "profile"),
+    [
+        pytest.param(
+            "{% block title %} | About{% endblock %}\n",
+            "{% block title %} | About{% endblock %}\n",
+            "django",
+            id="block",
+        ),
+        pytest.param(
+            "{% block name %}  b  {% endblock %}\n",
+            "{% block name %} b {% endblock %}\n",
+            "django",
+            id="block with both",
+        ),
+        pytest.param(
+            "{% block name %}<br>{% endblock %}\n",
+            "{% block name %}<br>{% endblock %}\n",
+            "django",
+            id="block with none",
+        ),
+        pytest.param(
+            "{% block separator %} {% endblock %}\n",
+            "{% block separator %} {% endblock %}\n",
+            "django",
+            id="block with a blank body",
+        ),
+        pytest.param(
+            "{% block content %}\n{% endblock %}\n",
+            "{% block content %}{% endblock %}\n",
+            "django",
+            id="block with a line break",
+        ),
+        pytest.param(
+            "{% block name %} <img> {% endblock %}\n",
+            "{% block name %} <img> {% endblock %}\n",
+            "django",
+            id="block with a tag that gets its own line",
+        ),
+        pytest.param(
+            "{% capture name %} b {% endcapture %}\n",
+            "{% capture name %} b {% endcapture %}\n",
+            "liquid",
+            id="capture",
+        ),
+        pytest.param(
+            "{% capture name %}{% endcapture %}\n",
+            "{% capture name %}{% endcapture %}\n",
+            "liquid",
+            id="empty capture",
+        ),
+        pytest.param(
+            "{% capture a %}{% endcapture %}\nx{% capture a %} {% endcapture %}\n"
+            "{% capture a %}  {% endcapture %}\n",
+            "{% capture a %}{% endcapture %}\nx{% capture a %} {% endcapture %}\n"
+            "{% capture a %}  {% endcapture %}\n",
+            "liquid",
+            id="capture of spaces",
+        ),
+        pytest.param(
+            "{% if a %}\n{% capture newline %}\n{% endcapture %}\n{% endif %}\n",
+            "{% if a %}\n    {% capture newline %}\n{% endcapture %}\n{% endif %}\n",
+            "liquid",
+            id="capture of a line break",
+        ),
+        pytest.param(
+            "{% capture name %}\n\u00a0\n{% endcapture %}\n",
+            "{% capture name %}\n\u00a0\n{% endcapture %}\n",
+            "liquid",
+            id="capture of a no-break space",
+        ),
+        pytest.param(
+            "{% component card() %} b {% endcomponent %}\n",
+            "{% component card() %} b {% endcomponent %}\n",
+            "tera",
+            id="component",
+        ),
+    ],
+)
+def test_edge_whitespace_of_a_block_that_renders_elsewhere_is_kept(
+    source: str, expected: str, profile: str
+) -> None:
+    """A parent template can put the body of a block right after a word."""
+    output = formatter(config_builder({"profile": profile}), source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
 @pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\x0b", "\x0c"])
 def test_non_line_ending_separators_are_content(separator: str) -> None:
     source = f'<script>var x = "a{separator}b";</script>\n'
