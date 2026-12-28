@@ -16,6 +16,7 @@
 - With `format_js` or `format_css`, a script or a style on one line in a template block, such as `{% block js %}<script>let a=1;</script>{% endblock %}`, is laid out in one run. Before, the block tags got their own lines only in a second run, so `--check` failed right after `--reformat`.
 - The formatter lowercases each `method` of a form written in branches, as in `<form {% if a %}method="GET"{% else %}method="POST"{% endif %}>`. Before, it changed only the first.
 - The formatter leaves a tag written in an attribute value alone. Before, `<p title='<form method="POST">'>` became `<p title='<form method="post">'>`, and a `type="text/javascript"` was dropped there, so the page showed another text.
+- What is in a custom element such as `<style-card>` or `<script-x>` is formatted as markup. Before, it was read as the text of a `<style>` or a `<script>`, so quotes and the case of tags stayed as they were.
 
 ## [1.54.22] - 2026-12-28
 
