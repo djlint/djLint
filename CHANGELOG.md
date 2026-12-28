@@ -8,6 +8,10 @@
 
 - `form_method_case` chooses how the `method` of a form is written: `lowercase`, the default, `uppercase`, or `preserve` to leave it as it is. `H029` asks for the same case, and is not reported with `preserve`. The formatter used to lowercase `method="POST"` with no way to turn that off.
 
+### Bug fixes
+
+- The formatter keeps the space between a `{` and the end tag of a short template block. Before, `{% if open %}{ {% endif %}` became `{% if open %}{{% endif %}`, where the `{{` opens a variable, so Jinja failed with a syntax error.
+
 ## [1.54.22] - 2026-12-28
 
 ### Bug fixes
