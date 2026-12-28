@@ -213,26 +213,38 @@ def test_highlighted_code_is_not_linted() -> None:
     assert not result["test.html"]
 
 
-def test_highlight_tag_in_a_raw_block() -> None:
-    """The tag is text there, so no code starts at it."""
-    source = (
-        "<code>{% raw %}{% highlight html %}{% endraw %}</code>\n"
-        "<IMG src=a>\n"
-        "{% raw %}\n{% highlight html %}\n{% endraw %}\n"
-        "<IMG src=b>\n"
-        "{% highlight html %}<IMG src=c>{% endhighlight %}\n"
-    )
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{% raw %}{% highlight html %}{% endraw %}",
+        "{% raw %}\n{% highlight html %}\n{% endraw %}",
+        "{% raw %}{% highlight html %}{% raw %}{% endraw %}",
+        "{% raw %}{% highlight html %}{% endhighlight %}{% endraw %}",
+        "{% comment %}{% highlight html %}{% endcomment %}",
+        '{{ "{% highlight html %}" }}',
+    ],
+)
+def test_highlight_tag_that_is_text(text: str) -> None:
+    source = f"{text}\n<IMG src=a>\n{{% highlight html %}}<IMG src=b>{{% endhighlight %}}\n"
     config = config_builder({"profile": "liquid"})
 
     output = formatter(config, source)
 
     assert '<img src="a">' in output
-    assert '<img src="b">' in output
-    assert "{% highlight html %}<IMG src=c>{% endhighlight %}" in output
+    assert "{% highlight html %}<IMG src=b>{% endhighlight %}" in output
 
     result = linter(config, source, "test.html", "test.html")
-    assert [x["line"] for x in result["test.html"] if x["code"] == "H009"] == ["2:1", "6:1"]
+    line = text.count("\n") + 2
+    assert [x["line"] for x in result["test.html"] if x["code"] == "H009"] == [f"{line}:1"]
     assert not [x for x in result["test.html"] if x["code"] == "T038"]
+
+
+def test_highlight_block_in_a_raw_block() -> None:
+    source = "{% raw %}{% highlight html %}<IMG src=a>{% endhighlight %}{% endraw %}\n"
+
+    output = formatter(config_builder({"profile": "liquid"}), source)
+
+    assert '<img src="a">' in output
 
 
 def test_highlight_without_an_end_tag_in_other_profiles() -> None:

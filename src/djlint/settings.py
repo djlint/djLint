@@ -1512,7 +1512,7 @@ _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
 # profile looks for one: Haystack's tag of that name has no end tag. By then the
 # code is behind the marker of mask_highlighted_code() for the formatter, and
 # blank for the linter.
-_HIGHLIGHT_OPENING: Final = r"{%[-+]?[ ]*highlight\b(?:(?!%}).)*?%}"
+_HIGHLIGHT_OPENING: Final = r"{%[-+]?[ ]*highlight\b(?:(?!%}|{%).)*+%}"
 _HIGHLIGHT_CLOSING: Final = r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}"
 _HIGHLIGHT_BLOCK_KIND: Final = _ignored_block_kind(
     rf"{_HIGHLIGHT_OPENING}(?=_++DJLINT_HIGHLIGHTED_CODE_)", _HIGHLIGHT_CLOSING

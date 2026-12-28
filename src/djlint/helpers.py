@@ -18,6 +18,7 @@ from djlint.const import (
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
     TEMPLATE_EXPRESSION_REST,
+    TEMPLATE_TAG_WHOLE,
 )
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.patterns import compile_pattern
@@ -376,27 +377,43 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
     return html
 
 
-_HIGHLIGHT_CLOSING_PATTERN: Final = compile_pattern(
-    r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}", RE_FLAGS_IX
+# Any other tag is stepped over whole, so one written in a string opens nothing.
+_LIQUID_TEXT_OPENING_PATTERN: Final = compile_pattern(
+    rf"{{%[-+]?[ ]*(?P<name>raw|comment|highlight)\b(?:(?!%}}|{{%).)*+%}}|{TEMPLATE_TAG_WHOLE}",
+    RE_FLAGS_ISX,
 )
-# A highlight tag in a raw block is text, as in `{% raw %}{% highlight %}{% endraw %}`.
-_HIGHLIGHTED_CODE_PATTERN: Final = compile_pattern(
-    r"{%[-+]?[ ]*raw[ ]*[-+]?%}(?:(?!{%[-+]?[ ]*raw\b).)*?{%[-+]?[ ]*endraw[ ]*[-+]?%}(*SKIP)(*FAIL)|"
-    rf"({{%[-+]?[ ]*highlight\b(?:(?!%}}).)*?%}})(.*?)(?={_HIGHLIGHT_CLOSING_PATTERN.pattern})",
-    RE_FLAGS_IMSX,
-)
+_LIQUID_TEXT_CLOSING_PATTERNS: Final = MappingProxyType({
+    name: compile_pattern(rf"{{%[-+]?[ ]*end{name}[ ]*[-+]?%}}", RE_FLAGS_IX)
+    for name in ("raw", "comment", "highlight")
+})
 
 
-def _sub_highlighted_code(repl: Callable[[re.Match[str]], str], html: str) -> str:
-    """Substitute the code in Liquid's highlight blocks.
+def _highlighted_code_spans(html: str) -> list[tuple[int, int]]:
+    """Find the code in Liquid's highlight blocks.
 
-    Only up to the last end tag, or each opening tag after it would be read to
-    the end of the file.
+    The first end tag ends a block, whatever is in it, so a highlight tag in a
+    raw block or a comment is text. A name with no end tag left is not looked
+    for again, which keeps a run of unclosed tags linear.
     """
-    if "endhighlight" not in html.lower():
-        return html
-    end = max((match.end() for match in _HIGHLIGHT_CLOSING_PATTERN.finditer(html)), default=0)
-    return _HIGHLIGHTED_CODE_PATTERN.sub(repl, html[:end]) + html[end:]
+    spans: list[tuple[int, int]] = []
+    if "endhighlight" not in html:
+        return spans
+
+    unclosed: set[str] = set()
+    position = 0
+    while opening := _LIQUID_TEXT_OPENING_PATTERN.search(html, position):
+        position = opening.end()
+        name = (opening.group("name") or "").lower()
+        if not name or name in unclosed:
+            continue
+        closing = _LIQUID_TEXT_CLOSING_PATTERNS[name].search(html, position)
+        if closing is None:
+            unclosed.add(name)
+            continue
+        if name == "highlight":
+            spans.append((position, closing.start()))
+        position = closing.end()
+    return spans
 
 
 def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
@@ -408,24 +425,35 @@ def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
     tag, which tells the formatter to leave the block alone.
     """
     replacements: list[tuple[str, str]] = []
+    spans = _highlighted_code_spans(html)
+    if not spans:
+        return html, replacements
+
     marker_prefix = "__DJLINT_HIGHLIGHTED_CODE_"
     while marker_prefix in html:
         marker_prefix = f"_{marker_prefix}"
 
-    def replace(match: re.Match[str]) -> str:
-        code = match.group(2)
+    parts: list[str] = []
+    position = 0
+    for start, end in spans:
+        code = html[start:end]
         marker = f"{marker_prefix}{len(replacements)}__"
         if "\n" not in code:
             marker = marker.ljust(len(code), "_")
         replacements.append((marker, code))
-        return match.group(1) + marker + ("\n" if "\n" in code else "")
-
-    return _sub_highlighted_code(replace, html), replacements
+        parts += html[position:start], marker, "\n" if "\n" in code else ""
+        position = end
+    return "".join((*parts, html[position:])), replacements
 
 
 def blank_highlighted_code(html: str) -> str:
     """Blank the code in Liquid's highlight blocks, keeping offsets and lines."""
-    return _sub_highlighted_code(lambda match: match.group(1) + _blank(match.group(2)), html)
+    parts: list[str] = []
+    position = 0
+    for start, end in _highlighted_code_spans(html):
+        parts += html[position:start], _blank(html[start:end])
+        position = end
+    return "".join((*parts, html[position:]))
 
 
 def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> str | None:
