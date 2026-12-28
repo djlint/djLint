@@ -753,7 +753,7 @@ Dobrze:
 
 Specyfikacja HTML definiuje słowa kluczowe metody formularza małymi literami (get, post); przeglądarki akceptują warianty pisane wielkimi literami tylko dzięki dopasowywaniu bez rozróżniania wielkości liter. Trzymanie się kanonicznego zapisu małymi literami zapewnia spójność szablonów, ułatwia wyszukiwanie grepem i pozwala uniknąć zastrzeżeń ze strony ścisłych walidatorów i narzędzi opartych na XHTML.
 
-Przy `form_method_case = "uppercase"` reguła wymaga zamiast tego wielkich liter, a przy `"preserve"` nie jest zgłaszana. `--reformat` sam poprawia zapis metody.
+`--reformat` sam poprawia zapis metody. Przy `form_method_case = "uppercase"` reguła wymaga zamiast tego wielkich liter, a przy `"preserve"` nie jest zgłaszana.
 
 Źle:
 

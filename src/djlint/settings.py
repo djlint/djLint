@@ -2094,8 +2094,6 @@ class Config:
             report(f"{code} is in both ignore and include, so it stays off.")
         if self.ignore_case:
             ignored_codes.update(("H009", "H010"))
-        if self.form_method_case == "preserve":
-            ignored_codes.add("H029")
         # the formatter writes `<img />` under it, which H018 rejects
         if self.close_void_tags:
             ignored_codes.add("H018")

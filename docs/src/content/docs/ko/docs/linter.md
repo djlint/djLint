@@ -753,7 +753,7 @@ django 프로필에는 적용되지 않습니다. Django 템플릿 태그는 `{%
 
 HTML 명세는 form의 method 키워드를 소문자(get, post)로 정의하며, 브라우저는 대소문자를 구분하지 않는 대체 매칭으로만 대문자 변형을 받아들입니다. 표준 소문자 형식을 지키면 템플릿이 일관되고 grep으로 찾기 쉬워지며, 엄격한 검사기와 XHTML 기반 도구 체인의 불만도 피할 수 있습니다.
 
-`form_method_case = "uppercase"`를 지정하면 이 규칙은 대신 대문자를 요구하고, `"preserve"`에서는 보고하지 않습니다. `--reformat`이 method를 대신 바꿔 줍니다.
+`--reformat`이 method를 대신 바꿔 줍니다. `form_method_case = "uppercase"`를 지정하면 이 규칙은 대신 대문자를 요구하고, `"preserve"`에서는 보고하지 않습니다.
 
 잘못된 예:
 

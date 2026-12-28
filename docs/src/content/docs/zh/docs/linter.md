@@ -753,7 +753,7 @@ text/javascript 和 text/css 分别是 `<script>` 和 `<style>` 在 HTML5 中的
 
 HTML 规范将表单 method 关键字定义为小写（get、post）；浏览器只是通过不区分大小写的回退匹配来接受大写形式。保持规范的小写形式可以让模板保持一致、便于 grep，并避免严格的验证器和基于 XHTML 的工具链报错。
 
-设置 `form_method_case = "uppercase"` 时，此规则会改为要求大写；设为 `"preserve"` 时不会报告。`--reformat` 会自动改写 method。
+`--reformat` 会自动改写 method。设置 `form_method_case = "uppercase"` 时，此规则会改为要求大写；设为 `"preserve"` 时不会报告。
 
 错误示例：
 

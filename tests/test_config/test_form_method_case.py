@@ -29,6 +29,21 @@ _UPPERCASE_MESSAGE = "Consider using uppercase form method values."
             '<form data-method="post" method="{{ m }}">',
             id="other values are left alone",
         ),
+        pytest.param(
+            "uppercase",
+            '<form {% if a %}method="get"{% else %}method="post"{% endif %}>',
+            '<form {% if a %}method="GET"{% else %}method="POST"{% endif %}>',
+            id="a method in each branch",
+        ),
+        pytest.param(
+            "uppercase",
+            '<form @method="post" method="get">',
+            '<form @method="post" method="GET">',
+            id="a binding is no method",
+        ),
+        pytest.param(
+            "uppercase", '<form method="po\u017ft">', '<form method="po\u017ft">', id="long s"
+        ),
         pytest.param("preserve", '<form method="Post">', '<form method="Post">', id="preserve"),
     ],
 )
@@ -66,3 +81,18 @@ def _messages(case: str, source: str) -> list[str]:
 )
 def test_linter(case: str, method: str, expected: list[str]) -> None:
     assert _messages(case, f'<form method="{method}"></form>\n') == expected
+    assert _messages(case, f"<form method={method}></form>\n") == expected
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '<form-x method="post"></form-x>\n',
+        '<form @method="post"></form>\n',
+        '<form method="POST"><p method="post"></p></form>\n',
+        '<form method="POST" title=\'method="post"\'></form>\n',
+        '{# djlint:off H029 #}<form method="post"></form>{# djlint:on #}\n',
+    ],
+)
+def test_linter_reports_only_what_the_formatter_fixes(source: str) -> None:
+    assert not _messages("uppercase", source)

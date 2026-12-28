@@ -753,7 +753,7 @@ Yapın:
 
 HTML belirtimi form method anahtar sözcüklerini küçük harfle tanımlar (get, post); tarayıcılar büyük harfli biçimleri yalnızca büyük/küçük harfe duyarsız bir geri dönüş eşleştirmesiyle kabul eder. Standart küçük harfli biçimi korumak şablonları tutarlı ve grep ile aranabilir tutar, katı doğrulayıcıların ve XHTML tabanlı araç zincirlerinin şikâyetlerinden de kaçınır.
 
-`form_method_case = "uppercase"` ile kural bunun yerine büyük harf ister, `"preserve"` ile ise bildirilmez. `--reformat` method değerini sizin yerinize yeniden yazar.
+`--reformat` method değerini sizin yerinize yeniden yazar. `form_method_case = "uppercase"` ile kural bunun yerine büyük harf ister, `"preserve"` ile ise bildirilmez.
 
 Yapmayın:
 

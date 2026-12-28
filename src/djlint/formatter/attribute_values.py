@@ -59,10 +59,11 @@ _STYLESHEET_REL: Final = rf"""
           |stylesheet(?=\s|/?>)))
 """
 # An attribute of its own starts after whitespace that renders, or after a
-# statement tag written there, as in `{% if a %}method="post"`. Anything else
-# makes it part of a longer name, as `@method` or `data-{% endif %}method`.
+# statement tag that follows whitespace or a quoted value, as the second one of
+# `method="get"{% else %}method="post"`. Anything else makes it part of a longer
+# name, as `@method` or `data-{% endif %}method`.
 _ATTRIBUTE_START: Final = rf"""
-    (?:(?<=\s)|(?<=\s\{{%[^{{}}]*[^-{{}}]%\}}))(?<!{_TRIMMED_AFTER})
+    (?:(?<=\s)|(?<=[\s"']\{{%[^{{}}]*[^-{{}}]%\}}))(?<!{_TRIMMED_AFTER})
 """
 
 
@@ -91,16 +92,26 @@ _DEFAULT_TYPE_PATTERN: Final = compile_pattern(
     RE_FLAGS_ISX,
 )
 
-_FORM_METHOD_PATTERN: Final = compile_pattern(
+# A tag may hold several, as in `{% if a %}method="get"{% else %}method="post"`,
+# so the search goes on in the tag from where the last match ended. Only ascii
+# letters count: a long s is no s to a browser, but its uppercase is.
+FORM_METHOD_PATTERN: Final = compile_pattern(
     rf"""
-    (<form(?![-.:\w])(?>{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*?
+    ((?:<form(?![-.:\w])|\G(?!\A))(?>{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*?
      {_ATTRIBUTE_START}method\s*=\s*(["'])?)
-    ([a-z]+)
+    ((?-i:[a-zA-Z]+))
     ((?(2)\2|(?=\s|/?>)))
     (?!{_TRIMS_BEFORE})
     """,
     RE_FLAGS_IX,
 )
+
+
+def cased_form_method(method: str, config: Config) -> str:
+    """The method of a form in the case `form_method_case` asks for."""
+    if config.form_method_case == "preserve":
+        return method
+    return method.upper() if config.form_method_case == "uppercase" else method.lower()
 
 
 def format_attribute_values(html: str, config: Config) -> str:
@@ -135,9 +146,7 @@ def format_attribute_values(html: str, config: Config) -> str:
     def recase_method(match: re.Match[str]) -> str:
         if is_left_alone(match):
             return match.group()
-        method = match.group(3)
-        method = method.upper() if config.form_method_case == "uppercase" else method.lower()
-        return f"{match.group(1)}{method}{match.group(4)}"
+        return f"{match.group(1)}{cased_form_method(match.group(3), config)}{match.group(4)}"
 
     # A match runs from the tag's start, so a second default type in the
     # same tag, dropped once the first has gone, is found on the next scan.
@@ -146,6 +155,4 @@ def format_attribute_values(html: str, config: Config) -> str:
         html = _DEFAULT_TYPE_PATTERN.sub(drop_default_type, html)
         if not dropped:
             break
-    if config.form_method_case == "preserve":
-        return html
-    return _FORM_METHOD_PATTERN.sub(recase_method, html)
+    return FORM_METHOD_PATTERN.sub(recase_method, html)

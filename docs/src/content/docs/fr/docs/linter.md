@@ -753,7 +753,7 @@ Ne s'applique pas au profil django : les balises de template de Django ne prenn
 
 La spécification HTML définit les mots-clés de méthode de formulaire en minuscules (get, post) ; les navigateurs n'acceptent les variantes en majuscules que par une correspondance de repli insensible à la casse. Conserver la forme canonique en minuscules rend les templates cohérents et faciles à rechercher avec grep, et évite les plaintes des validateurs stricts et des chaînes d'outils basées sur XHTML.
 
-Avec `form_method_case = "uppercase"`, la règle demande au contraire des majuscules, et avec `"preserve"` elle n'est pas signalée. `--reformat` réécrit la méthode pour vous.
+`--reformat` réécrit la méthode pour vous. Avec `form_method_case = "uppercase"`, la règle demande au contraire des majuscules, et avec `"preserve"` elle n'est pas signalée.
 
 À éviter :
 
