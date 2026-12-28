@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter no longer adds a blank line to a script or a style on every run. It did so when text and a template tag come before the opening tag and code follows it on the same line, as in `{% block js %}{{ block.super }}<script>f();` with `g();</script>{% endblock %}` on the next line, so `--check` never passed.
+- With `format_js` or `format_css`, a script or a style on one line in a template block, such as `{% block js %}<script>let a=1;</script>{% endblock %}`, is laid out in one run. Before, the block tags got their own lines only in a second run, so `--check` failed right after `--reformat`.
+
 ## [1.54.22] - 2026-12-28
 
 ### Bug fixes

@@ -81,6 +81,10 @@ templates = [
     ),
     pytest.param("<script>-</script>v\n", id="text right after a script element"),
     pytest.param(
+        "{% block js %}{{ block.super }}<script>f();\ng();</script>{% endblock %}\n",
+        id="script closed on its last line in a template block",
+    ),
+    pytest.param(
         '<div><p>a</p><script>var a = "{% x %}"</script><p>b</p></div>\n',
         id="template delimiters inside javascript",
     ),

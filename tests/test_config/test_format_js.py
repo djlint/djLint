@@ -309,6 +309,26 @@ test_data = [
         ({"format_js": True}),
         id="a comment opener in an attribute value opens no comment",
     ),
+    pytest.param(
+        ("<div>{% block js %}<script>let a=1;</script>{% endblock %}</div>"),
+        (
+            "<div>\n"
+            "    {% block js %}\n"
+            "        <script>\n"
+            "            let a = 1;\n"
+            "        </script>\n"
+            "    {% endblock %}\n"
+            "</div>\n"
+        ),
+        ({"format_js": True}),
+        id="a template block around a one-line script gets lines of its own",
+    ),
+    pytest.param(
+        ("{% block js %}{{ block.super }}<script>let a=1;</script>{% endblock %}"),
+        ("{% block js %}{{ block.super }}<script>\n    let a = 1;\n</script>\n{% endblock %}\n"),
+        ({"format_js": True}),
+        id="a one-line script after an expression",
+    ),
 ]
 
 
