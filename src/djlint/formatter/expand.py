@@ -38,7 +38,7 @@ from djlint.helpers import (
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
     from typing import Final
 
     from djlint.formatter.tokenizer import TagToken
@@ -206,6 +206,28 @@ def _sub_tags(pattern: str, repl: Callable[[re.Match[str]], str], html: str) -> 
     return substituted[: len(substituted) - len(tail)] + tail
 
 
+def _without_html_tags(value: str, tokens: Iterable[TagToken]) -> str:
+    output: list[str] = []
+    previous_end = 0
+    for token in tokens:
+        output.append(value[previous_end : token.start])
+        previous_end = token.end
+    output.append(value[previous_end:])
+    return "".join(output)
+
+
+def has_rendered_text(value: str) -> bool:
+    """Whether anything is left of the value without its html and template tags.
+
+    A line with a template tag and such text is left as written.
+    """
+    value = _COMMENT_TEMPLATE_BLOCK_PATTERN.sub("", value)
+    value = _TRIMMED_TRANSLATION_BLOCK_PATTERN.sub("", value)
+    value = _without_html_tags(value, tokenize_tags(value))
+    value = _NON_RENDERING_TEMPLATE_TAG_PATTERN.sub("", value)
+    return bool(value.strip(COLLAPSIBLE_WHITESPACE))
+
+
 def expand_html(html: str, config: Config) -> str:
     """Split single line html into many lines based on tags."""
 
@@ -224,27 +246,11 @@ def expand_html(html: str, config: Config) -> str:
             for name, tokens in grouped.items()
         }
 
-    def without_html_tags(value: str) -> str:
-        output: list[str] = []
-        previous_end = 0
-        for token in html_tokens(value):
-            output.append(value[previous_end : token.start])
-            previous_end = token.end
-        output.append(value[previous_end:])
-        return "".join(output)
-
     marker_prefix = "__DJLINT_WS_LINE_"
     while marker_prefix in html:
         marker_prefix = f"_{marker_prefix}"
 
     protected_lines: list[str] = []
-
-    def has_rendered_text(value: str) -> bool:
-        value = _COMMENT_TEMPLATE_BLOCK_PATTERN.sub("", value)
-        value = _TRIMMED_TRANSLATION_BLOCK_PATTERN.sub("", value)
-        value = without_html_tags(value)
-        value = _NON_RENDERING_TEMPLATE_TAG_PATTERN.sub("", value)
-        return bool(value.strip(COLLAPSIBLE_WHITESPACE))
 
     def has_template_block_tag(line: str) -> bool:
         return ("{%" in line and "%}" in line) or ("{{#" in line and "}}" in line)
@@ -381,7 +387,7 @@ def expand_html(html: str, config: Config) -> str:
         if tag_name in body_tags:
             return False
 
-        if not without_html_tags(body).strip(COLLAPSIBLE_WHITESPACE):
+        if not _without_html_tags(body, html_tokens(body)).strip(COLLAPSIBLE_WHITESPACE):
             return False
 
         for body_tag in body_tags:
@@ -422,7 +428,7 @@ def expand_html(html: str, config: Config) -> str:
                 return False
             body = line[match_end : close_match.start()]
 
-        body_without_html = without_html_tags(body)
+        body_without_html = _without_html_tags(body, html_tokens(body))
         if _BODY_TEMPLATE_TAG_PATTERN.search(body_without_html):
             return False
 

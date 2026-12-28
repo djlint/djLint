@@ -15,6 +15,7 @@ import regex as re
 
 from djlint.const import COLLAPSIBLE_WHITESPACE, HTML_INLINE_ELEMENTS, TAG_ATTRIBUTES
 from djlint.formatter.attributes import format_attributes
+from djlint.formatter.expand import has_rendered_text
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
     RE_FLAGS_IMS,
@@ -522,10 +523,11 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
 
     func = partial(condense_html_line, config, html)
 
-    html = compile_pattern(
+    html_line_pattern = compile_pattern(
         rf"(<({config.optional_single_line_html_tags})\b{TAG_ATTRIBUTES}>)\s*+([^<\n]*?)\s*+(</(\2)>)",
         RE_FLAGS_IMSX,
-    ).sub(func, html)
+    )
+    html = html_line_pattern.sub(func, html)
 
     authored_bodies = _authored_bodies(authored_html, html, config)
 
@@ -569,7 +571,25 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         return condense_line(config, html, match, inline=True, template=True, edges=edges)
 
     func = partial(condense_template_line, config, html)
-    return compile_pattern(
+    condensed = compile_pattern(
         rf"((?:\s|^){{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}})\s*+([^%\n]*?)\s*+({{%[-+]?[ ]++end(\2)[ ]*?%}})",
         RE_FLAGS_IMX,
     ).sub(func, html)
+    if condensed == html:
+        return html
+
+    def condense_html_around_template_line(match: re.Match[str]) -> str:
+        """Join an element to the template block that was just put on one line.
+
+        Only where the line of the block has rendered text too, in the element
+        or right after it, as in "{% endif %}</p>text". Expanding leaves such a
+        line as written, so the element fits a line now. Any other element has
+        its closing tag on a line of its own and stays spread.
+        """
+        if "\n" in match.string[match.end(3) : match.start(4)] and not has_rendered_text(
+            match.group(3)
+        ):
+            return match.group()
+        return condense_html_line(config, condensed, match)
+
+    return html_line_pattern.sub(condense_html_around_template_line, condensed)

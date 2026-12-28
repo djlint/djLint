@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- A short element with text and an empty template block is put on one line in the first run. Before, `<p>{% if a %}` and `{% endif %}</p>text` on two lines needed a second run, so `--check` failed right after `--reformat`.
+
 ## [1.54.21] - 2026-12-28
 
 ### Bug fixes
