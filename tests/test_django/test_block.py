@@ -39,6 +39,11 @@ test_data = [
         ),
         id="named_block_with_inline_html",
     ),
+    pytest.param(
+        ("<p>{% block content %}\n{% endblock %}</p>a"),
+        ("<p>{% block content %}{% endblock %}</p>a\n"),
+        id="empty_block_in_element_fits_in_one_run",
+    ),
 ]
 
 
