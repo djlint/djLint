@@ -93,8 +93,8 @@ def format_blocks(
     beautify: Callable[[str, dict[str, Any]], str],
     beautifier_config: Mapping[str, Any],
     holds_code: Callable[[str, str], bool] = lambda _opening_tag, _source: True,
-) -> str:
-    """Beautify the contents of every block the pattern matches.
+) -> tuple[str, bool]:
+    """Beautify the contents of every block, and tell if one amid a line was spread over several.
 
     `holds_code` says from the opening tag and the contents whether the
     beautifier can read them.
@@ -104,8 +104,10 @@ def format_blocks(
     in `new RegExp("<style(.*?)>")`, or a `<script>` in a comment starts no
     block.
     """
+    spread = False
 
     def format_block(match: re.Match[str]) -> str:
+        nonlocal spread
         leading, opening_tag, source = (html[slice(*match.span(group))] for group in (1, 2, 3))
 
         if (
@@ -121,6 +123,10 @@ def format_blocks(
         line_start = html.rfind("\n", 0, match.start(2)) + 1
         before_tag = html[line_start : match.start(2)]
         indent = " " * (len(before_tag) - len(before_tag.lstrip(" ")))
+        if not spread and "\n" not in source:
+            closing_tag_end = html.index(">", match.end()) + 1
+            line_end = html.find("\n", closing_tag_end)
+            spread = bool(before_tag.strip() or html[closing_tag_end:line_end].strip())
         masked, replacements = mask_template_tags(config, source)
         beautified = _beautify_indented(masked, beautify, beautifier_config, indent)
 
@@ -141,4 +147,4 @@ def format_blocks(
         output.extend((html[previous_end : match.start()], format_block(match)))
         previous_end = match.end()
     output.append(html[previous_end:])
-    return "".join(output)
+    return "".join(output), spread
