@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import deque
 from enum import Enum, auto
 from functools import partial
 from typing import TYPE_CHECKING, final
@@ -255,47 +255,37 @@ def _template_block_key(tag: str, contents: str) -> tuple[str, str]:
     return tag.lower(), "".join(contents.split()).replace("'", '"')
 
 
-def _authored_template_blocks(
-    authored_html: str | None, config: Config
-) -> tuple[Counter[tuple[str, str]], dict[tuple[str, str], set[tuple[str, str]]]]:
-    """Count simple template blocks authored across lines, and collect the edges of the others.
+def _authored_bodies(authored_html: str | None, html: str, config: Config) -> dict[int, str]:
+    """The authored body of each simple template block, by where the block starts in html.
 
-    The edges are the whitespace at the start and at the end of a block's
-    body, which expanding may have replaced with line breaks. A blank body
-    is all start. They are keyed by the opening tag too, so that few blocks
-    share a key.
-
-    The condensing pass runs over the expanded html, whose blocks do not
-    line up one for one with the authored ones: expanding splits some lines
-    and joins others, and a block inside an attribute is matched in one and
-    not the other. Key the blocks by tag and contents so each is looked up
-    rather than paired off by position.
+    Expanding replaces the whitespace in a body with line breaks, so whether
+    the author wrote it across lines, or with a space at its edges, shows
+    only in the authored html. Neither expanding nor indenting moves a block
+    past another, so the blocks with the same tag and contents pair off in
+    order.
     """
-    multiline: Counter[tuple[str, str]] = Counter()
-    edges: dict[tuple[str, str], set[tuple[str, str]]] = {}
     if authored_html is None or "{%" not in authored_html:
-        return multiline, edges
+        return {}
 
-    for match in compile_pattern(
+    pattern = compile_pattern(
         rf"""
         {{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}}
         ([^%]*?)
         {{%[-+]?[ ]++end\1[ ]*?%}}
         """,
         RE_FLAGS_IMX,
-    ).finditer(authored_html):
-        body = match.group(2)
-        key = _template_block_key(match.group(1), body)
-        if "\n" in body and body.strip():
-            multiline[key] += 1
-            continue
-        after_start = body.lstrip(COLLAPSIBLE_WHITESPACE)
-        content = after_start.rstrip(COLLAPSIBLE_WHITESPACE)
-        edges.setdefault(_template_block_key(match.group(1), match.group()), set()).add((
-            body[: len(body) - len(after_start)],
-            after_start[len(content) :],
-        ))
-    return multiline, edges
+    )
+    authored: dict[tuple[str, str], deque[str]] = {}
+    for match in pattern.finditer(authored_html):
+        key = _template_block_key(match.group(1), match.group(2))
+        authored.setdefault(key, deque()).append(match.group(2))
+
+    bodies: dict[int, str] = {}
+    for match in pattern.finditer(html):
+        same = authored.get(_template_block_key(match.group(1), match.group(2)))
+        if same:
+            bodies[match.start()] = same.popleft()
+    return bodies
 
 
 def _neighbour_after(text: str, position: int) -> _Neighbour:
@@ -439,7 +429,7 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         both neighbours are outside it.
 
         `edges` is the whitespace authored at the edges of a template block,
-        given where line breaks stand there now.
+        where expanding may have put line breaks.
         """
         leading = trailing = ""
         if match.start(4) > match.end(1):
@@ -537,13 +527,12 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         RE_FLAGS_IMSX,
     ).sub(func, html)
 
-    multiline_blocks, block_edges = _authored_template_blocks(authored_html, config)
+    authored_bodies = _authored_bodies(authored_html, html, config)
 
     def condense_template_line(config: Config, html: str, match: re.Match[str]) -> str:
         """Put a short template block back on one line.
 
-        One block of a kind stays spread for each one the author wrote that
-        way. A template block lays out no box of its own, so its body runs
+        A block the author wrote across lines stays spread. A template block lays out no box of its own, so its body runs
         on with the text either side and whitespace at its edges renders.
 
         Whitespace alone in a `{% capture %}` is a value, such as the line
@@ -552,9 +541,9 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         if inside_html_attribute(html, match):
             return match.group()
 
-        key = _template_block_key(match.group(2), match.group(3))
-        if multiline_blocks[key]:
-            multiline_blocks[key] -= 1
+        content = match.group(3)
+        body = authored_bodies.get(match.end(1) - len(match.group(1).lstrip()))
+        if body is not None and "\n" in body and body.strip():
             return match.group()
 
         runs = (
@@ -563,12 +552,18 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         )
         edges = None
         # Other whitespace, such as a no-break space, is content in the edges.
-        if "\n" in runs and not runs.strip(COLLAPSIBLE_WHITESPACE):
-            authored = block_edges.get(_template_block_key(match.group(2), match.group()), ())
-            if len(authored) == 1:
-                (edges,) = authored
+        if body is not None and not runs.strip(COLLAPSIBLE_WHITESPACE):
+            after_start = body.lstrip(COLLAPSIBLE_WHITESPACE)
+            edges = (
+                body[: len(body) - len(after_start)],
+                after_start[len(after_start.rstrip(COLLAPSIBLE_WHITESPACE)) :],
+            )
 
-        if key == ("capture", "") and runs and not inside_ignored_block(config, html, match):
+        if (
+            match.group(2).lower() == "capture"
+            and not content
+            and not inside_ignored_block(config, html, match)
+        ):
             return match.group(1) + (edges[0] if edges else runs) + match.group(4)
 
         return condense_line(config, html, match, inline=True, template=True, edges=edges)

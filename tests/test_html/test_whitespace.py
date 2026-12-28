@@ -608,7 +608,8 @@ def test_template_block_edge_whitespace_the_neighbour_renders_is_dropped() -> No
         pytest.param(
             '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
             '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
-            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n' * 2,
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
             id="the same loop written in two ways",
         ),
         pytest.param(
@@ -679,8 +680,10 @@ def test_space_between_two_runs_of_a_loop_is_kept(source: str, expected: str) ->
             id="empty capture",
         ),
         pytest.param(
-            "{% capture indent %}  {% endcapture %}\n",
-            "{% capture indent %}  {% endcapture %}\n",
+            "{% capture a %}{% endcapture %}\nx{% capture a %} {% endcapture %}\n"
+            "{% capture a %}  {% endcapture %}\n",
+            "{% capture a %}{% endcapture %}\nx{% capture a %} {% endcapture %}\n"
+            "{% capture a %}  {% endcapture %}\n",
             "liquid",
             id="capture of spaces",
         ),
