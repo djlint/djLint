@@ -15,6 +15,7 @@ import regex as re
 
 from djlint.const import COLLAPSIBLE_WHITESPACE, HTML_INLINE_ELEMENTS, TAG_ATTRIBUTES
 from djlint.formatter.attributes import format_attributes
+from djlint.formatter.expand import has_rendered_text
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
     RE_FLAGS_IMS,
@@ -575,7 +576,20 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         RE_FLAGS_IMX,
     ).sub(func, html)
     if condensed == html:
-        return condensed
-    # A template block just joined into one line can let the element around it
-    # fit a line too; the next run would otherwise join it.
-    return html_line_pattern.sub(partial(condense_html_line, config, condensed), condensed)
+        return html
+
+    def condense_html_around_template_line(match: re.Match[str]) -> str:
+        """Join an element to the template block that was just put on one line.
+
+        Only where the line of the block has rendered text too, in the element
+        or right after it, as in "{% endif %}</p>text". Expanding leaves such a
+        line as written, so the element fits a line now. Any other element has
+        its closing tag on a line of its own and stays spread.
+        """
+        if "\n" in match.string[match.end(3) : match.start(4)] and not has_rendered_text(
+            match.group(3)
+        ):
+            return match.group()
+        return condense_html_line(config, condensed, match)
+
+    return html_line_pattern.sub(condense_html_around_template_line, condensed)

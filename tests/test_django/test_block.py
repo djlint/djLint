@@ -44,6 +44,21 @@ test_data = [
         ("<p>{% block content %}{% endblock %}</p>a\n"),
         id="empty_block_in_element_fits_in_one_run",
     ),
+    pytest.param(
+        ("<p>Hello {% if a %}\n{% endif %}\n</p>"),
+        ("<p>Hello {% if a %}{% endif %}</p>\n"),
+        id="empty_block_after_text_in_element_fits_in_one_run",
+    ),
+    pytest.param(
+        ("<div>{% block content %}\n{% endblock %}</div>"),
+        ("<div>\n    {% block content %}{% endblock %}\n</div>\n"),
+        id="empty_block_alone_in_element_stays_spread",
+    ),
+    pytest.param(
+        ("<p>{% comment %}x{% endcomment %}\n{% if a %}\n{% endif %}\n</p>"),
+        ("<p>\n    {% comment %}x{% endcomment %}\n    {% if a %}{% endif %}\n</p>\n"),
+        id="empty_block_beside_a_comment_stays_spread",
+    ),
 ]
 
 
@@ -53,6 +68,7 @@ def test_base(source: str, expected: str, django_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+    assert formatter(django_config, output) == output
 
 
 def test_named_block_with_text_ignores_multiline_tag_break() -> None:
