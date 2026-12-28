@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter keeps the space between a `{` and the end tag of a short template block. Before, `{% if open %}{ {% endif %}` became `{% if open %}{{% endif %}`, where the `{{` opens a variable, so Jinja failed with a syntax error.
+
 ## [1.54.22] - 2026-12-28
 
 ### Bug fixes

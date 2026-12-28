@@ -462,6 +462,9 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
             if content:
                 leading = _rendered_whitespace(leading_run, before, _neighbour(content[0]))
                 trailing = _rendered_whitespace(trailing_run, _neighbour(content[-1]), after)
+                # Joined to the end tag, a brace opens a variable: "{{% endif %}".
+                if template and trailing_run and content.endswith("{"):
+                    trailing = trailing or " "
             else:
                 leading = _rendered_whitespace(leading_run, before, after)
 
