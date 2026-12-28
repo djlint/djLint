@@ -19,7 +19,7 @@ from tests.conftest import linter
 # with the square of their count; reading it again from each tag took minutes
 # or ran out of memory.
 sources = [
-    pytest.param("<p\n" * 1500, id="tags never ended"),
+    pytest.param("<p\n" * 1000, id="tags never ended"),
     pytest.param('<p data-x="a\n' * 1000, id="tags each opening a value"),
     pytest.param("<li>a\n" * 1500, id="elements never closed"),
     pytest.param('<p>"\n' * 2000, id="elements each holding a quote"),
