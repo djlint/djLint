@@ -8,6 +8,7 @@
 
 ### Bug fixes
 
+- An element that holds only an empty template block fits on one line in the first run. Before, `<p>{% if a %}` and `{% endif %}</p>a` on two lines needed a second run, so `--check` failed right after `--reformat`.
 - A template tag written without spaces, such as `{%endif%}`, gets its own line in the first run, as `{% endif %}` does. Before, a second run moved it there, so `--check` failed right after `--reformat`.
 - The formatter keeps the space between two runs of a loop. Before, `{% for t in tags %}{{ t }} {% endfor %}` on a line of its own became `{% for t in tags %}{{ t }}{% endfor %}`, so the page showed `redgreen` instead of `red green`. It also keeps the spaces at the edges of a `{% block %}`, or a space that is all the block holds, because its neighbours are in the parent template. Before, `{% block title %} | About{% endblock %}` became `{% block title %}| About{% endblock %}`.
 - A space after a tag that strips the whitespace before it is kept. Before, `{%- if title %} ({{ title }}){% endif %}` below `{{ name }}` lost its space, so the page showed `Ann(CEO)` instead of `Ann (CEO)`.

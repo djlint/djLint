@@ -522,10 +522,11 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
 
     func = partial(condense_html_line, config, html)
 
-    html = compile_pattern(
+    html_line_pattern = compile_pattern(
         rf"(<({config.optional_single_line_html_tags})\b{TAG_ATTRIBUTES}>)\s*+([^<\n]*?)\s*+(</(\2)>)",
         RE_FLAGS_IMSX,
-    ).sub(func, html)
+    )
+    html = html_line_pattern.sub(func, html)
 
     authored_bodies = _authored_bodies(authored_html, html, config)
 
@@ -569,7 +570,12 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         return condense_line(config, html, match, inline=True, template=True, edges=edges)
 
     func = partial(condense_template_line, config, html)
-    return compile_pattern(
+    condensed = compile_pattern(
         rf"((?:\s|^){{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}})\s*+([^%\n]*?)\s*+({{%[-+]?[ ]++end(\2)[ ]*?%}})",
         RE_FLAGS_IMX,
     ).sub(func, html)
+    if condensed == html:
+        return condensed
+    # A template block just joined into one line can let the element around it
+    # fit a line too; the next run would otherwise join it.
+    return html_line_pattern.sub(partial(condense_html_line, config, condensed), condensed)
