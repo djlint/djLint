@@ -289,6 +289,11 @@ test_data = [
         ),
         id="a tag written inside a template tag is left alone",
     ),
+    pytest.param(
+        "<p title='<form method=\"POST\">'></p>\n<p title='<script type=\"text/javascript\">'></p>\n",
+        "<p title='<form method=\"POST\">'></p>\n<p title='<script type=\"text/javascript\">'></p>\n",
+        id="a tag written in an attribute value is left alone",
+    ),
 ]
 
 

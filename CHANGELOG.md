@@ -7,7 +7,7 @@
 ### Feature
 
 - `form_method_case` chooses how the `method` of a form is written: `lowercase`, the default, `uppercase`, or `preserve` to leave it as it is. `H029` asks for the same case, and is not reported with `preserve`. The formatter used to lowercase `method="POST"` with no way to turn that off.
-- `H029` reports exactly the methods the formatter rewrites. It now also finds one without quotes, as in `<form method=POST>`, and no longer reports `<form-x method="POST">` or `<form @method="POST">`, which are something else.
+- `H029` finds a method the way the formatter does. It now also finds one without quotes, as in `<form method=POST>`, and no longer reports `<form-x method="POST">` or `<form @method="POST">`, which are something else.
 
 ### Bug fixes
 
@@ -15,6 +15,7 @@
 - The formatter no longer adds a blank line to a script or a style on every run. It did so when text and a template tag come before the opening tag and code follows it on the same line, as in `{% block js %}{{ block.super }}<script>f();` with `g();</script>{% endblock %}` on the next line, so `--check` never passed.
 - With `format_js` or `format_css`, a script or a style on one line in a template block, such as `{% block js %}<script>let a=1;</script>{% endblock %}`, is laid out in one run. Before, the block tags got their own lines only in a second run, so `--check` failed right after `--reformat`.
 - The formatter lowercases each `method` of a form written in branches, as in `<form {% if a %}method="GET"{% else %}method="POST"{% endif %}>`. Before, it changed only the first.
+- The formatter leaves a tag written in an attribute value alone. Before, `<p title='<form method="POST">'>` became `<p title='<form method="post">'>`, and a `type="text/javascript"` was dropped there, so the page showed another text.
 
 ## [1.54.22] - 2026-12-28
 

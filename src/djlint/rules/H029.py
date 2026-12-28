@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from djlint.formatter.attribute_values import FORM_METHOD_PATTERN, cased_form_method
 from djlint.helpers import (
-    inside_html_attribute,
+    enclosing_attribute_quote,
     inside_ignored_linter_block,
     inside_ignored_rule,
     inside_template_block,
@@ -44,9 +44,9 @@ def run(
             "message": message,
         }
         for match in FORM_METHOD_PATTERN.finditer(html)
-        if match.group(3) != cased_form_method(match.group(3), config)
+        if match.group(4) != cased_form_method(match.group(4), config)
         and not (
-            inside_html_attribute(html, match)
+            enclosing_attribute_quote(html, match.end(1)) is not None
             or overlaps_ignored_block(config, html, match)
             or inside_template_block(config, html, match)
             or inside_ignored_rule(config, html, match, rule["name"])

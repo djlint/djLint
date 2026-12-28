@@ -84,6 +84,12 @@ def test_linter(case: str, method: str, expected: list[str]) -> None:
     assert _messages(case, f"<form method={method}></form>\n") == expected
 
 
+def test_linter_reports_the_method_of_a_later_branch() -> None:
+    source = '<form {% if a %}method="get"{% else %}method="POST"{% endif %}></form>\n'
+    assert _messages("lowercase", source) == [_LOWERCASE_MESSAGE]
+    assert _messages("uppercase", source) == [_UPPERCASE_MESSAGE]
+
+
 @pytest.mark.parametrize(
     "source",
     [
@@ -91,6 +97,7 @@ def test_linter(case: str, method: str, expected: list[str]) -> None:
         '<form @method="post"></form>\n',
         '<form method="POST"><p method="post"></p></form>\n',
         '<form method="POST" title=\'method="post"\'></form>\n',
+        "<p title=\"<form method='post'>\"></p>\n",
         '{# djlint:off H029 #}<form method="post"></form>{# djlint:on #}\n',
     ],
 )

@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from djlint.const import QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
-from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, inside_template_block, overlaps_ignored_block
+from djlint.helpers import (
+    RE_FLAGS_ISX,
+    RE_FLAGS_IX,
+    enclosing_attribute_quote,
+    inside_template_block,
+    overlaps_ignored_block,
+)
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -98,9 +104,9 @@ _DEFAULT_TYPE_PATTERN: Final = compile_pattern(
 FORM_METHOD_PATTERN: Final = compile_pattern(
     rf"""
     ((?:<form(?![-.:\w])|\G(?!\A))(?>{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*?
-     {_ATTRIBUTE_START}method\s*=\s*(["'])?)
+     {_ATTRIBUTE_START})(method\s*=\s*(["'])?)
     ((?-i:[a-zA-Z]+))
-    ((?(2)\2|(?=\s|/?>)))
+    ((?(3)\3|(?=\s|/?>)))
     (?!{_TRIMS_BEFORE})
     """,
     RE_FLAGS_IX,
@@ -126,12 +132,15 @@ def format_attribute_values(html: str, config: Config) -> str:
     whose attributes can be rewritten, while the same text written inside
     a `<pre>` is content and is left alone. So is a tag written inside a
     template tag, as in `{% set s = '<form method="POST">' %}`, which
-    is a string the template holds rather than an element of the page.
+    is a string the template holds rather than an element of the page, and
+    one written in an attribute value, as in `title='<form method="POST">'`.
     """
 
     def is_left_alone(match: re.Match[str]) -> bool:
-        return overlaps_ignored_block(config, html, match) or inside_template_block(
-            config, html, match
+        return (
+            overlaps_ignored_block(config, html, match)
+            or inside_template_block(config, html, match)
+            or enclosing_attribute_quote(html, match.end(1)) is not None
         )
 
     dropped = 0
@@ -146,7 +155,8 @@ def format_attribute_values(html: str, config: Config) -> str:
     def recase_method(match: re.Match[str]) -> str:
         if is_left_alone(match):
             return match.group()
-        return f"{match.group(1)}{cased_form_method(match.group(3), config)}{match.group(4)}"
+        before, name, _, method, after = match.groups()
+        return f"{before}{name}{cased_form_method(method, config)}{after}"
 
     # A match runs from the tag's start, so a second default type in the
     # same tag, dropped once the first has gone, is found on the next scan.
