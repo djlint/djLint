@@ -595,6 +595,27 @@ def test_template_block_edge_whitespace_the_neighbour_renders_is_dropped() -> No
             "{% for t in tags %}<br>{% endfor %}\n",
             id="none",
         ),
+        pytest.param(
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n',
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n',
+            id="after a tag that gets its own line",
+        ),
+        pytest.param(
+            '{{ a -}}\n{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            '{{ a -}}\n{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            id="none around a tag that gets its own line",
+        ),
+        pytest.param(
+            '{% for i in images %}<img src="{{ i }}"> {% endfor %}\n'
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n',
+            '{% for i in images %}<img src="{{ i }}">{% endfor %}\n' * 2,
+            id="the same loop written in two ways",
+        ),
+        pytest.param(
+            "{% for t in tags %} {% endfor %}\n",
+            "{% for t in tags %}{% endfor %}\n",
+            id="blank body",
+        ),
     ],
 )
 def test_space_between_two_runs_of_a_loop_is_kept(source: str, expected: str) -> None:
@@ -628,10 +649,52 @@ def test_space_between_two_runs_of_a_loop_is_kept(source: str, expected: str) ->
             id="block with none",
         ),
         pytest.param(
+            "{% block separator %} {% endblock %}\n",
+            "{% block separator %} {% endblock %}\n",
+            "django",
+            id="block with a blank body",
+        ),
+        pytest.param(
+            "{% block content %}\n{% endblock %}\n",
+            "{% block content %}{% endblock %}\n",
+            "django",
+            id="block with a line break",
+        ),
+        pytest.param(
+            "{% block name %} <img> {% endblock %}\n",
+            "{% block name %} <img> {% endblock %}\n",
+            "django",
+            id="block with a tag that gets its own line",
+        ),
+        pytest.param(
             "{% capture name %} b {% endcapture %}\n",
             "{% capture name %} b {% endcapture %}\n",
             "liquid",
             id="capture",
+        ),
+        pytest.param(
+            "{% capture name %}{% endcapture %}\n",
+            "{% capture name %}{% endcapture %}\n",
+            "liquid",
+            id="empty capture",
+        ),
+        pytest.param(
+            "{% capture indent %}  {% endcapture %}\n",
+            "{% capture indent %}  {% endcapture %}\n",
+            "liquid",
+            id="capture of spaces",
+        ),
+        pytest.param(
+            "{% if a %}\n{% capture newline %}\n{% endcapture %}\n{% endif %}\n",
+            "{% if a %}\n    {% capture newline %}\n{% endcapture %}\n{% endif %}\n",
+            "liquid",
+            id="capture of a line break",
+        ),
+        pytest.param(
+            "{% capture name %}\n\u00a0\n{% endcapture %}\n",
+            "{% capture name %}\n\u00a0\n{% endcapture %}\n",
+            "liquid",
+            id="capture of a no-break space",
         ),
         pytest.param(
             "{% component card() %} b {% endcomponent %}\n",
