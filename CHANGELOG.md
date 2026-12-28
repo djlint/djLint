@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-29
+
 ### Feature
 
 - `form_method_case` chooses how the `method` of a form is written: `lowercase`, the default, `uppercase`, or `preserve` to leave it as it is. `H029` asks for the same case, and is not reported with `preserve`. The formatter used to lowercase `method="POST"` with no way to turn that off.
