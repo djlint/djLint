@@ -1050,7 +1050,7 @@ _BREAK_BEFORE: Final = r"(?<!\n[ \t]*?)"
 
 _PROFILE_ONLY_BLOCKS: Final[dict[str, str]] = {
     "tera": "component",
-    "liquid": "case,capture,tablerow,form,paginate,highlight",
+    "liquid": "case,capture,tablerow,form,paginate",
 }
 
 # Whatever its helper is named, a tag that starts with "{{#" or "{{^" has to be
@@ -1508,6 +1508,17 @@ _IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
 _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
     _LINT_IGNORED_INLINE_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IX
 )
+# The code in Liquid's highlight block is shown as written. Only the liquid
+# profile looks for one: Haystack's tag of that name has no end tag. By then the
+# code is behind the marker of mask_highlighted_code() for the formatter, and
+# blank for the linter.
+_HIGHLIGHT_OPENING: Final = r"{%[-+]?[ ]*highlight\b(?:(?!%}|{%).)*+%}"
+_HIGHLIGHT_CLOSING: Final = r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}"
+_HIGHLIGHT_BLOCK_KIND: Final = _ignored_block_kind(
+    rf"{_HIGHLIGHT_OPENING}(?=_++DJLINT_HIGHLIGHTED_CODE_)", _HIGHLIGHT_CLOSING
+)
+_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_BLOCK_KIND.opening.pattern}.*?{_HIGHLIGHT_CLOSING}"
+_BLANK_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_OPENING}\s*+{_HIGHLIGHT_CLOSING}"
 _IGNORED_LINTER_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
     {%[-+]?[ ]*(raw|verbatim)\b(?:(?!%}).)*?[-+]?%}.*?{%[-+]?[ ]*end\1[ ]*[-+]?%}
@@ -2333,6 +2344,8 @@ class Config:
         self.ignored_rule_patterns = _IGNORED_RULE_PATTERNS
         self.optional_single_line_html_pattern = _OPTIONAL_SINGLE_LINE_HTML_PATTERN
         self.optional_single_line_template_pattern = _OPTIONAL_SINGLE_LINE_TEMPLATE_PATTERN
+        if self.profile == "liquid":
+            self._ignore_highlight_blocks()
         if self.profile == "mako":
             # The block tags under this profile stand for Mako's control lines,
             # which a block put on one line would join.
@@ -2345,6 +2358,23 @@ class Config:
             self.optional_single_line_template_pattern = compile_pattern(
                 rf"^(?:{self.optional_single_line_template_tags})$", RE_FLAGS_IX
             )
+
+    def _ignore_highlight_blocks(self) -> None:
+        def either(block: str, pattern: re.Pattern[str]) -> re.Pattern[str]:
+            return compile_pattern(f"{block}|{pattern.pattern}", pattern.flags)
+
+        self.ignored_inline_blocks = f"{_HIGHLIGHT_BLOCK}|{self.ignored_inline_blocks}"
+        self.ignored_block_kinds = (_HIGHLIGHT_BLOCK_KIND, *self.ignored_block_kinds)
+        self.ignored_block_opening_pattern = either(
+            _HIGHLIGHT_BLOCK_KIND.opening.pattern, self.ignored_block_opening_pattern
+        )
+        self.ignored_blocks_pattern = either(_HIGHLIGHT_BLOCK, self.ignored_blocks_pattern)
+        self.ignored_inline_blocks_ix_pattern = either(
+            _HIGHLIGHT_BLOCK, self.ignored_inline_blocks_ix_pattern
+        )
+        self.lint_ignored_blocks_pattern = either(
+            _BLANK_HIGHLIGHT_BLOCK, self.lint_ignored_blocks_pattern
+        )
 
     def _editorconfig_for(self, file: Path) -> dict[str, int]:
         folder = file.parent

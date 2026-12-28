@@ -14,6 +14,7 @@ import regex as re
 
 from djlint.formatter.template_strings import hold_strings_for_rules, restore_strings
 from djlint.helpers import (
+    blank_highlighted_code,
     inside_html_attribute,
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -196,7 +197,9 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     file as it is written.
     """
     html = html.removeprefix("\ufeff")
-    html_for_tags, html_for_markup = hold_strings_for_rules(html)
+    html_for_tags, html_for_markup = hold_strings_for_rules(
+        blank_highlighted_code(html) if config.profile == "liquid" else html
+    )
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 

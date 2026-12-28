@@ -18,6 +18,7 @@ from djlint.const import (
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
     TEMPLATE_EXPRESSION_REST,
+    TEMPLATE_TAG_WHOLE,
 )
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.patterns import compile_pattern
@@ -374,6 +375,108 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
     for marker, replacement in replacements:
         html = _restore_unformatted_block(html, marker, replacement)
     return html
+
+
+# Any other tag is stepped over whole, so one written in a string opens nothing,
+# and so is an inline comment, `{% # ... %}`, which ends at the first "%}".
+_LIQUID_TEXT_OPENING_PATTERN: Final = compile_pattern(
+    rf"{{%[-+]?[ ]*(?P<name>raw|comment|highlight)\b(?:(?!%}}|{{%).)*+%}}"
+    rf"|{{%[-+]?\s*\#(?:(?!%}}).)*+%}}|{TEMPLATE_TAG_WHOLE}",
+    RE_FLAGS_ISX,
+)
+_LIQUID_TEXT_CLOSING_PATTERNS: Final = MappingProxyType({
+    name: compile_pattern(rf"{{%[-+]?[ ]*end{name}[ ]*[-+]?%}}", RE_FLAGS_IX)
+    for name in ("raw", "comment", "highlight")
+})
+
+
+def _highlighted_code_spans(html: str) -> list[tuple[int, int]]:
+    """Find the code in Liquid's highlight blocks.
+
+    The first end tag ends a block, whatever is in it, so a highlight tag in a
+    raw block or a comment is text. A name with no end tag left is not looked
+    for again, which keeps a run of unclosed tags linear.
+    """
+    spans: list[tuple[int, int]] = []
+    if "endhighlight" not in html.lower():
+        return spans
+
+    end = html.rfind("%}") + 2
+    unclosed: set[str] = set()
+    position = 0
+    while opening := _LIQUID_TEXT_OPENING_PATTERN.search(html, position, end):
+        position = opening.end()
+        name = (opening.group("name") or "").lower()
+        if not name or name in unclosed:
+            continue
+        closing = _LIQUID_TEXT_CLOSING_PATTERNS[name].search(html, position)
+        if closing is None:
+            unclosed.add(name)
+            continue
+        if name == "highlight":
+            spans.append((position, closing.start()))
+        position = closing.end()
+    return spans
+
+
+def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
+    """Hide the code in Liquid's highlight blocks from the formatter pipeline.
+
+    It can be anything, a `<script>` that is never closed included. The marker
+    has a line break after it if the code has any, and is as long as the code
+    if not, so the block is laid out the same. It is right after the opening
+    tag, which tells the formatter to leave the block alone.
+    """
+    replacements: list[tuple[str, str]] = []
+    spans = _highlighted_code_spans(html)
+    if not spans:
+        return html, replacements
+
+    marker_prefix = "__DJLINT_HIGHLIGHTED_CODE_"
+    while marker_prefix in html:
+        marker_prefix = f"_{marker_prefix}"
+
+    parts: list[str] = []
+    position = 0
+    for start, end in spans:
+        code = html[start:end]
+        marker = f"{marker_prefix}{len(replacements)}__"
+        if "\n" not in code:
+            marker = marker.ljust(len(code), "_")
+        replacements.append((marker, code))
+        parts += html[position:start], marker, "\n" if "\n" in code else ""
+        position = end
+    return "".join((*parts, html[position:])), replacements
+
+
+def blank_highlighted_code(html: str) -> str:
+    """Blank the code in Liquid's highlight blocks, keeping offsets and lines."""
+    parts: list[str] = []
+    position = 0
+    for start, end in _highlighted_code_spans(html):
+        parts += html[position:start], _blank(html[start:end])
+        position = end
+    return "".join((*parts, html[position:]))
+
+
+def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> str | None:
+    """Put the masked code of Liquid's highlight blocks back after formatting.
+
+    The code has its own whitespace at the edges, so what stands around the
+    marker goes: a block in a `<script>` is indented along with it. Returns None
+    if a marker is lost.
+    """
+    parts: list[str] = []
+    position = 0
+    for marker, code in replacements:
+        start = html.find(marker, position)
+        if start < 0:
+            return None
+        before = html[position:start].rstrip()
+        parts += before.lstrip() if parts else before, code
+        position = start + len(marker)
+    rest = html[position:]
+    return "".join((*parts, rest.lstrip() if parts else rest))
 
 
 # A template tag in the opening tag is read whole, so a ">" in one, as in
