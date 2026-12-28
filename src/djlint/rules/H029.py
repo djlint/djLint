@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 
 from djlint.formatter.attribute_values import FORM_METHOD_PATTERN, cased_form_method
 from djlint.helpers import (
-    enclosing_attribute_quote,
     inside_ignored_linter_block,
     inside_ignored_rule,
     inside_template_block,
+    is_text_of_an_attribute,
     overlaps_ignored_block,
 )
 from djlint.lint import get_line
@@ -46,7 +46,7 @@ def run(
         for match in FORM_METHOD_PATTERN.finditer(html)
         if match.group(4) != cased_form_method(match.group(4), config)
         and not (
-            enclosing_attribute_quote(html, match.end(1)) is not None
+            is_text_of_an_attribute(html, match.end(1))
             or overlaps_ignored_block(config, html, match)
             or inside_template_block(config, html, match)
             or inside_ignored_rule(config, html, match, rule["name"])

@@ -84,6 +84,17 @@ def test_linter(case: str, method: str, expected: list[str]) -> None:
     assert _messages(case, f"<form method={method}></form>\n") == expected
 
 
+def test_a_quote_open_in_a_script_hides_no_form() -> None:
+    script = "<script>\n    s = '<a title=\"';\n</script>\n"
+    source = f'{script}<form method="post" class="a">\n</form>\n'
+    expected = f'{script}<form method="POST" class="a">\n</form>\n'
+    output = formatter(config_builder({"form_method_case": "uppercase"}), source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert _messages("uppercase", source) == [_UPPERCASE_MESSAGE]
+
+
 def test_linter_reports_the_method_of_a_later_branch() -> None:
     source = '<form {% if a %}method="get"{% else %}method="POST"{% endif %}></form>\n'
     assert _messages("lowercase", source) == [_LOWERCASE_MESSAGE]

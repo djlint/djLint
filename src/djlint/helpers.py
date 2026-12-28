@@ -646,6 +646,23 @@ def enclosing_attribute_quote(html: str, position: int) -> str | None:
     return None
 
 
+@lru_cache(maxsize=_SPAN_CACHE_SIZE)
+def _markup_value_spans(html: str, /) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        value.span("value")
+        for token in tokenize_markup(html)
+        for value in _QUOTED_VALUE_PATTERN.finditer(html, token.name_end, token.attributes_end)
+    )
+
+
+def is_text_of_an_attribute(html: str, position: int) -> bool:
+    """Whether a quoted attribute value of the page's own markup holds a position.
+
+    A quote left open in a script, as in `'<a title="'`, opens no value here.
+    """
+    return _inside_non_overlapping_span(_markup_value_spans(html), position, position + 1)
+
+
 def ends_inside_html_attribute(html: str, match: SpanMatch) -> bool:
     """Check if the last character of a re.Match is inside an html attribute.
 

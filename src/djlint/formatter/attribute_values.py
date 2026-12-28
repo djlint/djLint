@@ -8,8 +8,8 @@ from djlint.const import QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
 from djlint.helpers import (
     RE_FLAGS_ISX,
     RE_FLAGS_IX,
-    enclosing_attribute_quote,
     inside_template_block,
+    is_text_of_an_attribute,
     overlaps_ignored_block,
 )
 from djlint.patterns import compile_pattern
@@ -140,7 +140,7 @@ def format_attribute_values(html: str, config: Config) -> str:
         return (
             overlaps_ignored_block(config, html, match)
             or inside_template_block(config, html, match)
-            or enclosing_attribute_quote(html, match.end(1)) is not None
+            or is_text_of_an_attribute(html, match.end(1))
         )
 
     dropped = 0
