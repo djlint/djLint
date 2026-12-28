@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.54.22] - 2026-12-28
+
 ### Bug fixes
 
 - `blank_line_after_tag` leaves a tag with text after it on the same line as written, as `blank_line_before_tag` does. Before, `Hi {% if a %}x{% endif %}, bye` with `endif` in the option was split before the comma, which put a space there on the page, and a second run changed it again.
