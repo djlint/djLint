@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 _STYLE_BLOCK_PATTERN: Final = raw_text_block_pattern("style")
 
 
-def format_css(html: str, config: Config) -> str:
-    """Format css inside <style> tags."""
+def format_css(html: str, config: Config) -> tuple[str, bool]:
+    """Format css inside <style> tags, and tell if one amid a line was spread over several."""
     import cssbeautifier  # noqa: PLC0415
 
     return format_blocks(

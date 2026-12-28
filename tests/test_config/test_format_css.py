@@ -218,6 +218,20 @@ test_data = [
         ({"format_css": True, "profile": "jinja"}),
         id="template tags",
     ),
+    pytest.param(
+        ("{% if a %}<style>a{color:red}</style>{% endif %}"),
+        (
+            "{% if a %}\n"
+            "    <style>\n"
+            "        a {\n"
+            "            color: red\n"
+            "        }\n"
+            "    </style>\n"
+            "{% endif %}\n"
+        ),
+        ({"format_css": True}),
+        id="a template block around a one-line style gets lines of its own",
+    ),
 ]
 
 

@@ -315,10 +315,10 @@ def expand_html(html: str, config: Config) -> str:
                 line = lines[index]
                 from_column = max(start - line_starts[index], 0)
                 to_column = min(end - line_starts[index], len(line))
-                if not protected[index] and from_column < to_column:
-                    lines[index] = (
-                        line[:from_column] + protect(line[from_column:to_column]) + line[to_column:]
-                    )
+                held = line[from_column:to_column]
+                # The indentation of the tag that closes the block is no text in front of it.
+                if not protected[index] and held.strip(COLLAPSIBLE_WHITESPACE):
+                    lines[index] = line[:from_column] + protect(held) + line[to_column:]
         html = "\n".join(
             protect(line) if is_protected else line
             for line, is_protected in zip(lines, protected, strict=True)

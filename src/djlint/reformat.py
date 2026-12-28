@@ -56,10 +56,10 @@ def formatter(config: Config, rawcode: str) -> str:
 
 
 def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
-    """Format, and tell if a tag amid a line was spread over several.
+    """Format, and tell if a tag, a script or a style amid a line was spread over several.
 
-    The element around such a tag is laid out before it, as one that fits a
-    line, and gets its own lines only once the tag has several.
+    What is around it is laid out before it, as something that fits a line,
+    and gets its own lines only once it has several.
     """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
@@ -99,12 +99,14 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     if config.format_css:
         from djlint.formatter.css import format_css  # noqa: PLC0415
 
-        beautified_code = format_css(beautified_code, config)
+        beautified_code, spread_css = format_css(beautified_code, config)
+        spread = spread or spread_css
 
     if config.format_js:
         from djlint.formatter.js import format_js  # noqa: PLC0415
 
-        beautified_code = format_js(beautified_code, config)
+        beautified_code, spread_js = format_js(beautified_code, config)
+        spread = spread or spread_js
 
     if config.preserve_class_newlines:
         beautified_code = restore_class_attribute_newlines(beautified_code)

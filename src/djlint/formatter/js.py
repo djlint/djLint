@@ -81,8 +81,8 @@ def _holds_code(config: Config, opening_tag: str, source: str) -> bool:
     return True
 
 
-def format_js(html: str, config: Config) -> str:
-    """Format javascript inside <script> tags."""
+def format_js(html: str, config: Config) -> tuple[str, bool]:
+    """Format javascript inside <script> tags, and tell if one amid a line was spread over several."""
     import jsbeautifier  # noqa: PLC0415
 
     return format_blocks(
