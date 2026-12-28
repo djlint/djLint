@@ -163,8 +163,32 @@ def test_profile_defaults() -> None:
     assert "T038" in names
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "\n<IMG src=a>\n<script>\n",
+        "\n<IMG src=a>\n<!--\n",
+        "\n<script>var x={a:1};</script>\n",
+        "<style>.a{color:red}</style>",
+        "\n<!-- djlint:off -->\n<IMG src=a>\n",
+        "",
+    ],
+)
+def test_highlighted_code_is_any_text(code: str) -> None:
+    source = f"{{% highlight html %}}{code}{{% endhighlight %}}\n<script>\n    real();\n</script>\n"
+    config = config_builder({"profile": "liquid", "format_js": True, "format_css": True})
+
+    output = formatter(config, source)
+
+    printer(source, source, output)
+    assert source == output
+
+
 def test_highlighted_code_is_not_linted() -> None:
-    source = "{% highlight html %}\n<IMG src=a>\n{{x}}\n{% endhighlight %}\n"
+    source = (
+        "{% highlight html %}\n<IMG src=a>\n{{x}}\n<script>\n{% endhighlight %}\n"
+        "<script>\n    real();\n</script>\n"
+    )
 
     result = linter(config_builder({"profile": "liquid"}), source, "test.html", "test.html")
 

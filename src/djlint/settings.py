@@ -2374,7 +2374,6 @@ class Config:
         self.lint_ignored_inline_blocks_ix_pattern = with_highlight(
             self.lint_ignored_inline_blocks_ix_pattern
         )
-        self.verbatim_text_blocks_pattern = with_highlight(self.verbatim_text_blocks_pattern)
 
     def _editorconfig_for(self, file: Path) -> dict[str, int]:
         folder = file.parent

@@ -22,7 +22,12 @@ from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
 from djlint.formatter.template_strings import hold_string_braces, restore_strings
-from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.helpers import (
+    mask_highlighted_code,
+    mask_unformatted_blocks,
+    restore_highlighted_code,
+    restore_unformatted_blocks,
+)
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -69,6 +74,9 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         normalized_code, mako_masked = mask_mako(
             normalized_code, expressions=config.profile == "mako"
         )
+    highlighted_code: list[tuple[str, str]] = []
+    if config.profile == "liquid":
+        normalized_code, highlighted_code = mask_highlighted_code(normalized_code)
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
     normalized_code, holds_braces = hold_string_braces(normalized_code)
 
@@ -107,6 +115,7 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         beautified_code = restore_strings(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
+    beautified_code = restore_highlighted_code(beautified_code, highlighted_code)
 
     restored = restore_mako(beautified_code, mako_masked)
     if restored is None:

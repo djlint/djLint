@@ -376,6 +376,58 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
     return html
 
 
+_HIGHLIGHTED_CODE_PATTERN: Final = compile_pattern(
+    r"""
+    ({%[-+]?[ ]*highlight\b(?:(?!%}).)*?%})
+    (.*?)
+    (?={%[-+]?[ ]*endhighlight[ ]*[-+]?%})
+    """,
+    RE_FLAGS_IMSX,
+)
+
+
+def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
+    """Hide the code in Liquid's highlight blocks from the formatter pipeline.
+
+    It can be anything, a `<script>` that is never closed included. The marker
+    is on its own line if the code has line breaks, and as long as the code if
+    not, so the block is laid out the same.
+    """
+    if "endhighlight" not in html:
+        return html, []
+
+    replacements: list[tuple[str, str]] = []
+    marker_prefix = "__DJLINT_HIGHLIGHTED_CODE_"
+    while marker_prefix in html:
+        marker_prefix = f"_{marker_prefix}"
+
+    def replace(match: re.Match[str]) -> str:
+        code = match.group(2)
+        marker = f"{marker_prefix}{len(replacements)}__"
+        marker = f"\n{marker}\n" if "\n" in code else marker.ljust(len(code), "_")
+        replacements.append((marker, code))
+        return match.group(1) + marker
+
+    return _HIGHLIGHTED_CODE_PATTERN.sub(replace, html), replacements
+
+
+def blank_highlighted_code(html: str) -> str:
+    """Blank the code in Liquid's highlight blocks, keeping offsets and lines."""
+    if "endhighlight" not in html:
+        return html
+
+    return _HIGHLIGHTED_CODE_PATTERN.sub(
+        lambda match: match.group(1) + _blank(match.group(2)), html
+    )
+
+
+def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> str:
+    """Put the masked code of Liquid's highlight blocks back after formatting."""
+    for marker, code in replacements:
+        html = html.replace(marker, code)
+    return html
+
+
 # A template tag in the opening tag is read whole, so a ">" in one, as in
 # data-x="{{ "a > b" }}", does not end the tag and start the body.
 _RAW_TEXT_ELEMENT: Final = rf"""
