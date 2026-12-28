@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- A template tag written without spaces, such as `{%endif%}`, gets its own line in the first run, as `{% endif %}` does. Before, a second run moved it there, so `--check` failed right after `--reformat`.
+
 ## [1.54.20] - 2026-12-27
 
 ### Bug fixes
