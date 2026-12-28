@@ -555,6 +555,27 @@ def test_template_block_edge_whitespace_the_neighbour_renders_is_dropped() -> No
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
+        pytest.param("{% if a %}{ {% endif %}\n", None, id="own_line"),
+        pytest.param("<p>x {% if a %}{ {% endif %} y</p>\n", None, id="in_text"),
+        pytest.param("{% with a=1 %}f() { {% endwith %}\n", None, id="after_text"),
+        pytest.param("{% if a %}{ {%- endif %}\n", None, id="strip_marker"),
+        pytest.param("{% if a %}{   {% endif %}\n", "{% if a %}{ {% endif %}\n", id="run"),
+        pytest.param("{% if a %}{{% endif %}\n", None, id="none_authored"),
+        pytest.param("{% if a %}} {% endif %}\n", "{% if a %}}{% endif %}\n", id="closing_brace"),
+    ],
+)
+def test_brace_is_not_joined_to_the_end_tag(source: str, expected: str | None) -> None:
+    """Joined to "{%", a brace makes the "{{" that opens a variable."""
+    expected = source if expected is None else expected
+    output = formatter(config_builder(), source)
+
+    printer(expected, source, output)
+    assert expected == output
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
         pytest.param(
             "<p>\n    {% for t in tags %}<b>{{ t }}</b> {% endfor %}\n</p>\n",
             "<p>\n    {% for t in tags %}<b>{{ t }}</b> {% endfor %}\n</p>\n",
