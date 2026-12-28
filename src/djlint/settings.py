@@ -62,6 +62,7 @@ _JS_JSON_PROPERTY_PATTERN: Final = compile_pattern(
 DJLINT_TOML_CONFIG_FILES: Final = ("djlint.toml", ".djlint.toml")
 
 _QUOTE_STYLES: Final = frozenset(("double", "single"))
+_FORM_METHOD_CASES: Final = frozenset(("lowercase", "uppercase", "preserve"))
 
 
 def _sets_djlint(pyproject: Path) -> bool:
@@ -542,6 +543,7 @@ _SETTINGS: Final = frozenset((
     "extend_exclude",
     "extension",
     "files",
+    "form_method_case",
     "format_attribute_js_json",
     "format_attribute_js_json_min_props",
     "format_attribute_js_json_pattern",
@@ -1642,6 +1644,7 @@ class Config:
         "exclude_pattern",
         "extension",
         "files",
+        "form_method_case",
         "format_attribute_js_json",
         "format_attribute_js_json_min_props",
         "format_attribute_js_json_object_pattern",
@@ -1798,6 +1801,7 @@ class Config:
         no_function_formatting: bool = False,
         no_set_formatting: bool = False,
         quote_style: str | None = None,
+        form_method_case: str | None = None,
         max_blank_lines: int | None = None,
         github_output: bool = False,
         sarif: bool = False,
@@ -1924,6 +1928,15 @@ class Config:
                 f" Choose from {', '.join(sorted(_QUOTE_STYLES))}."
             )
             raise BadParameter(msg, param_hint="'--quote-style'")
+        self.form_method_case = str(
+            form_method_case or djlint_settings.get("form_method_case", "lowercase")
+        ).lower()
+        if self.form_method_case not in _FORM_METHOD_CASES:
+            msg = (
+                f"Invalid form method case {self.form_method_case!r}."
+                f" Choose from {', '.join(sorted(_FORM_METHOD_CASES))}."
+            )
+            raise BadParameter(msg, param_hint="'--form-method-case'")
         self.format_attribute_template_tags = format_attribute_template_tags or setting_bool(
             "format_attribute_template_tags"
         )
@@ -2081,6 +2094,8 @@ class Config:
             report(f"{code} is in both ignore and include, so it stays off.")
         if self.ignore_case:
             ignored_codes.update(("H009", "H010"))
+        if self.form_method_case == "preserve":
+            ignored_codes.add("H029")
         # the formatter writes `<img />` under it, which H018 rejects
         if self.close_void_tags:
             ignored_codes.add("H018")

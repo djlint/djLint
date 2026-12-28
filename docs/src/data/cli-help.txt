@@ -106,6 +106,8 @@ Rewrites:
   --close-void-tags               Close void tags with a slash, so <img> becomes
                                   <img />.
   --ignore-case                   Do not fix the case of known HTML tags.
+  --form-method-case [lowercase|uppercase|preserve]
+                                  Case of a form's method. [default: lowercase]
   --sort-attributes               Sort attributes by name, with id first and
                                   class second.
   --sort-load-tags                Sort the libraries in {% load %} tags and drop

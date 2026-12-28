@@ -335,6 +335,22 @@
     "cs": "Zachovat velikost písmen značek",
     "tr": "Etiketlerde büyük/küçük harfi koru"
   },
+  "form_method_case": {
+    "en": "Case of form methods",
+    "zh": "表单 method 的大小写",
+    "ja": "フォームの method の大文字・小文字",
+    "es": "Mayúsculas del method de formularios",
+    "pt-br": "Maiúsculas no method de formulários",
+    "ru": "Регистр method у форм",
+    "ko": "폼 method 대소문자",
+    "fr": "Casse du method des formulaires",
+    "de": "Schreibweise der Formular-method",
+    "zh-tw": "表單 method 的大小寫",
+    "it": "Maiuscole nel method dei form",
+    "pl": "Wielkość liter w method formularzy",
+    "cs": "Velikost písmen v method formulářů",
+    "tr": "Form method harf büyüklüğü"
+  },
   "sort_attributes": {
     "en": "Sort attributes",
     "zh": "属性排序",

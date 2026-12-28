@@ -104,7 +104,7 @@ _FORM_METHOD_PATTERN: Final = compile_pattern(
 
 
 def format_attribute_values(html: str, config: Config) -> str:
-    """Drop a redundant type, and lowercase a form method.
+    """Drop a redundant type, and write a form method in the case asked for.
 
     Both are what the page already does: html5 assumes the type these
     elements carry, and `method` is an enumerated attribute whose value is
@@ -132,10 +132,12 @@ def format_attribute_values(html: str, config: Config) -> str:
         dropped += 1
         return match.group(1)
 
-    def lowercase_method(match: re.Match[str]) -> str:
+    def recase_method(match: re.Match[str]) -> str:
         if is_left_alone(match):
             return match.group()
-        return f"{match.group(1)}{match.group(3).lower()}{match.group(4)}"
+        method = match.group(3)
+        method = method.upper() if config.form_method_case == "uppercase" else method.lower()
+        return f"{match.group(1)}{method}{match.group(4)}"
 
     # A match runs from the tag's start, so a second default type in the
     # same tag, dropped once the first has gone, is found on the next scan.
@@ -144,4 +146,6 @@ def format_attribute_values(html: str, config: Config) -> str:
         html = _DEFAULT_TYPE_PATTERN.sub(drop_default_type, html)
         if not dropped:
             break
-    return _FORM_METHOD_PATTERN.sub(lowercase_method, html)
+    if config.form_method_case == "preserve":
+        return html
+    return _FORM_METHOD_PATTERN.sub(recase_method, html)

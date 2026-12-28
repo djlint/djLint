@@ -75,6 +75,14 @@ const groups: { caption?: string; fields: Field[] }[] = [
     fields: [
       { name: "close_void_tags" },
       { name: "ignore_case" },
+      {
+        name: "form_method_case",
+        options: [
+          ["", "lowercase"],
+          ["uppercase", "uppercase"],
+          ["preserve", "preserve"],
+        ],
+      },
       { name: "sort_attributes" },
       { name: "sort_load_tags" },
       { name: "name_endblocks" },

@@ -253,6 +253,13 @@ def test_a_quote_style_from_a_file_is_checked(tmp_path: Path) -> None:
         Config(str(tmp_path))
 
 
+def test_a_form_method_case_from_a_file_is_checked(tmp_path: Path) -> None:
+    (tmp_path / "djlint.toml").write_text('form_method_case = "title"\n', encoding="utf-8")
+
+    with pytest.raises(BadParameter, match=r"Invalid form method case 'title'\. Choose from"):
+        Config(str(tmp_path))
+
+
 def test_a_mercurial_checkout_is_a_project_root(tmp_path: Path) -> None:
     (tmp_path / ".hg").mkdir()
     templates = tmp_path / "templates"

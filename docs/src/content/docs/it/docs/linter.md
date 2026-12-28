@@ -753,6 +753,8 @@ Da preferire:
 
 La specifica HTML definisce in minuscolo le parole chiave del method dei form (get, post); i browser accettano le varianti in maiuscolo solo grazie a un confronto di ripiego che non distingue maiuscole e minuscole. Mantenere la forma canonica in minuscolo rende i template coerenti e facili da cercare con grep, ed evita le lamentele dei validatori rigorosi e delle toolchain basate su XHTML.
 
+Con `form_method_case = "uppercase"` la regola richiede invece le maiuscole, e con `"preserve"` non viene segnalata. `--reformat` riscrive il method al posto tuo.
+
 Da evitare:
 
 ```html

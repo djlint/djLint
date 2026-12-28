@@ -244,11 +244,8 @@
       - <(?:/?(?:\w+)\b(?:\"[^\"]*\"|'[^']*'|{[^}]*}|[^'\"<>{}/])*(?<!\bclass)=([\"'])(?:(?!\1).)*?{%(?:(?!%}).)*(?:if|else|for|end)(?:(?!%}).)*[^-](%}))
 - rule:
     name: H029
-    skip_in_attributes: true
     message: Consider using lowercase form method values.
-    patterns:
-      # the name must start on a name boundary, so data-method is not method
-      - <[fF][oO][rR][mM]\b(?:\"[^\"]*\"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'\"<>{}/])*(?<![-.:\w])([mM][eE][tT][hH][oO][dD])=(([\"'])[a-zA-Z]*?[A-Z][a-zA-Z]*?\3)
+    python_module: djlint.rules.H029
 - rule:
     name: H030
     message: Consider adding a meta description.
