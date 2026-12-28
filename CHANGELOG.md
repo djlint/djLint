@@ -7,6 +7,7 @@
 ### Bug fixes
 
 - `blank_line_after_tag` leaves a tag with text after it on the same line as written, as `blank_line_before_tag` does. Before, `Hi {% if a %}x{% endif %}, bye` with `endif` in the option was split before the comma, which put a space there on the page, and a second run changed it again.
+- A short element with text and an empty template block is put on one line in the first run. Before, `<p>{% if a %}` and `{% endif %}</p>text` on two lines needed a second run, so `--check` failed right after `--reformat`.
 
 ## [1.54.21] - 2026-12-28
 
