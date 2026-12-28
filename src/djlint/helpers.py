@@ -379,7 +379,9 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
 _HIGHLIGHT_CLOSING_PATTERN: Final = compile_pattern(
     r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}", RE_FLAGS_IX
 )
+# A highlight tag in a raw block is text, as in `{% raw %}{% highlight %}{% endraw %}`.
 _HIGHLIGHTED_CODE_PATTERN: Final = compile_pattern(
+    r"{%[-+]?[ ]*raw[ ]*[-+]?%}(?:(?!{%[-+]?[ ]*raw\b).)*?{%[-+]?[ ]*endraw[ ]*[-+]?%}(*SKIP)(*FAIL)|"
     rf"({{%[-+]?[ ]*highlight\b(?:(?!%}}).)*?%}})(.*?)(?={_HIGHLIGHT_CLOSING_PATTERN.pattern})",
     RE_FLAGS_IMSX,
 )
@@ -401,8 +403,9 @@ def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
     """Hide the code in Liquid's highlight blocks from the formatter pipeline.
 
     It can be anything, a `<script>` that is never closed included. The marker
-    is on its own line if the code has line breaks, and as long as the code if
-    not, so the block is laid out the same.
+    has a line break after it if the code has any, and is as long as the code
+    if not, so the block is laid out the same. It is right after the opening
+    tag, which tells the formatter to leave the block alone.
     """
     replacements: list[tuple[str, str]] = []
     marker_prefix = "__DJLINT_HIGHLIGHTED_CODE_"
@@ -415,7 +418,7 @@ def mask_highlighted_code(html: str) -> tuple[str, list[tuple[str, str]]]:
         if "\n" not in code:
             marker = marker.ljust(len(code), "_")
         replacements.append((marker, code))
-        return match.group(1) + (f"\n{marker}\n" if "\n" in code else marker)
+        return match.group(1) + marker + ("\n" if "\n" in code else "")
 
     return _sub_highlighted_code(replace, html), replacements
 

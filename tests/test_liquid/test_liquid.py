@@ -203,7 +203,7 @@ def test_highlighted_code_in_a_script() -> None:
 
 def test_highlighted_code_is_not_linted() -> None:
     source = (
-        "{% highlight html %}\n<IMG src=a>\n{{x}}\n<script>\n{% endhighlight %}\n"
+        "{% highlight html %}\n<IMG src=a>\n\n\n\n{{x}}\n<script>\n{% endhighlight %}\n"
         "<script>\n    real();\n</script>\n"
     )
 
@@ -211,6 +211,28 @@ def test_highlighted_code_is_not_linted() -> None:
 
     lint_printer(source, [], result["test.html"])
     assert not result["test.html"]
+
+
+def test_highlight_tag_in_a_raw_block() -> None:
+    """The tag is text there, so no code starts at it."""
+    source = (
+        "<code>{% raw %}{% highlight html %}{% endraw %}</code>\n"
+        "<IMG src=a>\n"
+        "{% raw %}\n{% highlight html %}\n{% endraw %}\n"
+        "<IMG src=b>\n"
+        "{% highlight html %}<IMG src=c>{% endhighlight %}\n"
+    )
+    config = config_builder({"profile": "liquid"})
+
+    output = formatter(config, source)
+
+    assert '<img src="a">' in output
+    assert '<img src="b">' in output
+    assert "{% highlight html %}<IMG src=c>{% endhighlight %}" in output
+
+    result = linter(config, source, "test.html", "test.html")
+    assert [x["line"] for x in result["test.html"] if x["code"] == "H009"] == ["2:1", "6:1"]
+    assert not [x for x in result["test.html"] if x["code"] == "T038"]
 
 
 def test_highlight_without_an_end_tag_in_other_profiles() -> None:

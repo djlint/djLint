@@ -10,7 +10,7 @@
 - The formatter keeps the space between two runs of a loop. Before, `{% for t in tags %}{{ t }} {% endfor %}` on a line of its own became `{% for t in tags %}{{ t }}{% endfor %}`, so the page showed `redgreen` instead of `red green`. It also keeps the spaces at the edges of a `{% block %}`, or a space that is all the block holds, because its neighbours are in the parent template. Before, `{% block title %} | About{% endblock %}` became `{% block title %}| About{% endblock %}`.
 - A space after a tag that strips the whitespace before it is kept. Before, `{%- if title %} ({{ title }}){% endif %}` below `{{ name }}` lost its space, so the page showed `Ann(CEO)` instead of `Ann (CEO)`.
 - In Liquid, a `{% capture %}` that holds only whitespace stays as written. Before, `{% capture separator %} {% endcapture %}` became empty, and so did a captured line break used to split text.
-- With the `liquid` profile, the code in a `{% highlight %}` block stays as written, and the linter skips it. Before, the formatter removed the indentation of the code, which broke Python samples, and laid out the tags in it as markup.
+- With the `liquid` profile, the code in a `{% highlight %}` block stays as written, and djLint's own rules skip it. Before, the formatter removed the indentation of the code, which broke Python samples, and laid out the tags in it as markup.
 
 ## [1.54.20] - 2026-12-27
 

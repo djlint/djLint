@@ -1508,14 +1508,17 @@ _IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
 _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
     _LINT_IGNORED_INLINE_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IX
 )
-# The code sample in Liquid's highlight block is shown as written. Only the
-# liquid profile looks for one: Haystack's tag of that name has no end tag.
+# The code in Liquid's highlight block is shown as written. Only the liquid
+# profile looks for one: Haystack's tag of that name has no end tag. By then the
+# code is behind the marker of mask_highlighted_code() for the formatter, and
+# blank for the linter.
+_HIGHLIGHT_OPENING: Final = r"{%[-+]?[ ]*highlight\b(?:(?!%}).)*?%}"
+_HIGHLIGHT_CLOSING: Final = r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}"
 _HIGHLIGHT_BLOCK_KIND: Final = _ignored_block_kind(
-    r"{%[-+]?[ ]*highlight\b(?:(?!%}).)*?%}", r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}"
+    rf"{_HIGHLIGHT_OPENING}(?=_++DJLINT_HIGHLIGHTED_CODE_)", _HIGHLIGHT_CLOSING
 )
-_HIGHLIGHT_BLOCK: Final = (
-    rf"{_HIGHLIGHT_BLOCK_KIND.opening.pattern}.*?{_HIGHLIGHT_BLOCK_KIND.closing.pattern}"
-)
+_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_BLOCK_KIND.opening.pattern}.*?{_HIGHLIGHT_CLOSING}"
+_BLANK_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_OPENING}\s*+{_HIGHLIGHT_CLOSING}"
 _IGNORED_LINTER_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
     {%[-+]?[ ]*(raw|verbatim)\b(?:(?!%}).)*?[-+]?%}.*?{%[-+]?[ ]*end\1[ ]*[-+]?%}
@@ -2357,22 +2360,20 @@ class Config:
             )
 
     def _ignore_highlight_blocks(self) -> None:
-        def with_highlight(pattern: re.Pattern[str]) -> re.Pattern[str]:
-            return compile_pattern(f"{_HIGHLIGHT_BLOCK}|{pattern.pattern}", pattern.flags)
+        def either(block: str, pattern: re.Pattern[str]) -> re.Pattern[str]:
+            return compile_pattern(f"{block}|{pattern.pattern}", pattern.flags)
 
         self.ignored_inline_blocks = f"{_HIGHLIGHT_BLOCK}|{self.ignored_inline_blocks}"
         self.ignored_block_kinds = (_HIGHLIGHT_BLOCK_KIND, *self.ignored_block_kinds)
-        self.ignored_block_opening_pattern = compile_pattern(
-            f"{_HIGHLIGHT_BLOCK_KIND.opening.pattern}|{self.ignored_block_opening_pattern.pattern}",
-            self.ignored_block_opening_pattern.flags,
+        self.ignored_block_opening_pattern = either(
+            _HIGHLIGHT_BLOCK_KIND.opening.pattern, self.ignored_block_opening_pattern
         )
-        self.ignored_blocks_pattern = with_highlight(self.ignored_blocks_pattern)
-        self.lint_ignored_blocks_pattern = with_highlight(self.lint_ignored_blocks_pattern)
-        self.ignored_inline_blocks_ix_pattern = with_highlight(
-            self.ignored_inline_blocks_ix_pattern
+        self.ignored_blocks_pattern = either(_HIGHLIGHT_BLOCK, self.ignored_blocks_pattern)
+        self.ignored_inline_blocks_ix_pattern = either(
+            _HIGHLIGHT_BLOCK, self.ignored_inline_blocks_ix_pattern
         )
-        self.lint_ignored_inline_blocks_ix_pattern = with_highlight(
-            self.lint_ignored_inline_blocks_ix_pattern
+        self.lint_ignored_blocks_pattern = either(
+            _BLANK_HIGHLIGHT_BLOCK, self.lint_ignored_blocks_pattern
         )
 
     def _editorconfig_for(self, file: Path) -> dict[str, int]:
