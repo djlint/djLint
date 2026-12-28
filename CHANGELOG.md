@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- With the `liquid` profile, the code in a `{% highlight %}` block stays as written, and the linter skips it. Before, the formatter removed the indentation of the code, which broke Python samples, and laid out the tags in it as markup.
+
 ## [1.54.20] - 2026-12-27
 
 ### Bug fixes

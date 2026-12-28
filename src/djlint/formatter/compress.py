@@ -86,7 +86,8 @@ def _tokenizer_source(html: str, config: Config) -> str:
     `<script>` opens no tag, and rewriting it would change what the page
     shows. Template comments are skipped for the same reason, and so are
     the blocks a filter or a translation reads as text: `<br/>` rewritten
-    in a `{% blocktrans %}` is a message no translation has. Each is
+    in a `{% blocktrans %}` is a message no translation has. The code in a
+    `{% highlight %}` is text as well. Each is
     replaced by a blank of the same length, so a token's offsets still
     index the original html.
     """
@@ -98,7 +99,7 @@ def _tokenizer_source(html: str, config: Config) -> str:
         if "comment" in html:
             html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(_same_length_blank, html)
 
-    if "endblocktrans" in html or "endfilter" in html:
+    if any(tag in html for tag in ("endblocktrans", "endfilter", "endhighlight")):
         html = config.verbatim_text_blocks_pattern.sub(_same_length_blank, html)
     return html
 

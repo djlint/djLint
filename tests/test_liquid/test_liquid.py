@@ -109,6 +109,38 @@ test_data = [
         ('<div>\n    {% schema %}\n{ "a": 1,\n  "b": 2 }\n{% endschema %}\n</div>\n'),
         id="nested_schema_idempotent_and_untouched",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "    {% highlight python linenos %}\n"
+            "def f():\n"
+            "    if a:\n"
+            "        return   1\n"
+            "\n\n\n"
+            "x = '<DIV class=\"b   a\"><br/></DIV>'\n"
+            "{% endhighlight %}\n"
+            "<p>a</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% highlight python linenos %}\n"
+            "def f():\n"
+            "    if a:\n"
+            "        return   1\n"
+            "\n\n\n"
+            "x = '<DIV class=\"b   a\"><br/></DIV>'\n"
+            "{% endhighlight %}\n"
+            "    <p>a</p>\n"
+            "</div>\n"
+        ),
+        id="highlighted_code_untouched",
+    ),
+    pytest.param(
+        "<p>{%- highlight ruby -%}  a   b {%- endhighlight -%}</p>\n",
+        "<p>{%- highlight ruby -%}  a   b {%- endhighlight -%}</p>\n",
+        id="highlighted_code_on_one_line_untouched",
+    ),
 ]
 
 
@@ -129,6 +161,26 @@ def test_profile_defaults() -> None:
     assert "J018" not in names
     assert "H005" in names
     assert "T038" in names
+
+
+def test_highlighted_code_is_not_linted() -> None:
+    source = "{% highlight html %}\n<IMG src=a>\n{{x}}\n{% endhighlight %}\n"
+
+    result = linter(config_builder({"profile": "liquid"}), source, "test.html", "test.html")
+
+    lint_printer(source, [], result["test.html"])
+    assert not result["test.html"]
+
+
+def test_highlight_without_an_end_tag_in_other_profiles() -> None:
+    """The tag of the same name in Haystack stands alone."""
+    source = "{% highlight result.text with query %}\n<div>\n<p>a</p>\n</div>\n"
+    expected = "{% highlight result.text with query %}\n<div>\n    <p>a</p>\n</div>\n"
+
+    output = formatter(config_builder({"profile": "django"}), source)
+
+    printer(expected, source, output)
+    assert expected == output
 
 
 def test_liquid_tags_do_not_leak_into_other_profiles() -> None:
