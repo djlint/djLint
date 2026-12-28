@@ -221,6 +221,7 @@ def test_highlighted_code_is_not_linted() -> None:
         "{% raw %}{% highlight html %}{% raw %}{% endraw %}",
         "{% raw %}{% highlight html %}{% endhighlight %}{% endraw %}",
         "{% comment %}{% highlight html %}{% endcomment %}",
+        "{% # {% highlight html %}",
         '{{ "{% highlight html %}" }}',
     ],
 )

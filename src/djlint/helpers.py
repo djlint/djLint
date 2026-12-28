@@ -377,9 +377,11 @@ def restore_unformatted_blocks(html: str, replacements: list[tuple[str, str]]) -
     return html
 
 
-# Any other tag is stepped over whole, so one written in a string opens nothing.
+# Any other tag is stepped over whole, so one written in a string opens nothing,
+# and so is an inline comment, `{% # ... %}`, which ends at the first "%}".
 _LIQUID_TEXT_OPENING_PATTERN: Final = compile_pattern(
-    rf"{{%[-+]?[ ]*(?P<name>raw|comment|highlight)\b(?:(?!%}}|{{%).)*+%}}|{TEMPLATE_TAG_WHOLE}",
+    rf"{{%[-+]?[ ]*(?P<name>raw|comment|highlight)\b(?:(?!%}}|{{%).)*+%}}"
+    rf"|{{%[-+]?\s*\#(?:(?!%}}).)*+%}}|{TEMPLATE_TAG_WHOLE}",
     RE_FLAGS_ISX,
 )
 _LIQUID_TEXT_CLOSING_PATTERNS: Final = MappingProxyType({
@@ -396,12 +398,13 @@ def _highlighted_code_spans(html: str) -> list[tuple[int, int]]:
     for again, which keeps a run of unclosed tags linear.
     """
     spans: list[tuple[int, int]] = []
-    if "endhighlight" not in html:
+    if "endhighlight" not in html.lower():
         return spans
 
+    end = html.rfind("%}") + 2
     unclosed: set[str] = set()
     position = 0
-    while opening := _LIQUID_TEXT_OPENING_PATTERN.search(html, position):
+    while opening := _LIQUID_TEXT_OPENING_PATTERN.search(html, position, end):
         position = opening.end()
         name = (opening.group("name") or "").lower()
         if not name or name in unclosed:
@@ -464,12 +467,16 @@ def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> 
     if a marker is lost.
     """
     parts: list[str] = []
+    position = 0
     for marker, code in replacements:
-        before, found, html = html.partition(marker)
-        if not found:
+        start = html.find(marker, position)
+        if start < 0:
             return None
-        parts += before.strip() if parts else before.rstrip(), code
-    return "".join((*parts, html.lstrip() if parts else html))
+        before = html[position:start].rstrip()
+        parts += before.lstrip() if parts else before, code
+        position = start + len(marker)
+    rest = html[position:]
+    return "".join((*parts, rest.lstrip() if parts else rest))
 
 
 # A template tag in the opening tag is read whole, so a ">" in one, as in
