@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.1] - 2026-12-29
+
 ### Bug fixes
 
 - `H047` no longer reports elements that cannot take focus: a disabled form control or a hidden input with a `tabindex`, as in `<button disabled tabindex="0" aria-hidden="true">`, anything with `inert` or with `hidden`, other than `hidden="until-found"`, and `contenteditable="inherit"`. It also leaves alone an input whose type a template tag writes, which could be hidden.
