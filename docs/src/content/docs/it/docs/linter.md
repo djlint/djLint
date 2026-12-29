@@ -1226,7 +1226,7 @@ Da preferire:
 
 `aria-hidden="true"` toglie un elemento dall'albero di accessibilità ma lo lascia nell'ordine di tabulazione, quindi chi usa la tastiera ci arriva comunque e non sente annunciare nulla. Nascondere un'icona decorativa è l'uso normale dell'attributo e non viene segnalato; viene segnalato solo un elemento che riceve il focus di per sé.
 
-Un elemento è considerato focalizzabile quando è un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con un `href`, un `input` non nascosto, un `audio` o `video` con `controls`, o qualsiasi elemento con `contenteditable` o con un `tabindex` pari a `0` o superiore. Un controllo `disabled`, o uno con `tabindex="-1"`, è già fuori dall'ordine di tabulazione e non viene toccato.
+Un elemento è considerato focalizzabile quando è un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con un `href`, un `input` non nascosto, un `audio` o `video` con `controls`, o qualsiasi elemento con `contenteditable` o con un `tabindex` pari a `0` o superiore. Un controllo `disabled`, o uno con `tabindex="-1"`, è già fuori dall'ordine di tabulazione e non viene toccato. Nemmeno un elemento con `hidden` o `inert` può ricevere il focus, e un `input` il cui tipo è scritto da un tag di template potrebbe essere nascosto, quindi nessuno dei due viene segnalato.
 
 Da evitare:
 

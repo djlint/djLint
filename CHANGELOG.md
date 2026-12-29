@@ -6,7 +6,8 @@
 
 ### Bug fixes
 
-- `H047` no longer reports a disabled form control or a hidden input that carries a `tabindex`, as in `<button disabled tabindex="0" aria-hidden="true">`. Neither can take focus, so neither strands a keyboard user. It now also reports `tabindex="-0"`, which is zero and puts the element in the tab order.
+- `H047` no longer reports elements that cannot take focus: a disabled form control or a hidden input with a `tabindex`, as in `<button disabled tabindex="0" aria-hidden="true">`, anything with `hidden` or `inert`, and `contenteditable="inherit"`. It also leaves alone an input whose type a template tag writes, which could be hidden.
+- `H047` now reports `tabindex="-0"`, which is zero, and a link, `iframe` or `summary` with `disabled`, as in `<a href="/x" disabled aria-hidden="true">`. The attribute does nothing there, so the element still takes focus.
 
 ## [1.55.0] - 2026-12-29
 

@@ -1226,7 +1226,7 @@ Go のキーワード単体は、ほかのすべてのエンジンでは普通�
 
 `aria-hidden="true"` は要素をアクセシビリティツリーから外しますが、タブ順序には残すため、キーボードユーザーはその要素にたどり着いても何も読み上げられません。装飾的なアイコンを隠すのはこの属性の通常の使い方なので報告されません。報告されるのは、それ自体がフォーカスを受け取る要素だけです。
 
-フォーカス可能とみなされるのは、`button`、`select`、`textarea`、`iframe`、`summary`、`href` を持つ `a` や `area`、hidden ではない `input`、`controls` を持つ `audio` や `video`、そして `contenteditable` または `0` 以上の `tabindex` を持つ任意の要素です。`disabled` のコントロールや `tabindex="-1"` を持つコントロールはすでにタブ順序から外れているので、そのままにされます。
+フォーカス可能とみなされるのは、`button`、`select`、`textarea`、`iframe`、`summary`、`href` を持つ `a` や `area`、hidden ではない `input`、`controls` を持つ `audio` や `video`、そして `contenteditable` または `0` 以上の `tabindex` を持つ任意の要素です。`disabled` のコントロールや `tabindex="-1"` を持つコントロールはすでにタブ順序から外れているので、そのままにされます。`hidden` や `inert` を持つ要素もフォーカスを受け取れず、型をテンプレートタグが書き出す `input` は非表示の可能性があるため、どちらも報告されません。
 
 悪い例：
 

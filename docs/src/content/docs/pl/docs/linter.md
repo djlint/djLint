@@ -1226,7 +1226,7 @@ Dobrze:
 
 `aria-hidden="true"` usuwa element z drzewa dostępności, ale zostawia go w kolejności tabulacji, więc użytkownik klawiatury nadal na niego trafia i nie słyszy żadnego komunikatu. Ukrycie dekoracyjnej ikony to zwykłe zastosowanie tego atrybutu i nie jest zgłaszane; zgłaszany jest tylko element, który sam może otrzymać fokus.
 
-Element uznaje się za fokusowalny, jeśli jest to `button`, `select`, `textarea`, `iframe` lub `summary`, `a` lub `area` z `href`, `input` inny niż ukryty, `audio` lub `video` z `controls` albo cokolwiek z `contenteditable` lub z `tabindex` równym `0` lub większym. Kontrolka z `disabled` lub z `tabindex="-1"` jest już poza kolejnością tabulacji i pozostaje bez zgłoszenia.
+Element uznaje się za fokusowalny, jeśli jest to `button`, `select`, `textarea`, `iframe` lub `summary`, `a` lub `area` z `href`, `input` inny niż ukryty, `audio` lub `video` z `controls` albo cokolwiek z `contenteditable` lub z `tabindex` równym `0` lub większym. Kontrolka z `disabled` lub z `tabindex="-1"` jest już poza kolejnością tabulacji i pozostaje bez zgłoszenia. Element z `hidden` lub `inert` również nie może otrzymać fokusu, a `input`, którego typ zapisuje tag szablonu, może być ukryty, więc żaden z nich nie jest zgłaszany.
 
 Źle:
 

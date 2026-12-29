@@ -73,6 +73,52 @@ test_data = [
         id="and a long negative one is still out of the order",
     ),
     pytest.param(
+        ('<a href="/x" disabled aria-hidden="true">x</a>'),
+        (True),
+        id="disabled does nothing to a link",
+    ),
+    pytest.param(
+        ('<fieldset disabled tabindex="0" aria-hidden="true">x</fieldset>'),
+        (True),
+        id="or to a fieldset's own tabindex",
+    ),
+    pytest.param(
+        ('<button hidden aria-hidden="true">x</button>'),
+        (False),
+        id="a hidden button is not rendered",
+    ),
+    pytest.param(
+        ('<div hidden="until-found" tabindex="0" aria-hidden="true">x</div>'),
+        (True),
+        id="one hidden until found still takes focus",
+    ),
+    pytest.param(
+        ('<div inert tabindex="0" aria-hidden="true">x</div>'),
+        (False),
+        id="an inert element does not",
+    ),
+    pytest.param(('<input aria-hidden="true">'), (True), id="an input without a type takes focus"),
+    pytest.param(
+        ('<input type="{{ type }}" aria-hidden="true">'),
+        (False),
+        id="an input whose type a template tag writes could be hidden",
+    ),
+    pytest.param(
+        ('<button tabindex="-1" tabindex="0" aria-hidden="true">x</button>'),
+        (False),
+        id="the first of two tabindexes counts",
+    ),
+    pytest.param(
+        ('<div contenteditable="inherit" aria-hidden="true">x</div>'),
+        (False),
+        id="contenteditable with another value does not make it editable",
+    ),
+    pytest.param(
+        ('<div contenteditable="plaintext-only" aria-hidden="true">x</div>'),
+        (True),
+        id="plaintext-only does",
+    ),
+    pytest.param(
         ('<button aria-hidden="false">x</button>'), (False), id="only true hides the element"
     ),
     pytest.param(
