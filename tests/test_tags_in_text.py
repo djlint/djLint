@@ -5,6 +5,8 @@ uv run pytest tests/test_tags_in_text.py
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from djlint.formatter.template_strings import hold_text
@@ -26,7 +28,7 @@ kept = [
     pytest.param(
         "<title>{% block title %}{{ a }} <div>{% endblock %}</title>\n<p>a</p>\n", id="in_a_block"
     ),
-    pytest.param('<p id="box2991">#10641</p>\n<title>a <div></title>\n', id="a_number"),
+    pytest.param('<p id="box29d8">#10712</p>\n<title>a <div></title>\n', id="a_number"),
     pytest.param(
         '<p title="The <script> tag">a</p>\n<p>b</p>\n<script>c</script>\n', id="script_in_a_value"
     ),
@@ -133,11 +135,11 @@ def test_a_finding_shows_the_tag_as_written() -> None:
 @pytest.mark.parametrize(
     "source",
     [
-        "<title>\u2991 <b></title>",
-        "<title>&#x2991; <b></title>",
-        "<title>&#10641; <b></title>",
-        r"<title>{{ '\u2991' }} <b></title>",
-        r"<title>{{ '\u{2991}' }} <b></title>",
+        "<title>\u29d8 <b></title>",
+        "<title>&#x29d8; <b></title>",
+        "<title>&#10712; <b></title>",
+        r"<title>{{ '\u29d8' }} <b></title>",
+        r"<title>{{ '\u{29d8}' }} <b></title>",
         "<title>a < b <!-- djlint:off --></title>",
         "<title>a<title><b>",
         "{# <title><b></title> #}",
@@ -161,9 +163,11 @@ def test_nothing_is_swapped(source: str) -> None:
         "<title><b><% ",
     ],
 )
-def test_unclosed_run_is_read_once(unit: str) -> None:
-    source = unit * 5000
+def test_unclosed_run_is_read_in_linear_time(unit: str) -> None:
+    source = unit * 20000
 
+    started = time.perf_counter()
     held, _ = hold_text(source)
 
+    assert time.perf_counter() - started < 5
     assert len(held) == len(source)

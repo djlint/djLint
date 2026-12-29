@@ -30,8 +30,9 @@ if TYPE_CHECKING:
 
 # What stands for a brace: symbols repr() and json.dumps() print as they are.
 _HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
-# What stands for the "<" of a tag that is text, a symbol for the same reason.
-_HELD_TAG_START: Final = "\u2991"
+# What stands for the "<" of a tag that is text, a symbol for the same reason. None
+# of the symbols has a name as a character reference.
+_HELD_TAG_START: Final = "\u29d8"
 # What stands for a quote: noncharacters, which HTML does not allow in a page.
 _HOLD_QUOTES: Final = str.maketrans("\"'", "\ufdd0\ufdd1")
 _RESTORE: Final = str.maketrans(f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1", "{}<\"'")
@@ -39,7 +40,7 @@ _RESTORE: Final = str.maketrans(f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1", "{
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
     rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1]"
-    r"|(?:\\[ux]?\{?|&#x)0*(?:29f[cd]|2991)|&#0*(?:1074[89]|10641)",
+    r"|(?:\\[ux]?\{?|&#x)0*29(?:d8|f[cd])|&#0*107(?:12|4[89])",
     re.IGNORECASE,
 )
 
