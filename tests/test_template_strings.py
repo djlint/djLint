@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from djlint.formatter.template_strings import hold_string_braces
+from djlint.formatter.template_strings import hold_text
 from djlint.lint import linter
 from djlint.reformat import formatter
 from djlint.settings import Config
@@ -77,7 +77,7 @@ def test_attribute_quotes(source: str, profile: str) -> None:
 def test_unclosed_run_is_left_as_written(unit: str) -> None:
     source = unit * 2000
 
-    assert hold_string_braces(source) == (source, False)
+    assert hold_text(source) == (source, False)
 
 
 @pytest.mark.parametrize("profile", ["all", "django", "handlebars", "jinja"])

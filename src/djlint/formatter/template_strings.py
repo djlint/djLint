@@ -1,10 +1,14 @@
-"""Keep what the strings of template tags hold from being read as markup.
+"""Keep text that looks like a tag from being read as one.
 
 A string in a template tag may hold a delimiter, as in `{{ f("}}") }}` or
 `{% if a == "{{" %}`. The formatter looks for the delimiters themselves, so it
 would end the tag in the string, or start one there and space it. The braces in
 strings are swapped for characters that mean nothing to it, one for one so that
 no line changes its length, and put back afterwards.
+
+Markup in a `<title>` is text as well, and so is a `<script>` in an attribute
+value, as in `placeholder="Paste your <script>"`. The "<" of such a tag is
+swapped the same way, or it would open an element and hide what follows it.
 
 The linter does the same, and also swaps the quotes of a tag written in an
 attribute with the same quotes, as in `title="{% trans "Next >" %}"`: its rules
@@ -17,6 +21,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.const import TAG_ATTRIBUTES
 from djlint.helpers import RE_FLAGS_ISX, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
@@ -25,13 +30,16 @@ if TYPE_CHECKING:
 
 # What stands for a brace: symbols repr() and json.dumps() print as they are.
 _HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
+# What stands for the "<" of a tag that is text, a symbol for the same reason.
+_HELD_TAG_START: Final = "\u2991"
 # What stands for a quote: noncharacters, which HTML does not allow in a page.
 _HOLD_QUOTES: Final = str.maketrans("\"'", "\ufdd0\ufdd1")
-_RESTORE: Final = str.maketrans("\u29fc\u29fd\ufdd0\ufdd1", "{}\"'")
+_RESTORE: Final = str.maketrans(f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1", "{}<\"'")
 # One of them in the template, also as an escape or a character reference,
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
-    r"[\u29fc\u29fd\ufdd0\ufdd1]|29f[cd]|1074[89]", re.IGNORECASE
+    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1]|29f[cd]|1074[89]|[\\ux{{]0*2991|&#0*10641",
+    re.IGNORECASE,
 )
 
 # A quote after a word starts no string, as in "it's", except after an operator.
@@ -56,8 +64,7 @@ def _braces(depth: int) -> str:
 # on to the end, so a run of them is read once. A tag ends at the first delimiter
 # outside a string and the braces of a dict, and one left open ends at the next
 # opener.
-_TAG_PATTERN: Final = compile_pattern(
-    rf"""
+_TEMPLATE_TAG: Final = rf"""
       \{{\#.*?(?:\#\}}|\Z)
     | \{{\{{[-~]?!--.*?(?:--[-~]?\}}\}}|\Z)
     | \{{\{{[-~]?!.*?(?:\}}\}}|\Z)
@@ -69,6 +76,40 @@ _TAG_PATTERN: Final = compile_pattern(
           \{{%(?:{_STRING}|(?!%\}}|\{{%|\{{\{{).)*+%\}}
         | \{{\{{(?:{_STRING}|{_braces(2)}|(?!\}}\}}|\{{%|\{{\{{).)*+\}}\}}
       )
+"""
+_TEMPLATE_TAG_PATTERN: Final = compile_pattern(_TEMPLATE_TAG, RE_FLAGS_ISX)
+
+_NAME_END: Final = r"(?![-.:\w])"
+_VERBATIM_ELEMENT: Final = rf"(?:pre|script|style|textarea|title){_NAME_END}"
+# The "<" of a tag in a title. A djlint comment there still does its work.
+_TITLE_TAG_START_PATTERN: Final = compile_pattern(
+    r"(?P<template>" + _TEMPLATE_TAG + r")|<(?=/?[a-z]|!--(?!\s*djlint:))", RE_FLAGS_ISX
+)
+_VERBATIM_TAG_START_PATTERN: Final = compile_pattern(rf"<(?=/?{_VERBATIM_ELEMENT})", re.IGNORECASE)
+# Few templates have a tag in either place, and reading all the tags of the
+# others to find none would take time.
+_MAY_HOLD_TAGS_PATTERN: Final = compile_pattern(
+    rf"""
+      <title{_NAME_END}(?:(?!</?title{_NAME_END}).)*?<(?!/?title{_NAME_END})(?:/?[a-z]|!--)
+    | =\s*+(?:"[^"]*<{_VERBATIM_ELEMENT}|'[^']*<{_VERBATIM_ELEMENT})
+    """,
+    RE_FLAGS_ISX,
+)
+# Template tags, comments and code are read whole, and so is the text of the raw
+# text elements. A title with another title in it was never closed, so where its
+# text ends is not known.
+_MARKUP_PATTERN: Final = compile_pattern(
+    rf"""
+      {_TEMPLATE_TAG}
+    | <!--.*?(?:-->|\Z)
+    | <\?.*?(?:\?>|\Z)
+    | <%(?!\w).*?(?:%>|\Z)
+    | (?P<opening><title{_NAME_END}{TAG_ATTRIBUTES}(?<!/)>)
+      (?P<title>(?:{_TEMPLATE_TAG}|(?!</?title{_NAME_END}).)*+)(?=</title{_NAME_END})
+    | (?P<opening><(?P<name>script|style|textarea){_NAME_END}{TAG_ATTRIBUTES}>)
+      .*?(?:(?=</(?P=name){_NAME_END})|\Z)
+    | (?P<opening>(?P<svg><svg{_NAME_END}{TAG_ATTRIBUTES}(?<!/)>)|<[a-z][-.:\w]*+{TAG_ATTRIBUTES}>)
+    | (?P<svg_end></svg{_NAME_END})
     """,
     RE_FLAGS_ISX,
 )
@@ -84,24 +125,59 @@ def _hold_tag(match: re.Match[str]) -> str:
     return _STRING_PATTERN.sub(_hold_string, match.group())
 
 
-def hold_string_braces(html: str) -> tuple[str, bool]:
-    """Swap the braces in the strings of template tags; tell if any were."""
+def _hold_title_tag(match: re.Match[str]) -> str:
+    return match["template"] or _HELD_TAG_START
+
+
+def _hold_tags_in_text(html: str) -> str:
+    """Swap the "<" of the tags in titles, and of verbatim elements in attribute values.
+
+    The title of an svg is left alone: it can hold markup.
+    """
+    if not _MAY_HOLD_TAGS_PATTERN.search(html):
+        return html
+    parts: list[str] = []
+    position = 0
+    svg_depth = 0
+    for match in _MARKUP_PATTERN.finditer(html):
+        if match["svg_end"] is not None:
+            svg_depth = max(svg_depth - 1, 0)
+        if match["opening"] is None:
+            continue
+        if match["svg"] is not None:
+            svg_depth += 1
+        start, end = match.span("opening")
+        parts += (
+            html[position : start + 1],
+            _VERBATIM_TAG_START_PATTERN.sub(_HELD_TAG_START, html[start + 1 : end]),
+        )
+        position = end
+        if match["title"] and not svg_depth:
+            parts.append(_TITLE_TAG_START_PATTERN.sub(_hold_title_tag, match["title"]))
+            position = match.end("title")
+    return "".join((*parts, html[position:]))
+
+
+def hold_text(html: str) -> tuple[str, bool]:
+    """Swap the braces in strings and the "<" of tags that are text; tell if any were."""
     if _HELD_CHARACTER_PATTERN.search(html):
         return html, False
-    held = _TAG_PATTERN.sub(_hold_tag, html)
+    held = _hold_tags_in_text(_TEMPLATE_TAG_PATTERN.sub(_hold_tag, html))
     return held, held != html
 
 
-def hold_strings_for_rules(html: str) -> tuple[str, str]:
+def hold_text_for_rules(html: str) -> tuple[str, str]:
     """Return the template for the rules about template tags, and about markup.
 
-    The first has the braces in strings swapped. The second also has the quotes
+    The first has what `hold_text()` swaps. The second also has the quotes
     in an attribute value that holds its own quote; both kinds are, or the
     apostrophe in `"{% trans "it's" %}"` would open a string.
     """
-    if ("{{" not in html and "{%" not in html) or _HELD_CHARACTER_PATTERN.search(html):
+    if _HELD_CHARACTER_PATTERN.search(html):
         return html, html
-    html, _ = hold_string_braces(html)
+    html, _ = hold_text(html)
+    if "{{" not in html and "{%" not in html:
+        return html, html
     parts: list[str] = []
     position = 0
     for value in quoted_attribute_values(html):
@@ -112,6 +188,6 @@ def hold_strings_for_rules(html: str) -> tuple[str, str]:
     return html, "".join((*parts, html[position:])) if parts else html
 
 
-def restore_strings(html: str) -> str:
+def restore_text(html: str) -> str:
     """Put what was swapped back."""
     return html.translate(_RESTORE)

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.formatter.template_strings import hold_strings_for_rules, restore_strings
+from djlint.formatter.template_strings import hold_text_for_rules, restore_text
 from djlint.helpers import (
     blank_highlighted_code,
     inside_html_attribute,
@@ -197,7 +197,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     file as it is written.
     """
     html = html.removeprefix("\ufeff")
-    html_for_tags, html_for_markup = hold_strings_for_rules(
+    html_for_tags, html_for_markup = hold_text_for_rules(
         blank_highlighted_code(html) if config.profile == "liquid" else html
     )
     file_errors: list[LintError] = []
@@ -252,7 +252,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
 
         if source is not html:
             for error in rule_errors:
-                error["match"] = restore_strings(error["match"])
+                error["match"] = restore_text(error["match"])
         file_errors.extend(rule_errors)
 
     seen: set[tuple[str, ...]] = set()

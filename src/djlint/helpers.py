@@ -482,7 +482,7 @@ def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> 
 # A template tag in the opening tag is read whole, so a ">" in one, as in
 # data-x="{{ "a > b" }}", does not end the tag and start the body.
 _RAW_TEXT_ELEMENT: Final = rf"""
-    (?P<opening><(?P<name>script|style|textarea|title)(?![-.:\w]){TAG_ATTRIBUTES}>)
+    (?P<opening><(?P<name>script|style|textarea)(?![-.:\w]){TAG_ATTRIBUTES}>)
     (?P<body>.*?)
     (?=</(?P=name)(?![-.:\w]))
 """
@@ -519,7 +519,7 @@ def _blank_raw_text(match: re.Match[str], *, comments: bool) -> str:
 
 
 _RAW_TEXT_TAG_PATTERN: Final = compile_pattern(
-    r"<(/?)(script|style|pre|textarea|title)(?![-.:\w])(>?)", re.I
+    r"<(/?)(script|style|pre|textarea)(?![-.:\w])(>?)", re.I
 )
 
 

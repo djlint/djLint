@@ -1342,11 +1342,10 @@ def _build_ignored_inline_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <script.*?\</script>
-    | <style.*?\</style>
-    | <pre.*?\</pre>
-    | <textarea.*?\</textarea>
-    | <title.*?\</title>
+      <script(?![-.:\w]).*?</script>
+    | <style(?![-.:\w]).*?</style>
+    | <pre(?![-.:\w]).*?</pre>
+    | <textarea(?![-.:\w]).*?</textarea>
     |"""
         + _IGNORED_INLINE_BLOCKS_TAIL
     )
@@ -1423,7 +1422,7 @@ def _build_ignored_blocks(*, for_linting: bool) -> str:
     if for_linting:
         return (
             rf"""
-      <(pre|textarea|title)(?![-.:\w]){_RAW_TEXT_OPENING_TAG}\K(?:(?!</(?:\1)(?![-.:\w]))[\s\S])*
+      <(pre|textarea)(?![-.:\w]){_RAW_TEXT_OPENING_TAG}\K(?:(?!</(?:\1)(?![-.:\w]))[\s\S])*
     | <(script|style)(?![-.:\w]){_RAW_TEXT_OPENING_TAG}\K(?:(?!</(?:\2)(?![-.:\w]))[\s\S])*
 """
             + _IGNORED_BLOCKS_TAIL
@@ -1431,8 +1430,8 @@ def _build_ignored_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <(pre|textarea|title).*?</(\1)>
-    | <(script|style).*?(?=(\</(?:\3)>))
+      <(pre|textarea)(?![-.:\w]).*?</\1>
+    | <(script|style)(?![-.:\w]).*?(?=</\2>)
 """
         + _IGNORED_BLOCKS_TAIL
     )
@@ -1459,7 +1458,7 @@ def _ignored_block_kind(opening: str, closing: str, /, *, nests: bool = False) -
 _IGNORED_BLOCK_KINDS: Final = (
     *(
         _ignored_block_kind(rf"<{tag}(?![-.:\w])", rf"</{tag}(?![-.:\w])")
-        for tag in ("script", "style", "pre", "textarea", "title")
+        for tag in ("script", "style", "pre", "textarea")
     ),
     _ignored_block_kind(r"<!--\s*djlint\:off\s*-->", r"<!--\s*djlint\:on\s*-->"),
     _ignored_block_kind(r"<!--", r"-->"),

@@ -54,10 +54,7 @@ ignored_test_data = [
         ("<div>\n  <script>\n  var x = 1;\n  </script>\n</div>\n"),
         id="multiline_script_pairs_with_its_closing_tag",
     ),
-    pytest.param(
-        ('<head><title><img src="x"></title></head>'),
-        id="markup_shown_in_a_title",
-    ),
+    pytest.param(('<head><title><img src="x"></title></head>'), id="markup_shown_in_a_title"),
 ]
 
 
