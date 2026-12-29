@@ -31,7 +31,7 @@ repos:
           - stylelint-config-recess-order@7.10.2
           - stylelint-config-standard@41.1.0
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 523d54b27c5b6543947ca8eed9e22a73fa5115d4 # frozen: v1.12.6
+    rev: 8a650a2496bdfc8995f97adcae486bce70e9e5ee # frozen: v1.12.7
     hooks:
       - id: tombi-format
         exclude: ^uv.lock$
