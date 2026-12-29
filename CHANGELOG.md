@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `H047` no longer reports a disabled form control or a hidden input that carries a `tabindex`, as in `<button disabled tabindex="0" aria-hidden="true">`. Neither can take focus, so neither strands a keyboard user. It now also reports `tabindex="-0"`, which is zero and puts the element in the tab order.
+
 ## [1.55.0] - 2026-12-29
 
 ### Feature

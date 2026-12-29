@@ -31,6 +31,11 @@ if TYPE_CHECKING:
 _ALWAYS_FOCUSABLE: Final = frozenset(("button", "iframe", "select", "summary", "textarea"))
 _FOCUSABLE_WITH_HREF: Final = frozenset(("a", "area"))
 _FOCUSABLE_WITH_CONTROLS: Final = frozenset(("audio", "video"))
+# A disabled form control is not focusable, whatever its tabindex says.
+# On any other element `disabled` is not an attribute the browser reads.
+_DISABLEABLE: Final = frozenset(
+    ("button", "input", "option", "optgroup", "select", "textarea")
+)
 _ARIA_HIDDEN_PATTERN: Final = compile_pattern(r"(?<![-.:\w])aria-hidden\s*=", re.I)
 
 
@@ -49,16 +54,20 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str]:
 def _is_focusable(name: str, attributes: dict[str, str]) -> bool:
     """Whether the element takes focus by itself.
 
-    A tabindex decides the question outright when it is a plain number.
-    One written by a template tag says nothing either way, so the element
-    is judged on what it is instead.
+    A tabindex decides the question outright when it is a plain number,
+    unless the element cannot take focus at all: a disabled form control
+    and a hidden input stay out of the tab order whatever tabindex they
+    carry. One written by a template tag says nothing either way, so the
+    element is judged on what it is instead.
     """
+    if name in _DISABLEABLE and "disabled" in attributes:
+        return False
+    if name == "input" and attributes.get("type", "").lower() == "hidden":
+        return False
+
     tabindex = attributes.get("tabindex")
-    if tabindex is not None:
-        if tabindex.lstrip("+").isdigit():
-            return True
-        if tabindex.startswith("-") and tabindex[1:].isdigit():
-            return False
+    if tabindex is not None and re.fullmatch(r"[+-]?[0-9]+", tabindex):
+        return int(tabindex) >= 0
 
     if "disabled" in attributes:
         return False

@@ -48,6 +48,21 @@ test_data = [
         ('<input type="hidden" aria-hidden="true">'), (False), id="a hidden input is not focusable"
     ),
     pytest.param(
+        ('<button disabled tabindex="0" aria-hidden="true">x</button>'),
+        (False),
+        id="a disabled control stays out of the order whatever its tabindex",
+    ),
+    pytest.param(
+        ('<input type="hidden" tabindex="0" aria-hidden="true">'),
+        (False),
+        id="and so does a hidden input",
+    ),
+    pytest.param(
+        ('<div tabindex="-0" aria-hidden="true">x</div>'),
+        (True),
+        id="a tabindex of minus zero is zero",
+    ),
+    pytest.param(
         ('<button aria-hidden="false">x</button>'), (False), id="only true hides the element"
     ),
     pytest.param(
