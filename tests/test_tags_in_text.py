@@ -26,6 +26,7 @@ kept = [
     pytest.param(
         "<title>{% block title %}{{ a }} <div>{% endblock %}</title>\n<p>a</p>\n", id="in_a_block"
     ),
+    pytest.param('<p id="box2991">#10641</p>\n<title>a <div></title>\n', id="a_number"),
     pytest.param(
         '<p title="The <script> tag">a</p>\n<p>b</p>\n<script>c</script>\n', id="script_in_a_value"
     ),
@@ -97,9 +98,9 @@ reported = [
     pytest.param("<title CLASS='a'>b <img></title>\n", ["H008", "H010"], id="title_tag"),
     pytest.param('<svg><title><img src="a"></title></svg>\n', ["H013"], id="svg"),
     pytest.param(
-        "<svg><svg></svg><title><img></title></svg>\n<title><img></title>\n",
+        "<svg><foreignObject><title><img></title></foreignObject><title><img></title></svg>\n",
         ["H013"],
-        id="nested_svg",
+        id="html_in_an_svg",
     ),
     pytest.param(
         '<p title="<script>">a</p><img src="b"><script>c</script>\n',
@@ -107,6 +108,11 @@ reported = [
         id="after_an_attribute_value",
     ),
     pytest.param("<title>a<img>\n<title>b</title>\n", ["H013", "H025"], id="title_never_closed"),
+    pytest.param(
+        "{% if a %}<svg>{% else %}<svg id='b'>{% endif %}</svg>\n<title><img></title>\n",
+        ["H008"],
+        id="svg_opened_in_branches",
+    ),
 ]
 
 
@@ -130,6 +136,8 @@ def test_a_finding_shows_the_tag_as_written() -> None:
         "<title>\u2991 <b></title>",
         "<title>&#x2991; <b></title>",
         "<title>&#10641; <b></title>",
+        r"<title>{{ '\u2991' }} <b></title>",
+        r"<title>{{ '\u{2991}' }} <b></title>",
         "<title>a < b <!-- djlint:off --></title>",
         "<title>a<title><b>",
         "{# <title><b></title> #}",

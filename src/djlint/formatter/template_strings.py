@@ -38,7 +38,8 @@ _RESTORE: Final = str.maketrans(f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1", "{
 # One of them in the template, also as an escape or a character reference,
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
-    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1]|29f[cd]|1074[89]|[\\ux{{]0*2991|&#0*10641",
+    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1]"
+    r"|(?:\\[ux]?\{?|&#x)0*(?:29f[cd]|2991)|&#0*(?:1074[89]|10641)",
     re.IGNORECASE,
 )
 
@@ -108,8 +109,8 @@ _MARKUP_PATTERN: Final = compile_pattern(
       (?P<title>(?:{_TEMPLATE_TAG}|(?!</?title{_NAME_END}).)*+)(?=</title{_NAME_END})
     | (?P<opening><(?P<name>script|style|textarea){_NAME_END}{TAG_ATTRIBUTES}>)
       .*?(?:(?=</(?P=name){_NAME_END})|\Z)
-    | (?P<opening>(?P<svg><svg{_NAME_END}{TAG_ATTRIBUTES}(?<!/)>)|<[a-z][-.:\w]*+{TAG_ATTRIBUTES}>)
-    | (?P<svg_end></svg{_NAME_END})
+    | (?P<opening><(?P<opened>[a-z][-.:\w]*+){TAG_ATTRIBUTES}>)
+    | </(?P<closed>svg|foreignobject){_NAME_END}
     """,
     RE_FLAGS_ISX,
 )
@@ -132,27 +133,30 @@ def _hold_title_tag(match: re.Match[str]) -> str:
 def _hold_tags_in_text(html: str) -> str:
     """Swap the "<" of the tags in titles, and of verbatim elements in attribute values.
 
-    The title of an svg is left alone: it can hold markup.
+    The title of an svg is left alone: it can hold markup. The last tag that
+    enters or leaves one tells, not a count of them, since each branch of a
+    condition may open the same svg.
     """
     if not _MAY_HOLD_TAGS_PATTERN.search(html):
         return html
     parts: list[str] = []
     position = 0
-    svg_depth = 0
+    in_svg = False
     for match in _MARKUP_PATTERN.finditer(html):
-        if match["svg_end"] is not None:
-            svg_depth = max(svg_depth - 1, 0)
+        if match["closed"] is not None:
+            in_svg = match["closed"].lower() != "svg"
         if match["opening"] is None:
             continue
-        if match["svg"] is not None:
-            svg_depth += 1
+        name = (match["opened"] or "").lower()
+        if name in {"svg", "foreignobject"} and not match["opening"].endswith("/>"):
+            in_svg = name == "svg"
         start, end = match.span("opening")
         parts += (
             html[position : start + 1],
             _VERBATIM_TAG_START_PATTERN.sub(_HELD_TAG_START, html[start + 1 : end]),
         )
         position = end
-        if match["title"] and not svg_depth:
+        if match["title"] and not in_svg:
             parts.append(_TITLE_TAG_START_PATTERN.sub(_hold_title_tag, match["title"]))
             position = match.end("title")
     return "".join((*parts, html[position:]))
