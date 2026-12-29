@@ -1226,7 +1226,7 @@ html 註解只會對瀏覽器隱藏標記，而不會對範本引擎隱藏。`<!
 
 `aria-hidden="true"` 會將元素移出無障礙樹，但仍將它留在 Tab 鍵順序中，因此鍵盤使用者仍會移到它上面，卻聽不到任何宣告內容。隱藏裝飾性圖示是這個屬性的一般用法，不會回報；只有本身就能取得焦點的元素才會回報。
 
-元素在下列情況下會被視為可取得焦點：它是 `button`、`select`、`textarea`、`iframe` 或 `summary`；帶有 `href` 的 `a` 或 `area`；非隱藏的 `input`；帶有 `controls` 的 `audio` 或 `video`；或任何帶有 `contenteditable` 或 `tabindex` 為 `0` 以上的元素。`disabled` 的控制項，或帶有 `tabindex="-1"` 的控制項，本來就不在 Tab 鍵順序中，因此不予檢查。帶有 `hidden` 或 `inert` 的元素同樣無法取得焦點，而類型由範本標籤寫出的 `input` 可能是隱藏的，因此兩者都不會被回報。
+元素在下列情況下會被視為可取得焦點：它是 `button`、`select`、`textarea`、`iframe` 或 `summary`；帶有 `href` 的 `a` 或 `area`；非隱藏的 `input`；帶有 `controls` 的 `audio` 或 `video`；或任何帶有 `contenteditable`（空值、`true` 或 `plaintext-only`）或 `tabindex` 為 `0` 以上的元素。`disabled` 的控制項，或帶有 `tabindex="-1"` 的控制項，本來就不在 Tab 鍵順序中，因此不予檢查。帶有 `hidden`（`hidden="until-found"` 除外）或 `inert` 的元素同樣無法取得焦點，而類型由範本標籤寫出的 `input` 可能是隱藏的，因此兩者都不會被回報。
 
 不要這樣寫：
 

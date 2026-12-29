@@ -1226,7 +1226,7 @@ Do:
 
 `aria-hidden="true"` takes an element out of the accessibility tree but leaves it in the tab order, so a keyboard user still lands on it and hears nothing announced. Hiding a decorative icon is the ordinary use of the attribute and is not reported; only an element that takes focus by itself is.
 
-An element counts as focusable when it is a `button`, `select`, `textarea`, `iframe` or `summary`, an `a` or `area` with an `href`, an `input` that is not hidden, an `audio` or `video` with `controls`, or anything carrying `contenteditable` or a `tabindex` of `0` or more. A `disabled` control, or one with `tabindex="-1"`, is already out of the tab order and is left alone. An element with `hidden` or `inert` cannot take focus either, and an `input` whose type a template tag writes could be hidden, so neither is reported.
+An element counts as focusable when it is a `button`, `select`, `textarea`, `iframe` or `summary`, an `a` or `area` with an `href`, an `input` that is not hidden, an `audio` or `video` with `controls`, or anything carrying `contenteditable` (empty, `true` or `plaintext-only`) or a `tabindex` of `0` or more. A `disabled` control, or one with `tabindex="-1"`, is already out of the tab order and is left alone. An element with `hidden` (other than `hidden="until-found"`) or `inert` cannot take focus either, and an `input` whose type a template tag writes could be hidden, so neither is reported.
 
 Don't:
 

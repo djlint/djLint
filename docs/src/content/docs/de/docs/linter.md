@@ -1226,7 +1226,7 @@ Sondern so:
 
 `aria-hidden="true"` nimmt ein Element aus dem Barrierefreiheitsbaum, lässt es aber in der Tab-Reihenfolge, sodass Tastaturnutzer trotzdem darauf landen und nichts angesagt bekommen. Ein dekoratives Icon auszublenden ist die übliche Verwendung des Attributs und wird nicht gemeldet; gemeldet wird nur ein Element, das von sich aus den Fokus erhält.
 
-Ein Element gilt als fokussierbar, wenn es ein `button`, `select`, `textarea`, `iframe` oder `summary` ist, ein `a` oder `area` mit `href`, ein `input`, das nicht hidden ist, ein `audio` oder `video` mit `controls` oder irgendein Element mit `contenteditable` oder einem `tabindex` von `0` oder mehr. Ein `disabled`-Bedienelement oder eines mit `tabindex="-1"` ist bereits nicht in der Tab-Reihenfolge und bleibt unangetastet. Auch ein Element mit `hidden` oder `inert` kann den Fokus nicht erhalten, und ein `input`, dessen Typ ein Template-Tag schreibt, könnte hidden sein; beides wird nicht gemeldet.
+Ein Element gilt als fokussierbar, wenn es ein `button`, `select`, `textarea`, `iframe` oder `summary` ist, ein `a` oder `area` mit `href`, ein `input`, das nicht hidden ist, ein `audio` oder `video` mit `controls` oder irgendein Element mit `contenteditable` (leer, `true` oder `plaintext-only`) oder einem `tabindex` von `0` oder mehr. Ein `disabled`-Bedienelement oder eines mit `tabindex="-1"` ist bereits nicht in der Tab-Reihenfolge und bleibt unangetastet. Auch ein Element mit `hidden` (außer `hidden="until-found"`) oder `inert` kann den Fokus nicht erhalten, und ein `input`, dessen Typ ein Template-Tag schreibt, könnte hidden sein; beides wird nicht gemeldet.
 
 Nicht so:
 

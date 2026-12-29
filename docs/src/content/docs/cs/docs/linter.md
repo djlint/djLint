@@ -1226,7 +1226,7 @@ Správně:
 
 `aria-hidden="true"` vyjme element ze stromu přístupnosti, ale ponechá ho v pořadí tabulátoru, takže uživatel klávesnice na něj stále narazí a neuslyší žádné ohlášení. Skrytí dekorativní ikony je běžné použití tohoto atributu a nehlásí se; hlásí se jen element, který sám získává fokus.
 
-Element se považuje za fokusovatelný, pokud je to `button`, `select`, `textarea`, `iframe` nebo `summary`, `a` nebo `area` s `href`, `input`, který není skrytý, `audio` nebo `video` s `controls`, nebo cokoli s `contenteditable` nebo `tabindex` s hodnotou `0` či vyšší. Ovládací prvek s `disabled` nebo s `tabindex="-1"` už v pořadí tabulátoru není a nehlásí se. Fokus nemůže získat ani prvek s `hidden` nebo `inert` a `input`, jehož typ zapisuje šablonová značka, může být skrytý, takže se nehlásí ani jeden z nich.
+Element se považuje za fokusovatelný, pokud je to `button`, `select`, `textarea`, `iframe` nebo `summary`, `a` nebo `area` s `href`, `input`, který není skrytý, `audio` nebo `video` s `controls`, nebo cokoli s `contenteditable` (prázdný, `true` nebo `plaintext-only`) nebo `tabindex` s hodnotou `0` či vyšší. Ovládací prvek s `disabled` nebo s `tabindex="-1"` už v pořadí tabulátoru není a nehlásí se. Fokus nemůže získat ani prvek s `hidden` (kromě `hidden="until-found"`) nebo `inert` a `input`, jehož typ zapisuje šablonová značka, může být skrytý, takže se nehlásí ani jeden z nich.
 
 Špatně:
 

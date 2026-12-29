@@ -1226,7 +1226,7 @@ Un `tabindex` positif place un élément en tête de l'ordre de tabulation, avan
 
 `aria-hidden="true"` retire un élément de l'arbre d'accessibilité mais le laisse dans l'ordre de tabulation : un utilisateur au clavier y arrive donc quand même et n'entend rien d'annoncé. Masquer une icône décorative est l'usage ordinaire de l'attribut et n'est pas signalé ; seul l'est un élément qui prend le focus par lui-même.
 
-Un élément est considéré comme focalisable lorsqu'il s'agit d'un `button`, `select`, `textarea`, `iframe` ou `summary`, d'un `a` ou `area` avec un `href`, d'un `input` qui n'est pas masqué, d'un `audio` ou `video` avec `controls`, ou de tout élément portant `contenteditable` ou un `tabindex` de `0` ou plus. Un contrôle `disabled`, ou doté de `tabindex="-1"`, est déjà hors de l'ordre de tabulation et n'est pas touché. Un élément avec `hidden` ou `inert` ne peut pas non plus recevoir le focus, et un `input` dont le type est écrit par une balise de template pourrait être masqué ; aucun des deux n'est donc signalé.
+Un élément est considéré comme focalisable lorsqu'il s'agit d'un `button`, `select`, `textarea`, `iframe` ou `summary`, d'un `a` ou `area` avec un `href`, d'un `input` qui n'est pas masqué, d'un `audio` ou `video` avec `controls`, ou de tout élément portant `contenteditable` (vide, `true` ou `plaintext-only`) ou un `tabindex` de `0` ou plus. Un contrôle `disabled`, ou doté de `tabindex="-1"`, est déjà hors de l'ordre de tabulation et n'est pas touché. Un élément avec `hidden` (sauf `hidden="until-found"`) ou `inert` ne peut pas non plus recevoir le focus, et un `input` dont le type est écrit par une balise de template pourrait être masqué ; aucun des deux n'est donc signalé.
 
 À éviter :
 

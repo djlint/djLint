@@ -104,6 +104,11 @@ test_data = [
         id="an input whose type a template tag writes could be hidden",
     ),
     pytest.param(
+        ('<input type="${type}" aria-hidden="true">'),
+        (False),
+        id="and so could one written by a mako expression",
+    ),
+    pytest.param(
         ('<button tabindex="-1" tabindex="0" aria-hidden="true">x</button>'),
         (False),
         id="the first of two tabindexes counts",
