@@ -1342,10 +1342,10 @@ def _build_ignored_inline_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <script.*?\</script>
-    | <style.*?\</style>
-    | <pre.*?\</pre>
-    | <textarea.*?\</textarea>
+      <script(?![-.:\w]).*?</script>
+    | <style(?![-.:\w]).*?</style>
+    | <pre(?![-.:\w]).*?</pre>
+    | <textarea(?![-.:\w]).*?</textarea>
     |"""
         + _IGNORED_INLINE_BLOCKS_TAIL
     )
@@ -1430,8 +1430,8 @@ def _build_ignored_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <(pre|textarea).*?</(\1)>
-    | <(script|style).*?(?=(\</(?:\3)>))
+      <(pre|textarea)(?![-.:\w]).*?</\1>
+    | <(script|style)(?![-.:\w]).*?(?=</\2>)
 """
         + _IGNORED_BLOCKS_TAIL
     )

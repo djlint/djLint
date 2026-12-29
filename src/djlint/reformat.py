@@ -21,7 +21,7 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
-from djlint.formatter.template_strings import hold_string_braces, restore_strings
+from djlint.formatter.template_strings import hold_text, restore_text
 from djlint.helpers import (
     mask_highlighted_code,
     mask_unformatted_blocks,
@@ -78,7 +78,7 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     if config.profile == "liquid":
         normalized_code, highlighted_code = mask_highlighted_code(normalized_code)
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
-    normalized_code, holds_braces = hold_string_braces(normalized_code)
+    normalized_code, holds_text = hold_text(normalized_code)
 
     normalized_code = format_entities(normalized_code, config)
     normalized_code = sort_load_tags(normalized_code, config)
@@ -113,8 +113,8 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
 
     beautified_code = restore_verbatim_attribute_newlines(beautified_code)
 
-    if holds_braces:
-        beautified_code = restore_strings(beautified_code)
+    if holds_text:
+        beautified_code = restore_text(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
 
