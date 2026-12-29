@@ -63,6 +63,16 @@ test_data = [
         id="a tabindex of minus zero is zero",
     ),
     pytest.param(
+        (f'<div tabindex="{"0" * 4301}" aria-hidden="true">x</div>'),
+        (True),
+        id="a tabindex past the integer conversion limit is still judged",
+    ),
+    pytest.param(
+        (f'<div tabindex="-{"0" * 4300}1" aria-hidden="true">x</div>'),
+        (False),
+        id="and a long negative one is still out of the order",
+    ),
+    pytest.param(
         ('<button aria-hidden="false">x</button>'), (False), id="only true hides the element"
     ),
     pytest.param(

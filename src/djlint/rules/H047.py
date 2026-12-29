@@ -33,9 +33,7 @@ _FOCUSABLE_WITH_HREF: Final = frozenset(("a", "area"))
 _FOCUSABLE_WITH_CONTROLS: Final = frozenset(("audio", "video"))
 # A disabled form control is not focusable, whatever its tabindex says.
 # On any other element `disabled` is not an attribute the browser reads.
-_DISABLEABLE: Final = frozenset(
-    ("button", "input", "option", "optgroup", "select", "textarea")
-)
+_DISABLEABLE: Final = frozenset(("button", "input", "option", "optgroup", "select", "textarea"))
 _ARIA_HIDDEN_PATTERN: Final = compile_pattern(r"(?<![-.:\w])aria-hidden\s*=", re.I)
 
 
@@ -67,7 +65,9 @@ def _is_focusable(name: str, attributes: dict[str, str]) -> bool:
 
     tabindex = attributes.get("tabindex")
     if tabindex is not None and re.fullmatch(r"[+-]?[0-9]+", tabindex):
-        return int(tabindex) >= 0
+        # Judge the sign from the digits: int() refuses a value longer
+        # than Python's conversion limit, and "-0" is zero either way.
+        return not (tabindex.startswith("-") and tabindex.strip("-0"))
 
     if "disabled" in attributes:
         return False
