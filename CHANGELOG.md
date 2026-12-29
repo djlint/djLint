@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.2] - 2026-12-29
+
 ### Bug fixes
 
 - Tags written in a `<title>` are text, so the formatter keeps them and no rule reports them. Before, `<title>How to use <div></title>` got `H025` and the rest of the page was indented a level deeper, and `<title><img src="x"></title>` got `H013`. Template tags in a title are still formatted and checked, and the title of an svg is still markup.
