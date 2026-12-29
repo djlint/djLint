@@ -1226,7 +1226,7 @@ html 注释只能对浏览器隐藏标记，却瞒不过模板引擎。在 Djang
 
 `aria-hidden="true"` 会把元素移出无障碍树，但它仍留在 Tab 键顺序中，因此键盘用户仍会定位到它，却听不到任何播报。隐藏装饰性图标是这个属性的正常用法，不会被报告；只有本身能获得焦点的元素才会被报告。
 
-以下元素被视为可获得焦点：`button`、`select`、`textarea`、`iframe` 或 `summary`，带有 `href` 的 `a` 或 `area`，非隐藏的 `input`，带有 `controls` 的 `audio` 或 `video`，以及任何带有 `contenteditable` 或 `tabindex` 为 `0` 及以上的元素。`disabled` 的控件或带有 `tabindex="-1"` 的控件本来就不在 Tab 键顺序中，不会被报告。
+以下元素被视为可获得焦点：`button`、`select`、`textarea`、`iframe` 或 `summary`，带有 `href` 的 `a` 或 `area`，非隐藏的 `input`，带有 `controls` 的 `audio` 或 `video`，以及任何带有 `contenteditable`（空值、`true` 或 `plaintext-only`）或 `tabindex` 为 `0` 及以上的元素。`disabled` 的控件或带有 `tabindex="-1"` 的控件本来就不在 Tab 键顺序中，不会被报告。带有 `hidden`（`hidden="until-found"` 除外）或 `inert` 的元素同样无法获得焦点，而类型由模板标签写出的 `input` 可能是隐藏的，因此两者都不会被报告。
 
 错误示例：
 

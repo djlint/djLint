@@ -1226,7 +1226,7 @@ Yapın:
 
 `aria-hidden="true"` bir öğeyi erişilebilirlik ağacından çıkarır ama sekme sırasında bırakır. Klavye kullanıcısı yine o öğeye gelir ve hiçbir şey duyurulmaz. Dekoratif bir simgeyi gizlemek bu özniteliğin olağan kullanımıdır ve bildirilmez; yalnızca kendi başına odak alan bir öğe bildirilir.
 
-Bir öğe şu durumlarda odaklanılabilir sayılır: bir `button`, `select`, `textarea`, `iframe` ya da `summary` ise, `href` içeren bir `a` ya da `area` ise, gizli olmayan bir `input` ise, `controls` içeren bir `audio` ya da `video` ise veya `contenteditable` ya da `0` veya daha büyük bir `tabindex` taşıyorsa. `disabled` bir denetim ya da `tabindex="-1"` taşıyan bir denetim zaten sekme sırasının dışındadır ve olduğu gibi bırakılır.
+Bir öğe şu durumlarda odaklanılabilir sayılır: bir `button`, `select`, `textarea`, `iframe` ya da `summary` ise, `href` içeren bir `a` ya da `area` ise, gizli olmayan bir `input` ise, `controls` içeren bir `audio` ya da `video` ise veya `contenteditable` (boş, `true` ya da `plaintext-only`) ya da `0` veya daha büyük bir `tabindex` taşıyorsa. `disabled` bir denetim ya da `tabindex="-1"` taşıyan bir denetim zaten sekme sırasının dışındadır ve olduğu gibi bırakılır. `hidden` (`hidden="until-found"` hariç) veya `inert` taşıyan bir öğe de odak alamaz; türünü bir şablon etiketinin yazdığı `input` ise gizli olabilir, bu yüzden ikisi de bildirilmez.
 
 Yapmayın:
 

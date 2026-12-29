@@ -28,10 +28,16 @@ if TYPE_CHECKING:
     from djlint.settings import Config
     from djlint.types import LintError
 
-_ALWAYS_FOCUSABLE: Final = frozenset(("button", "iframe", "select", "summary", "textarea"))
+_ALWAYS_FOCUSABLE: Final = frozenset(("button", "iframe", "input", "select", "summary", "textarea"))
 _FOCUSABLE_WITH_HREF: Final = frozenset(("a", "area"))
 _FOCUSABLE_WITH_CONTROLS: Final = frozenset(("audio", "video"))
+# On any other element `disabled` does not stop it taking focus, a
+# `<fieldset>` with a tabindex included.
+_DISABLEABLE: Final = frozenset(("button", "input", "option", "optgroup", "select", "textarea"))
+# Any other value, such as "inherit", leaves the element as it is.
+_EDITABLE: Final = frozenset(("", "plaintext-only", "true"))
 _ARIA_HIDDEN_PATTERN: Final = compile_pattern(r"(?<![-.:\w])aria-hidden\s*=", re.I)
+_INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
 
 
 def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str]:
@@ -42,36 +48,46 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str]:
         name, value = match.group(1, 2)
         if not name:
             continue
-        found[name.lower()] = (value or "").strip("\"'").strip()
+        # Of an attribute written twice, the browser keeps the first.
+        found.setdefault(name.lower(), (value or "").strip("\"'").strip())
     return found
 
 
 def _is_focusable(name: str, attributes: dict[str, str]) -> bool:
     """Whether the element takes focus by itself.
 
-    A tabindex decides the question outright when it is a plain number.
-    One written by a template tag says nothing either way, so the element
-    is judged on what it is instead.
+    Some elements cannot take focus whatever tabindex they carry: a
+    disabled form control, a hidden input and anything `hidden` or
+    `inert`. An input whose type is written by a template tag could be
+    hidden, so it is not judged.
+
+    For the rest, a tabindex decides the question outright when it is a
+    plain number. One written by a template tag says nothing either way,
+    so the element is judged on what it is instead.
     """
-    tabindex = attributes.get("tabindex")
-    if tabindex is not None:
-        if tabindex.lstrip("+").isdigit():
-            return True
-        if tabindex.startswith("-") and tabindex[1:].isdigit():
+    if name in _DISABLEABLE and "disabled" in attributes:
+        return False
+    # An element hidden until found is still rendered and takes focus.
+    if "inert" in attributes or attributes.get("hidden", "until-found").lower() != "until-found":
+        return False
+    if name == "input":
+        input_type = attributes.get("type", "").lower()
+        if input_type == "hidden" or "{" in input_type:
             return False
 
-    if "disabled" in attributes:
-        return False
+    tabindex = attributes.get("tabindex", "")
+    if _INTEGER_PATTERN.fullmatch(tabindex):
+        # The sign is read from the digits: int() refuses a value longer
+        # than Python's conversion limit, and "-0" is zero.
+        return not (tabindex.startswith("-") and tabindex.strip("-0"))
+
     if name in _ALWAYS_FOCUSABLE:
         return True
     if name in _FOCUSABLE_WITH_HREF:
         return "href" in attributes
-    if name == "input":
-        return attributes.get("type", "").lower() != "hidden"
     if name in _FOCUSABLE_WITH_CONTROLS:
         return "controls" in attributes
-    editable = attributes.get("contenteditable")
-    return editable is not None and editable.lower() != "false"
+    return attributes.get("contenteditable", "false").lower() in _EDITABLE
 
 
 def run(

@@ -1226,7 +1226,7 @@ Haz esto:
 
 `aria-hidden="true"` saca un elemento del árbol de accesibilidad pero lo deja en el orden de tabulación, así que quien usa el teclado sigue llegando a él y no oye que se anuncie nada. Ocultar un icono decorativo es el uso normal del atributo y no se notifica; solo se notifica un elemento que recibe el foco por sí mismo.
 
-Un elemento se considera enfocable cuando es un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con `href`, un `input` que no es de tipo hidden, un `audio` o `video` con `controls`, o cualquier elemento con `contenteditable` o con un `tabindex` de `0` o más. Un control `disabled`, o uno con `tabindex="-1"`, ya está fuera del orden de tabulación y se respeta.
+Un elemento se considera enfocable cuando es un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con `href`, un `input` que no es de tipo hidden, un `audio` o `video` con `controls`, o cualquier elemento con `contenteditable` (vacío, `true` o `plaintext-only`) o con un `tabindex` de `0` o más. Un control `disabled`, o uno con `tabindex="-1"`, ya está fuera del orden de tabulación y se respeta. Un elemento con `hidden` (salvo `hidden="until-found"`) o `inert` tampoco puede recibir el foco, y un `input` cuyo tipo escribe una etiqueta de plantilla podría estar oculto, así que no se notifica ninguno de los dos.
 
 No hagas esto:
 
