@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- `H045` now reports an iframe whose `title`, `aria-label` or `aria-labelledby` is empty or only whitespace, as in `<iframe src="/report/" title="">`. The attribute was there, but it gave the frame no accessible name, the same way `lang=""` names no language in `H005`.
 - Joining a call or a `{% set %}` written across lines with other content around it no longer needs a second run to indent the rest. Before, when `{% if a %}{{ f(` and `1` and `) }}` became `{% if a %}{{ f(1) }}`, the lines after it were indented a level too far or too little until the next run.
 
 ## [1.55.2] - 2026-12-29

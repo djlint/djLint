@@ -30,6 +30,35 @@ test_data = [
     ),
     pytest.param(('<iframe src="/report/" title="Quarterly report"></iframe>'), ([]), id="title"),
     pytest.param(
+        ('<iframe src="/report/" title=""></iframe>'),
+        ([
+            {
+                "code": "H045",
+                "line": "1:0",
+                "match": '<iframe src="/report',
+                "message": "Iframe tag should have a title attribute.",
+            }
+        ]),
+        id="an empty title names nothing",
+    ),
+    pytest.param(
+        ('<iframe src="/report/" aria-label="  "></iframe>'),
+        ([
+            {
+                "code": "H045",
+                "line": "1:0",
+                "match": '<iframe src="/report',
+                "message": "Iframe tag should have a title attribute.",
+            }
+        ]),
+        id="a whitespace aria-label names nothing either",
+    ),
+    pytest.param(
+        ('<iframe src="/report/" title="" aria-label="Quarterly report"></iframe>'),
+        ([]),
+        id="an empty title beside a real name",
+    ),
+    pytest.param(
         ('<iframe src="/report/" aria-label="Quarterly report"></iframe>'),
         ([]),
         id="aria-label also names the frame",
