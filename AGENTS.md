@@ -84,8 +84,8 @@ PR=123
 # Step 1: the state and title of the check on the last commit
 SHA=$(gh pr view $PR -R djlint/djLint --json headRefOid --jq .headRefOid)
 gh api "repos/djlint/djLint/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '.check_runs[] | .status + ": " + .output.title'
-# Step 2: the text of each review, with the commit it's about. CLEAN drops most of CodeRabbit's HTML, but not in code
-CLEAN='gsub("(?s)(?<code>```.*?```|~~~.*?~~~|`[^`\\n]+`)|<!--.*?-->|</?(?:a|br|dd|details|dl|img|li|ol|picture|source|strong|sub|summary)\\b[^>]*>"; .code // "") | gsub("\\n\\s*\\n+"; "\n")'
+# Step 2: the text of each review, with the commit it's about. CLEAN drops most of CodeRabbit's HTML and the blank lines, but not in code
+CLEAN='gsub("(?s)(?<code>```.*?```|~~~.*?~~~|`[^`\\n]+`)|<!--.*?-->|</?(?:a|br|dd|details|dl|img|li|ol|picture|source|strong|sub|summary)\\b[^>]*>"; .code // "") | gsub("(?s)(?<code>```.*?```|~~~.*?~~~)|\\n\\s*\\n"; .code // "\n")'
 gh api --paginate repos/djlint/djLint/pulls/$PR/reviews \
   --jq '.[] | select(.user.login == "coderabbitai[bot]" and .body != "") | "=== " + .commit_id[:8] + (.body | split("Review info")[0] | '"$CLEAN"')'
 # Step 2: the open threads
