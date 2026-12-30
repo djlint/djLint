@@ -60,6 +60,10 @@ _COMMENT_OPENING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*comment\b", re.
 _COMMENT_CLOSING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*endcomment[ \t]*[-+]?%}", re.I)
 
 
+def _without_comments(text: str) -> str:
+    return _COMMENT_PATTERN.sub("", text).strip().lower()
+
+
 def _is_interactive(html: str, token: TagToken, name: str) -> bool:
     """Whether the element, given its opening tag, is interactive content.
 
@@ -77,21 +81,21 @@ def _is_interactive(html: str, token: TagToken, name: str) -> bool:
     area = token.name_end, token.attributes_end
     if name == "a":
         return _HREF_PATTERN.search(html, *area) is not None and any(
-            attribute.name.lower() in {"href", "[href]"}
+            _without_comments(attribute.name) in {"href", "[href]"}
             for attribute in tokenize_attributes(html, *area)
         )
     if name != "input" or _TYPE_PATTERN.search(html, *area) is None:
         return True
 
     for attribute in tokenize_attributes(html, *area):
-        attribute_name = attribute.name.lower()
+        attribute_name = _without_comments(attribute.name)
         if attribute_name.startswith(("{", "$")) and attribute_name.endswith("}type"):
             return False
         if attribute_name == "type":
             if attribute.value_start is None:
                 return True
-            value = _COMMENT_PATTERN.sub("", html[attribute.value_start : attribute.value_end])
-            return not _TEMPLATE_PATTERN.search(value) and value.strip().lower() != "hidden"
+            value = _without_comments(html[attribute.value_start : attribute.value_end])
+            return not _TEMPLATE_PATTERN.search(value) and value != "hidden"
     return True
 
 

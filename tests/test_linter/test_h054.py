@@ -210,6 +210,16 @@ test_data = [
         id="a name that starts with text is not the type",
     ),
     pytest.param(
+        ('<a href{% if x %}="/a"{% else %}="/b"{% endif %}><button>x</button></a>'),
+        (True),
+        id="an href with a value in each branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input ty{# type #}pe="hidden"></a>'),
+        (False),
+        id="a comment in the name of a hidden type",
+    ),
+    pytest.param(
         ('<a href="/x"><input type=hid{# note #}den></a>'),
         (False),
         id="a comment in a hidden type without quotes",

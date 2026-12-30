@@ -481,8 +481,9 @@ def _after_unquoted(source: str, start: int, stops: str, unclosed: set[int]) -> 
         char = source[cursor]
         if char in "{$" and (template_end := _after_template(source, cursor, unclosed)) is not None:
             after = source[template_end : template_end + 1]
+            ends = after.isspace() or (after != "{" and after in stops)
             if _TEMPLATE_COMMENT.match(source, cursor):
-                if not after or after.isspace() or after in stops:
+                if ends:
                     break
                 cursor = template_end
                 continue
@@ -492,7 +493,7 @@ def _after_unquoted(source: str, start: int, stops: str, unclosed: set[int]) -> 
                 cursor = template_end
                 continue
             branches = _BRANCHING_BLOCK_TAG.match(source, cursor) is not None
-            if branches and after.isspace() and cursor > start:
+            if branches and ends and cursor > start:
                 break
             if _ends_an_outer_block(source, cursor, opened):
                 break
@@ -564,7 +565,9 @@ def tokenize_attributes(source: str, start: int, end: int) -> Iterator[Attribute
             continue
         name_start = cursor
         name_end = _after_unquoted(area, name_start, _NAME_STOPS, unclosed)
-        if name_end == name_start:
+        # A value with no name belongs to the one before a condition, as in
+        # `alt{% if x %}="a"{% endif %}`.
+        if name_end == name_start and area[cursor] != "=":
             cursor += 1
             continue
 
@@ -583,6 +586,8 @@ def tokenize_attributes(source: str, start: int, end: int) -> Iterator[Attribute
             else:
                 cursor = value_end = _after_unquoted(area, value_start, ">", unclosed)
         elif area[name_start] in "{$" and area[name_end - 1] == "}":
+            continue
+        if name_end == name_start:
             continue
         yield AttributeToken(
             start=start + name_start,
