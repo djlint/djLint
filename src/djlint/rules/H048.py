@@ -52,20 +52,17 @@ def run(
         if not _ARIA_NAME_PATTERN.search(html, token.name_end, token.attributes_end):
             continue
 
-        ignored = None
         for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
             name = attribute.name.lower()
-            if not name.startswith("aria-") or "{" in name or name in HTML_ARIA_ATTRIBUTE_NAMES:
+            if (
+                not name.startswith("aria-")
+                or "{" in name
+                or name in HTML_ARIA_ATTRIBUTE_NAMES
+                or overlaps_ignored_block(config, html, attribute)
+                or inside_ignored_rule(config, html, attribute, rule["name"])
+                or inside_ignored_linter_block(config, html, attribute)
+            ):
                 continue
-
-            if ignored is None:
-                ignored = (
-                    overlaps_ignored_block(config, html, token)
-                    or inside_ignored_rule(config, html, token, rule["name"])
-                    or inside_ignored_linter_block(config, html, token)
-                )
-            if ignored:
-                break
 
             errors.append({
                 "code": rule["name"],

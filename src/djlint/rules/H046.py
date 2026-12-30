@@ -22,9 +22,10 @@ from djlint.lint import get_line
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from typing import Any, Final
 
-    from djlint.formatter.tokenizer import TagToken
+    from djlint.formatter.tokenizer import AttributeToken, TagToken
     from djlint.settings import Config
     from djlint.types import LintError
 
@@ -33,22 +34,21 @@ _TABINDEX_PATTERN: Final = compile_pattern(r"(?<![-.:\w])tabindex(?![-.:\w])", r
 _POSITIVE_PATTERN: Final = compile_pattern(r"[ \t\n\f\r]*\+?0*[1-9]")
 
 
-def _has_positive_tabindex(html: str, token: TagToken) -> bool:
-    """Whether the tag has a tabindex of 1 or more, in any template branch.
+def _tabindexes(html: str, token: TagToken) -> Iterator[AttributeToken]:
+    """Yield each tabindex of the tag that a browser may use.
 
-    Of an attribute written twice, the browser keeps the first. A template
-    tag before the first may make it conditional, so the next one counts too.
+    Of an attribute written twice, the browser keeps the first. After a
+    template tag the first may not be written, so the next one counts too.
     """
+    conditional = False
+    previous_end = token.name_end
     for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
-        if attribute.name.lower() != "tabindex":
-            continue
-        if attribute.value_start is not None and _POSITIVE_PATTERN.match(
-            html, attribute.value_start, attribute.value_end
-        ):
-            return True
-        if "{" not in html[token.name_end : attribute.start]:
-            return False
-    return False
+        conditional = conditional or "{" in html[previous_end : attribute.start]
+        previous_end = attribute.end
+        if attribute.name.lower() == "tabindex":
+            yield attribute
+            if not conditional:
+                return
 
 
 def run(
@@ -71,22 +71,23 @@ def run(
         if not _TABINDEX_PATTERN.search(html, token.name_end, token.attributes_end):
             continue
 
-        if not _has_positive_tabindex(html, token):
-            continue
+        for attribute in _tabindexes(html, token):
+            if (
+                attribute.value_start is None
+                or not _POSITIVE_PATTERN.match(html, attribute.value_start, attribute.value_end)
+                or overlaps_ignored_block(config, html, attribute)
+                or inside_ignored_rule(config, html, attribute, rule["name"])
+                or inside_ignored_linter_block(config, html, attribute)
+            ):
+                continue
 
-        if (
-            overlaps_ignored_block(config, html, token)
-            or inside_ignored_rule(config, html, token, rule["name"])
-            or inside_ignored_linter_block(config, html, token)
-        ):
-            continue
-
-        errors.append({
-            "code": rule["name"],
-            "line": get_line(token.start, line_ends),
-            "end": get_line(token.end, line_ends),
-            "match": html[token.start : token.end].strip()[:20],
-            "message": rule["message"],
-        })
+            errors.append({
+                "code": rule["name"],
+                "line": get_line(token.start, line_ends),
+                "end": get_line(token.end, line_ends),
+                "match": html[token.start : token.end].strip()[:20],
+                "message": rule["message"],
+            })
+            break
 
     return tuple(errors)

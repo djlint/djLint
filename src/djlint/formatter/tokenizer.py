@@ -51,6 +51,10 @@ class AttributeToken:
     value_end: int | None
     name: str
 
+    def span(self) -> tuple[int, int]:
+        """Return the source span."""
+        return self.start, self.end
+
 
 _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
@@ -442,7 +446,7 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                 elif _opens_a_value(source, name_end, cursor):
                     quote = char
                     bare_start = -1
-            elif char in "{}" and quote is None:
+            elif char in "{}" and quote is None and bare_start < 0:
                 search_from = start + 1
                 break
             elif quote is None:

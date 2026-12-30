@@ -61,7 +61,30 @@ test_data = [
     pytest.param(
         ('<a title=don\'t tabindex="1">x</a>'), (True), id="after a quote in an unquoted value"
     ),
+    pytest.param(
+        ('<b class="{{ c }}" tabindex="-1" tabindex="1">x</b>'),
+        (False),
+        id="a template tag in a value does not make the first conditional",
+    ),
+    pytest.param(
+        ('<b {% if a %}tabindex="-1"{% endif %} tabindex="1">x</b>'),
+        (True),
+        id="the first may not be written",
+    ),
     pytest.param(('<b {# tabindex="1" #}>x</b>'), (False), id="commented out"),
+    pytest.param(
+        ('<b {% comment %}tabindex="1"{% endcomment %}>x</b>'),
+        (False),
+        id="in a comment block inside the tag",
+    ),
+    pytest.param(
+        ('<b {# djlint:off #}tabindex="1"{# djlint:on #}>x</b>'),
+        (False),
+        id="in a djlint:off region inside the tag",
+    ),
+    pytest.param(
+        ('<b data-options={} tabindex="1">x</b>'), (True), id="after braces in an unquoted value"
+    ),
     pytest.param(
         ('<b data-{{ name }}tabindex="1">x</b>'), (False), id="a name a template tag begins"
     ),

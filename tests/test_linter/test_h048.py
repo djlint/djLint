@@ -43,6 +43,11 @@ test_data = [
     pytest.param(
         ('<div {# aria-lable="x" #}>y</div>'), (False), id="an attribute that is commented out"
     ),
+    pytest.param(
+        ('<div {% comment %}aria-lable="x"{% endcomment %}>y</div>'),
+        (False),
+        id="in a comment block inside the tag",
+    ),
 ]
 
 
