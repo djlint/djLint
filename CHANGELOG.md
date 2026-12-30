@@ -6,7 +6,8 @@
 
 ### Bug fixes
 
-- `H046` now reports a positive `tabindex` written with leading zeros, as in `<input tabindex="01">`. The value is still 1, so it still jumps the tab order; before, only a value whose first digit was 1-9 was reported.
+- `H046` reports a positive `tabindex` written with leading zeros, as in `<input tabindex="01">`: the browser reads it as 1, so it changes the tab order like any other. It also reports one after an unquoted value with a quote in it, as in `<a title=don't tabindex="1">`.
+- `H046` no longer reports `tabindex` in an unquoted value, as in `<a href=/search?tabindex=1>`, or a second `tabindex` on the same tag, as in `<button tabindex="-1" tabindex="1">`, where the browser keeps the first.
 
 ## [1.55.4] - 2026-12-30
 

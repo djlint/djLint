@@ -49,6 +49,22 @@ test_data = [
         (True),
         id="after a tag that leaves a quote open",
     ),
+    pytest.param(
+        ('<b tabindex="-1" tabindex="1">x</b>'), (False), id="the browser keeps the first of two"
+    ),
+    pytest.param(
+        ('<b {% if a %}tabindex="0"{% else %}tabindex="1"{% endif %}>x</b>'),
+        (True),
+        id="either branch may be the one that counts",
+    ),
+    pytest.param(("<a href=/search?tabindex=1>x</a>"), (False), id="text inside an unquoted value"),
+    pytest.param(
+        ('<a title=don\'t tabindex="1">x</a>'), (True), id="after a quote in an unquoted value"
+    ),
+    pytest.param(('<b {# tabindex="1" #}>x</b>'), (False), id="commented out"),
+    pytest.param(
+        ('<b data-{{ name }}tabindex="1">x</b>'), (False), id="a name a template tag begins"
+    ),
 ]
 
 
