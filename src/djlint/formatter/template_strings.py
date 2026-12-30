@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import TAG_ATTRIBUTES
-from djlint.helpers import RE_FLAGS_ISX, ignored_block_spans, quoted_attribute_values
+from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_ISX, ignored_block_spans, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -128,10 +128,15 @@ _MARKUP_PATTERN: Final = compile_pattern(
 
 
 # A tag or a comment in a raw block, which ends at its first closing delimiter
-# or with its line.
+# outside a string of the line, or with its line.
+_LINE_STRING: Final = _STRING.replace("[^", r"[^\n")
 _RAW_BLOCK_TAG_PATTERN: Final = compile_pattern(
-    r"\{#.*?(?:(?P<closed>#\})|$)|\{%.*?(?:(?P<closed>%\})|$)|\{\{.*?(?:(?P<closed>\}\})|$)",
-    re.MULTILINE,
+    rf"""
+      \{{\#.*?(?:(?P<closed>\#\}})|$)
+    | \{{%(?:{_LINE_STRING}|(?!%\}}).)*+(?:(?P<closed>%\}})|$)
+    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}).)*+(?:(?P<closed>\}}\}})|$)
+    """,
+    RE_FLAGS_IMX,
 )
 # A tag left open on its line, and the line that closes one, as the indenter has
 # them.
@@ -150,8 +155,8 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
 
     One opens a block that its raw block does not close, closes one that it
     does not open, or is a branch, as `{% else %}`, of such a block. A tag or a
-    comment that nothing in its raw block closes is swapped too, and so is a
-    tag written inside another. A block that is opened and closed in a raw
+    comment that nothing in its raw block closes is swapped too, and so are the
+    strings of a tag and a tag written inside another. A block that is opened and closed in a raw
     block is left as it is, and is laid out like any other.
     """
     ignored_blocks: list[tuple[int, int]] | None = None
@@ -198,6 +203,7 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
                     continue
                 end = closes.end()
             reached = end
+            unbalanced += [string.span() for string in _STRING_PATTERN.finditer(html, start, end)]
             blocks = opened.setdefault(index, [])
             if config.template_unindent_imx_pattern.match(html, start):
                 if blocks:

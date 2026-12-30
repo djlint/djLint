@@ -228,6 +228,29 @@ test_data = [
         ),
         id="a_tag_in_a_comment_opens_nothing_for_one_outside_it",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% raw %}\n"
+            '{{ "}} {% if x %}" }}\n'
+            '{{#with "}} {{/with}}"}}\n'
+            "<p>a</p>\n"
+            "{{/with}}\n"
+            "{% endraw %}\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            '        {{ "}} {% if x %}" }}\n'
+            '        {{#with "}} {{/with}}"}}\n'
+            "            <p>a</p>\n"
+            "        {{/with}}\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+        ),
+        id="a_tag_in_a_string",
+    ),
 ]
 
 
