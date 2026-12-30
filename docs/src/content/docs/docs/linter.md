@@ -84,7 +84,7 @@ Which profiles run a rule is in [Code patterns](#code-patterns). A rule named in
 | [T043](#t043) | Block name is used more than once in the template.                                           | ✔️      |
 | [H044](#h044) | Thead should not mix `th` and `td` cells.                                                    | ✔️      |
 | [T044](#t044) | Output tag holds a statement keyword; use a block tag.                                       | ✔️      |
-| [H045](#h045) | Iframe tag should have a `title` attribute.                                                  | ✔️      |
+| [H045](#h045) | Iframe tag should have a non-empty `title` attribute.                                        | ✔️      |
 | [T045](#t045) | Template tag inside an html comment still runs; use a template comment to disable it.        | ✔️      |
 | [H046](#h046) | Tabindex should not be positive.                                                             | ✔️      |
 | [H047](#h047) | Aria-hidden should not be set on a focusable element.                                        | ✔️      |
@@ -1160,11 +1160,11 @@ Do:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 A screen reader announces an iframe by its accessible name. Without one it reads out the frame's url, or nothing at all, and there is no way to tell what the embedded page is before entering it. WCAG puts this under 4.1.2 Name, Role, Value, and axe and html-validate both ship the check by default.
 
-The name can come from `title`, `aria-label` or `aria-labelledby`, and any one of the three satisfies the rule. A name written by a template tag counts, so a frame titled per page is not reported.
+The name can come from `title`, `aria-label` or `aria-labelledby`, and any one of the three satisfies the rule. A name written by a template tag counts, so a frame titled per page is not reported. An empty value names nothing, so `title=""` is reported the same as a missing attribute.
 
 Don't:
 

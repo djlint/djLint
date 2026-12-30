@@ -329,13 +329,14 @@
 - rule:
     name: H045
     skip_in_attributes: true
-    message: Iframe tag should have a title attribute.
+    message: Iframe tag should have a non-empty title attribute.
     flags: re.DOTALL|re.I
     patterns:
-      # an accessible name may come from title, aria-label or aria-labelledby;
-      # a template tag between the attributes is stepped over, and the name
-      # boundary keeps data-title from counting as title
-      - <iframe\b(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|(?!(?<![-.:\w])(?:title|aria-label|aria-labelledby)\s*=)[^'"<>{}])*/?>
+      # an accessible name may come from title, aria-label or aria-labelledby,
+      # but an empty or whitespace value names nothing, as with lang="" in
+      # H005; a template tag between the attributes is stepped over, and the
+      # name boundary keeps data-title from counting as title
+      - <iframe\b(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|(?!(?<![-.:\w])(?:title|aria-label|aria-labelledby)\s*=\s*(?:"\s*[^\s"]|'\s*[^\s']|[^\s/>"']|/(?!>)))[^'"<>{}])*/?>
 - rule:
     name: H046
     skip_in_attributes: true

@@ -84,7 +84,7 @@ Které profily pravidlo spouštějí, uvádí [Struktura kódů](#struktura-kodu
 | [T043](#t043) | Název bloku je v šabloně použit vícekrát.                                                              | ✔️      |
 | [H044](#h044) | Thead by neměl míchat buňky `th` a `td`.                                                               | ✔️      |
 | [T044](#t044) | Výstupní značka obsahuje klíčové slovo příkazu; použijte blokovou značku.                              | ✔️      |
-| [H045](#h045) | Značka iframe by měla mít atribut `title`.                                                             | ✔️      |
+| [H045](#h045) | Značka iframe by měla mít neprázdný atribut `title`.                                                   | ✔️      |
 | [T045](#t045) | Šablonová značka uvnitř html komentáře se stále provede; k jejímu vypnutí použijte šablonový komentář. | ✔️      |
 | [H046](#h046) | Tabindex by neměl být kladný.                                                                          | ✔️      |
 | [H047](#h047) | Aria-hidden by nemělo být nastavené na fokusovatelném elementu.                                        | ✔️      |
@@ -1160,11 +1160,11 @@ Správně:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Čtečka obrazovky ohlašuje iframe podle jeho přístupného názvu. Bez něj přečte URL rámce, nebo vůbec nic, a neexistuje způsob, jak zjistit, co je vložená stránka zač, dřív než do ní uživatel vstoupí. WCAG to řadí pod 4.1.2 Název, role, hodnota a axe i html-validate mají tuto kontrolu ve výchozím nastavení.
 
-Název může pocházet z `title`, `aria-label` nebo `aria-labelledby` a pravidlo splní kterýkoli z nich. Název zapsaný šablonovou značkou se počítá, takže rámec s titulkem nastaveným pro každou stránku zvlášť se nehlásí.
+Název může pocházet z `title`, `aria-label` nebo `aria-labelledby` a pravidlo splní kterýkoli z nich. Název zapsaný šablonovou značkou se počítá, takže rámec s titulkem nastaveným pro každou stránku zvlášť se nehlásí. Prázdná hodnota nic nepojmenuje, proto se `title=""` hlásí stejně jako chybějící atribut.
 
 Špatně:
 

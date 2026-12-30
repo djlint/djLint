@@ -84,7 +84,7 @@ Welche Profile eine Regel ausführen, steht unter [Code-Muster](#code-muster). E
 | [T043](#t043) | Ein Blockname wird im Template mehr als einmal verwendet.                                                    | ✔️       |
 | [H044](#h044) | Ein thead sollte `th`- und `td`-Zellen nicht mischen.                                                        | ✔️       |
 | [T044](#t044) | Das Ausgabe-Tag enthält das Schlüsselwort einer Anweisung; verwenden Sie ein Block-Tag.                      | ✔️       |
-| [H045](#h045) | Das iframe-Tag sollte ein `title`-Attribut haben.                                                            | ✔️       |
+| [H045](#h045) | Das iframe-Tag sollte ein nicht leeres `title`-Attribut haben.                                               | ✔️       |
 | [T045](#t045) | Ein Template-Tag in einem HTML-Kommentar läuft trotzdem; deaktivieren Sie es mit einem Template-Kommentar.   | ✔️       |
 | [H046](#h046) | Tabindex sollte nicht positiv sein.                                                                          | ✔️       |
 | [H047](#h047) | Aria-hidden sollte nicht auf einem fokussierbaren Element gesetzt sein.                                      | ✔️       |
@@ -1160,11 +1160,11 @@ Sondern so:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Ein Screenreader kündigt ein iframe mit seinem zugänglichen Namen an. Fehlt dieser, liest er die URL des Frames vor oder gar nichts, und man kann nicht erkennen, was die eingebettete Seite ist, bevor man sie betritt. WCAG ordnet das unter 4.1.2 Name, Rolle, Wert ein, und axe wie html-validate liefern die Prüfung standardmäßig mit.
 
-Der Name kann aus `title`, `aria-label` oder `aria-labelledby` stammen, und jedes der drei erfüllt die Regel. Ein von einem Template-Tag geschriebener Name zählt, sodass ein Frame mit seitenabhängigem Titel nicht gemeldet wird.
+Der Name kann aus `title`, `aria-label` oder `aria-labelledby` stammen, und jedes der drei erfüllt die Regel. Ein von einem Template-Tag geschriebener Name zählt, sodass ein Frame mit seitenabhängigem Titel nicht gemeldet wird. Ein leerer Wert benennt nichts, daher wird `title=""` genauso gemeldet wie ein fehlendes Attribut.
 
 Nicht so:
 

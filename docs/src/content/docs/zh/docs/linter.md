@@ -84,7 +84,7 @@ djlint . --lint --include=H006,H017 --ignore=H013,H015
 | [T043](#t043) | 模板中同一个块名称被使用了不止一次。                                      | ✔️   |
 | [H044](#h044) | thead 中不应混用 `th` 和 `td` 单元格。                                    | ✔️   |
 | [T044](#t044) | 输出标签中包含语句关键字；请使用块标签。                                  | ✔️   |
-| [H045](#h045) | iframe 标签应带有 `title` 属性。                                          | ✔️   |
+| [H045](#h045) | iframe 标签应带有非空的 `title` 属性。                                    | ✔️   |
 | [T045](#t045) | html 注释中的模板标签仍会执行；请使用模板注释来禁用它。                   | ✔️   |
 | [H046](#h046) | tabindex 不应为正数。                                                     | ✔️   |
 | [H047](#h047) | 不应在可获得焦点的元素上设置 aria-hidden。                                | ✔️   |
@@ -1160,11 +1160,11 @@ Django、Jinja 和 Nunjucks 都会拒绝解析两个块同名的模板，因此�
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 屏幕阅读器通过可访问名称来播报 iframe。如果没有名称，它会读出框架的 url，或者什么都不读，用户在进入之前无从得知嵌入的是什么页面。WCAG 将此归入 4.1.2 名称、角色、值，axe 和 html-validate 也都默认提供此项检查。
 
-名称可以来自 `title`、`aria-label` 或 `aria-labelledby`，三者中任何一个都能满足此规则。由模板标签写入的名称也算，因此按页面设置标题的框架不会被报告。
+名称可以来自 `title`、`aria-label` 或 `aria-labelledby`，三者中任何一个都能满足此规则。由模板标签写入的名称也算，因此按页面设置标题的框架不会被报告。空值不提供任何名称，因此 `title=""` 会像缺少该属性一样被报告。
 
 错误示例：
 
