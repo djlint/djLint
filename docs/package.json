@@ -19,7 +19,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
     "@fontsource-variable/geologica": "6.0.1",
-    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
     "@lezer/highlight": "1.2.5",
     "astro": "7.5.3",
     "codemirror": "6.0.2",

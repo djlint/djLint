@@ -84,7 +84,7 @@ Bir kuralı hangi profillerin çalıştırdığı [Kod kalıpları](#kod-kalipla
 | [T043](#t043) | Blok adı şablonda birden fazla kez kullanılmış.                                                                   | ✔️         |
 | [H044](#h044) | Thead içinde `th` ve `td` hücreleri karıştırılmamalıdır.                                                          | ✔️         |
 | [T044](#t044) | Çıktı etiketi bir deyim anahtar sözcüğü içeriyor; bir blok etiketi kullanın.                                      | ✔️         |
-| [H045](#h045) | Iframe etiketinde bir `title` özniteliği bulunmalıdır.                                                            | ✔️         |
+| [H045](#h045) | Iframe etiketinde boş olmayan bir `title` özniteliği bulunmalıdır.                                                | ✔️         |
 | [T045](#t045) | Html yorumunun içindeki şablon etiketi yine de çalışır; devre dışı bırakmak için şablon yorumu kullanın.          | ✔️         |
 | [H046](#h046) | Tabindex pozitif olmamalıdır.                                                                                     | ✔️         |
 | [H047](#h047) | Odaklanılabilir bir öğede aria-hidden ayarlanmamalıdır.                                                           | ✔️         |
@@ -1160,11 +1160,11 @@ Yapın:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Ekran okuyucu bir iframe'i erişilebilir adıyla duyurur. Ad yoksa çerçevenin url'sini okur ya da hiçbir şey söylemez ve gömülü sayfaya girmeden önce onun ne olduğunu anlamanın bir yolu kalmaz. WCAG bunu 4.1.2 Ad, Rol, Değer başlığı altında ele alır; axe ve html-validate de bu denetimi varsayılan olarak sunar.
 
-Ad `title`, `aria-label` ya da `aria-labelledby` özniteliğinden gelebilir ve üçünden herhangi biri kuralı karşılar. Bir şablon etiketinin yazdığı ad da sayılır, yani sayfaya göre başlık alan bir çerçeve bildirilmez.
+Ad `title`, `aria-label` ya da `aria-labelledby` özniteliğinden gelebilir ve üçünden herhangi biri kuralı karşılar. Bir şablon etiketinin yazdığı ad da sayılır, yani sayfaya göre başlık alan bir çerçeve bildirilmez. Boş bir değer hiçbir ad vermez, bu yüzden `title=""` eksik bir öznitelikle aynı şekilde bildirilir.
 
 Yapmayın:
 

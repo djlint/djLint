@@ -84,7 +84,7 @@ Los perfiles que aplican cada regla se indican en [Patrones de los códigos](#pa
 | [T043](#t043) | El nombre de bloque se usa más de una vez en la plantilla.                                                                    | ✔️          |
 | [H044](#h044) | Thead no debe mezclar celdas `th` y `td`.                                                                                     | ✔️          |
 | [T044](#t044) | La etiqueta de salida contiene una palabra clave de sentencia; usa una etiqueta de bloque.                                    | ✔️          |
-| [H045](#h045) | La etiqueta iframe debe tener un atributo `title`.                                                                            | ✔️          |
+| [H045](#h045) | La etiqueta iframe debe tener un atributo `title` no vacío.                                                                   | ✔️          |
 | [T045](#t045) | Una etiqueta de plantilla dentro de un comentario html se sigue ejecutando; usa un comentario de plantilla para desactivarla. | ✔️          |
 | [H046](#h046) | Tabindex no debe ser positivo.                                                                                                | ✔️          |
 | [H047](#h047) | No debe ponerse aria-hidden en un elemento que puede recibir el foco.                                                         | ✔️          |
@@ -1160,11 +1160,11 @@ Haz esto:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Un lector de pantalla anuncia un iframe por su nombre accesible. Sin él, lee en voz alta la url del marco, o nada en absoluto, y no hay forma de saber qué es la página incrustada antes de entrar en ella. Las WCAG lo recogen en el criterio 4.1.2 Nombre, función, valor, y tanto axe como html-validate incluyen esta comprobación por defecto.
 
-El nombre puede venir de `title`, `aria-label` o `aria-labelledby`, y cualquiera de los tres cumple la regla. Un nombre escrito por una etiqueta de plantilla cuenta, así que un marco con un título distinto en cada página no se notifica.
+El nombre puede venir de `title`, `aria-label` o `aria-labelledby`, y cualquiera de los tres cumple la regla. Un nombre escrito por una etiqueta de plantilla cuenta, así que un marco con un título distinto en cada página no se notifica. Un valor vacío no da ningún nombre, así que `title=""` se notifica igual que un atributo ausente.
 
 No hagas esto:
 

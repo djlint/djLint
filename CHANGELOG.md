@@ -7,6 +7,7 @@
 ### Bug fixes
 
 - The formatter reads a tag inside `{% verbatim %}` or `{% raw %}` as text when it is not part of a whole block there: it opens a block that is not closed inside, closes or branches one that is not opened inside, or is only a `{{`, `{%` or `{#`. Before, the `{% if x %}` of `{% raw %}{% if x %}{% endraw %}` opened a block that nothing closed, so the `{% endraw %}` and every line after it were indented one level too far, and `{% raw %}{#{% endraw %}` left the rest of the file unformatted. A block that is opened and closed inside is laid out as before.
+- `H045` also reports an iframe whose `title`, `aria-label` and `aria-labelledby` are empty or only whitespace, as in `<iframe src="/report/" title="">`: such a value gives the frame no name, so a screen reader announces it as if the attribute were missing.
 - Joining a call or a `{% set %}` written across lines with other content around it no longer needs a second run to indent the rest. Before, when `{% if a %}{{ f(` and `1` and `) }}` became `{% if a %}{{ f(1) }}`, the lines after it were indented a level too far or too little until the next run.
 
 ## [1.55.2] - 2026-12-29
