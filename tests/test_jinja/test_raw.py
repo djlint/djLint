@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from djlint.reformat import formatter
-from tests.conftest import printer
+from tests.conftest import config_builder, printer
 
 if TYPE_CHECKING:
     from djlint.settings import Config
@@ -251,6 +251,11 @@ test_data = [
         ),
         id="a_tag_in_a_string",
     ),
+    pytest.param(
+        ('<div>\n{% raw %}\n{{ "\n{% foo "bar" %}\n" }}\n{% endraw %}\n</div>\n'),
+        ('<div>\n    {% raw %}\n        {{ "\n{% foo "bar" %}\n" }}\n    {% endraw %}\n</div>\n'),
+        id="a_tag_with_quotes_in_a_string_written_across_lines",
+    ),
 ]
 
 
@@ -260,3 +265,14 @@ def test_base(source: str, expected: str, jinja_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+def test_a_string_with_an_end_tag_closes_no_handlebars_block() -> None:
+    source = (
+        '{% verbatim %}\n{{#with "}} {{/with}}"}}\n    a\n{{/with}}\n{% endverbatim %}\nafter\n'
+    )
+
+    output = formatter(config_builder({"profile": "handlebars"}), source)
+
+    printer(source, source, output)
+    assert source == output

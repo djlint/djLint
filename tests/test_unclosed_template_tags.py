@@ -124,7 +124,8 @@ def test_tags_across_lines_are_found_in_linear_time(source: str) -> None:
 
 # A raw block is read for the tags it leaves unbalanced. One left open on its
 # line is looked up to the line that closes it, so a run of them must not send
-# each to the end of the block, and the ignored blocks of the file must not be
+# each to the end of the block, nor may each escaped quote be looked up to the
+# next one, and the ignored blocks of the file must not be
 # found again for each raw block.
 raw_blocks = [
     pytest.param("{% raw %}\n" + "{{\n" * 20000 + "{% endraw %}\n", id="variables never closed"),
@@ -132,6 +133,10 @@ raw_blocks = [
         "{% raw %}\n" + "{% if x\n" * 20000 + "{% endraw %}\n", id="block tags never closed"
     ),
     pytest.param("{% raw %}\n" + "{#\n" * 20000 + "{% endraw %}\n", id="comments never closed"),
+    pytest.param(
+        "{% raw %}\n{{ " + '\\"' * 20000 + " }}\n{% endraw %}\n", id="escaped quotes in a raw block"
+    ),
+    pytest.param("{{ " + '\\"' * 20000 + " }}\n", id="escaped quotes"),
     pytest.param(
         "{% raw %}{% if x %}{% endraw %}<!-- x -->\n" * 5000, id="raw blocks beside comments"
     ),

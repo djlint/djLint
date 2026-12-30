@@ -54,9 +54,10 @@ _HELD_CHARACTER_PATTERN: Final = compile_pattern(
     re.IGNORECASE,
 )
 
-# A quote after a word starts no string, as in "it's", except after an operator.
+# A quote after a word starts no string, as in "it's", except after an operator, nor
+# does an escaped one.
 _STRING: Final = r"""
-    (?:(?<!\w)|(?<=\b(?:and|elif|else|if|in|is|matches|not|or|with)))
+    (?:(?<![\w\\])|(?<=\b(?:and|elif|else|if|in|is|matches|not|or|with)))
     (?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|`[^`]*+`)
 """
 _STRING_PATTERN: Final = compile_pattern(_STRING, RE_FLAGS_ISX)
@@ -226,9 +227,10 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
     parts: list[str] = []
     position = 0
     for start, end in sorted(unbalanced):
-        # A tag inside another that is swapped whole is done.
+        # They may overlap, as a tag inside another that is swapped whole.
         if end > position:
-            parts += html[position:start], html[start:end].translate(_HOLD_BRACES)
+            swapped = html[max(start, position) : end].translate(_HOLD_BRACES)
+            parts += html[position:start], swapped
             position = end
     return "".join((*parts, html[position:]))
 
