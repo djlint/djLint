@@ -138,6 +138,10 @@ raw_blocks = [
     ),
     pytest.param("{{ " + '\\"' * 20000 + " }}\n", id="escaped quotes"),
     pytest.param(
+        "{% raw %}\n" + "<!-- {{ -->" * 5000 + "\n{% endraw %}\n",
+        id="tags left open in comments of one line",
+    ),
+    pytest.param(
         "{% raw %}{% if x %}{% endraw %}<!-- x -->\n" * 5000, id="raw blocks beside comments"
     ),
 ]

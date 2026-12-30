@@ -24,16 +24,17 @@ block by it.
 from __future__ import annotations
 
 from bisect import bisect_right
-from functools import partial
+from functools import cache, partial
 from typing import TYPE_CHECKING
 
 import regex as re
 
 from djlint.const import TAG_ATTRIBUTES
-from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_ISX, ignored_block_spans, quoted_attribute_values
+from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
     from typing import Final
 
     from djlint.settings import Config
@@ -128,23 +129,31 @@ _MARKUP_PATTERN: Final = compile_pattern(
 )
 
 
-# A tag or a comment in a raw block, which ends at its first closing delimiter
-# outside a string of the line, or with its line.
+# What opens a tag or a comment in a raw block, and what closes each kind of
+# comment, by the last character of what opens it.
+_RAW_BLOCK_OPENING_PATTERN: Final = compile_pattern(
+    r"(?P<comment>\{\#|\{\{[-~]?!(?:--)?|\{\{-?[ \t]*/\*)|\{[{%]"
+)
+_COMMENT_CLOSE_PATTERNS: Final = {
+    "#": compile_pattern(r"\#\}"),
+    "!": compile_pattern(r"\}\}"),
+    "-": compile_pattern(r"--[-~]?\}\}"),
+    "*": compile_pattern(r"\*/\s*-?\}\}"),
+}
+# A tag in a raw block, on one line. One left open ends at the next opener.
 _LINE_STRING: Final = _STRING.replace("[^", r"[^\n")
 _RAW_BLOCK_TAG_PATTERN: Final = compile_pattern(
     rf"""
-      \{{\#.*?(?:(?P<closed>\#\}})|$)
-    | (?P<comment>\{{\{{[-~]?!--).*?(?:(?P<closed>--[-~]?\}}\}})|$)
-    | (?P<comment>\{{\{{[-~]?!).*?(?:(?P<closed>\}}\}})|$)
-    | (?P<comment>\{{\{{-?[ \t]*/\*).*?(?:(?P<closed>\*/[ \t]*-?\}}\}})|$)
-    | \{{%(?:{_LINE_STRING}|(?!%\}}).)*+(?:(?P<closed>%\}})|$)
-    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}).)*+(?:(?P<closed>\}}\}})|$)
+      \{{%(?:{_LINE_STRING}|(?!%\}}|\{{%|\{{\{{).)*+%\}}
+    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}|\{{%|\{{\{{).)*+\}}\}}
     """,
-    RE_FLAGS_IMX,
+    RE_FLAGS_IX,
 )
-# A tag left open on its line, and the line that closes one, as the indenter has
-# them.
-_MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(r"(?:\{\{|\{%)(?:(?!\}\}|%\}|\{\{|\{%).)*$")
+# A tag that goes on after its line, and the first line that closes one before it
+# opens another, as the indenter reads them.
+_MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(
+    r"(?:\{\{|\{%)(?:(?!\}\}|%\}|\{\{|\{%).)*(?=\n)"
+)
 _MULTILINE_TAG_CLOSE_PATTERN: Final = compile_pattern(
     r"^(?:(?!\{\{|\{%).)*?(?:\}\}|%\})", re.MULTILINE
 )
@@ -154,94 +163,103 @@ def _hold_string(match: re.Match[str]) -> str:
     return match.group().translate(_HOLD_BRACES)
 
 
+def _raw_block_tags(
+    html: str,
+    position: int,
+    body_end: int,
+    ignored_blocks: Callable[[], list[tuple[int, int]]],
+    held: list[tuple[int, int]],
+) -> Iterator[tuple[int, int, int]]:
+    """Find the whole tags in the body of a raw block, as the indenter reads them.
+
+    Each comes after the index of the ignored block it is in, -1 for none. What
+    is in a string, in a comment or in another tag is only text, and so is a tag
+    or a comment that nothing in the body closes: where those are goes to `held`.
+    """
+    # Once nothing closes a tag or a kind of comment, nothing closes a later one, so
+    # a run of them is looked up once.
+    never_closed: set[str] = set()
+    while opening := _RAW_BLOCK_OPENING_PATTERN.search(html, position, body_end):
+        start, position = opening.span()
+        closes = None
+        if opening["comment"] is not None:
+            kind = opening["comment"][-1]
+            if kind not in never_closed:
+                closes = _COMMENT_CLOSE_PATTERNS[kind].search(html, position, body_end)
+            if closes is None:
+                never_closed.add(kind)
+                held.append((start, position))
+            else:
+                held.append((position, closes.start()))
+                position = closes.end()
+            continue
+
+        spans = ignored_blocks()
+        index = bisect_right(spans, (start, len(html))) - 1
+        if index >= 0 and spans[index][1] <= start:
+            index = -1
+        block_end = body_end if index < 0 else min(spans[index][1], body_end)
+        if index >= 0 and html.find("\n", start, block_end) >= 0:
+            # The indenter reads no tag in an ignored block of several lines.
+            position = block_end
+            continue
+        if tag := _RAW_BLOCK_TAG_PATTERN.match(html, start, block_end):
+            position = tag.end()
+        else:
+            first_line = _MULTILINE_TAG_OPEN_PATTERN.match(html, start, block_end)
+            if first_line and "{" not in never_closed:
+                closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, first_line.end(), body_end)
+                if closes is None:
+                    never_closed.add("{")
+            if closes is None:
+                held.append((start, position))
+                continue
+            for inner in _RAW_BLOCK_OPENING_PATTERN.finditer(html, position, closes.start()):
+                inner_tag = _RAW_BLOCK_TAG_PATTERN.match(html, inner.start(), closes.start())
+                held.append((inner_tag or inner).span())
+            position = closes.end()
+        held += [string.span() for string in _STRING_PATTERN.finditer(html, start, position)]
+        yield index, start, position
+
+
 def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int, int]]) -> str:
     """Swap the braces of the tags in raw blocks that belong to no whole block.
 
     One opens a block that its raw block does not close, closes one that it
-    does not open, or is a branch, as `{% else %}`, of such a block. A tag or a
-    comment that nothing in its raw block closes is swapped too, and so is what is
-    in a string or a comment, and a tag written inside another. A block that is opened and closed in a raw
-    block is left as it is, and is laid out like any other.
+    does not open, or is a branch, as `{% else %}`, of such a block. A block that
+    is opened and closed in a raw block is left as it is, and is laid out like
+    any other.
     """
-    ignored_blocks: list[tuple[int, int]] | None = None
-    unbalanced: list[tuple[int, int]] = []
+    ignored_blocks = cache(partial(ignored_block_spans, config, html))
+    held: list[tuple[int, int]] = []
     for body_start, body_end in raw_bodies:
-        # The tag that opens each block, with the branches of the block. What is in
-        # a comment, a script or another block that is left alone is apart from what
-        # is around it, which is under -1.
+        # The tag that opens each block, with the branches of the block. A tag in a
+        # comment, a script or another ignored block is apart from what is around it.
         opened: dict[int, list[list[tuple[int, int]]]] = {}
-        # Once nothing closes a tag, nothing closes a later one, so a run of them is
-        # looked up once.
-        tags_may_close = comments_may_close = True
-        position = body_start
-        while match := _RAW_BLOCK_TAG_PATTERN.search(html, position, body_end):
-            start, end = match.span()
-            position = end
-            if html[start + 1] == "#":
-                if match["closed"] is None:
-                    closing = html.find("#}", end, body_end) if comments_may_close else -1
-                    comments_may_close = closing >= 0
-                    if closing < 0:
-                        unbalanced.append((start, end))
-                    else:
-                        position = closing
-                continue
-            if ignored_blocks is None:
-                ignored_blocks = ignored_block_spans(config, html)
-            index = bisect_right(ignored_blocks, (start, len(html))) - 1
-            if index >= 0 and ignored_blocks[index][1] <= start:
-                index = -1
-            if match["closed"] is None:
-                if index >= 0:
-                    # It ends with the block, which may itself be a comment.
-                    position = min(ignored_blocks[index][1], body_end)
-                    if position <= end:
-                        # On one line, the indenter would read it past the block.
-                        unbalanced.append((start, position))
-                        continue
-                else:
-                    closes = None
-                    if tags_may_close and _MULTILINE_TAG_OPEN_PATTERN.fullmatch(html, start, end):
-                        # The first line that closes a tag before it opens another
-                        # does, as for the indenter.
-                        closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, end, body_end)
-                        tags_may_close = closes is not None
-                    if closes is None:
-                        unbalanced.append((start, end))
-                        continue
-                    inner_tags = _RAW_BLOCK_TAG_PATTERN.finditer(html, end, closes.start())
-                    unbalanced += [inner_tag.span() for inner_tag in inner_tags]
-                    position = end = closes.end()
-            if match["comment"] is None:
-                strings = _STRING_PATTERN.finditer(html, start, end)
-                unbalanced += [string.span() for string in strings]
-            elif match["closed"] is not None:
-                # A quote in a comment is text, and so is a tag, which not every
-                # profile knows.
-                unbalanced.append((match.end("comment"), match.start("closed")))
+        for index, start, end in _raw_block_tags(html, body_start, body_end, ignored_blocks, held):
             blocks = opened.setdefault(index, [])
             if config.template_unindent_imx_pattern.match(html, start):
                 if blocks:
                     blocks.pop()
                 else:
-                    unbalanced.append((start, end))
+                    held.append((start, end))
             elif config.template_indent_imx_pattern.match(html, start):
                 blocks.append([(start, end)])
             elif config.tag_unindent_line_ix_pattern.match(html, start):
                 if blocks:
                     blocks[-1].append((start, end))
                 else:
-                    unbalanced.append((start, end))
+                    held.append((start, end))
         for blocks in opened.values():
             for tags in blocks:
-                unbalanced += tags
-    if not unbalanced:
+                held += tags
+    if not held:
         return html
 
     parts: list[str] = []
     position = 0
-    for start, end in sorted(unbalanced):
-        # They may overlap, as a tag inside another that is swapped whole.
+    for start, end in sorted(held):
+        # They may overlap, as a string and a tag written in it.
         if end > position:
             swapped = html[max(start, position) : end].translate(_HOLD_BRACES)
             parts += html[position:start], swapped

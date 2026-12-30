@@ -296,6 +296,32 @@ test_data = [
         ("<div>\n    {% raw %}\n        <!-- {{ --> {% if x %} {% endraw %}\n</div>\n"),
         id="a_tag_after_a_comment_on_one_line_with_a_tag_left_open_in_it",
     ),
+    pytest.param(
+        ("{% raw %}\n{% filter upper %}\n{{\n{% endfilter %}\n{% endraw %}\nafter\n"),
+        ("{% raw %}\n    {% filter upper %}\n{{\n{% endfilter %}\n{% endraw %}\nafter\n"),
+        id="a_tag_left_open_in_a_filter_does_not_hide_its_end",
+    ),
+    pytest.param(
+        (
+            "{% raw %}\n"
+            "{% filter upper %}\n"
+            "{% if x\n"
+            "{% if y %}\n"
+            "{% endfilter %}\n"
+            "{% endraw %}\n"
+            "after\n"
+        ),
+        (
+            "{% raw %}\n"
+            "    {% filter upper %}\n"
+            "{% if x\n"
+            "{% if y %}\n"
+            "{% endfilter %}\n"
+            "{% endraw %}\n"
+            "after\n"
+        ),
+        id="a_tag_in_a_filter_opens_nothing",
+    ),
 ]
 
 
