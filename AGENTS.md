@@ -28,10 +28,10 @@ CI also runs the tests on the mypyc build, which `uv run` doesn't use. If only t
 - **The page.** Formatting must not change what the template renders: text, visible spaces, attribute values, strings in template tags.
 - **The second run.** Formatting the output again must change nothing.
 - **Text that only looks like tags.** Try your case in a comment, `<script>`, `<pre>`, `{% raw %}` or `{% verbatim %}`, an attribute value and a string in a template tag. Try it in every template language your change reaches, and with tags that span lines or are never closed. That's where most review findings come from.
-- **Speed on bad input.** Time has to grow linearly with thousands of tags that are never closed. `tests/test_unclosed_*.py` allow 5 seconds a case, and CI is about 3 times slower than a desktop.
+- **Speed on bad input.** Time has to grow linearly with thousands of tags that are never closed. `tests/test_unclosed_*.py` allow 1 to 5 seconds a case, and CI is about 3 times slower than a desktop.
 - **Certainty.** A rule reports only what is wrong whatever the template renders. If a template tag can change the answer, stay silent.
 
-For a change to the formatter or to a rule, also compare `master` with your branch on real templates: copy those of a package such as Django or Wagtail to a folder, run `uv run djlint --check --lint` on it from both, and explain every difference in the pull request.
+For a change to the formatter or to a rule, also compare `master` with your branch on real templates: copy those of a package such as Django or Wagtail to a folder, run `uv run djlint --check --lint --profile django` on it from both, and explain every difference in the pull request. Use the profile that fits the templates, and add `--include CODE` for a rule that is off by default.
 
 ## Conventions
 
