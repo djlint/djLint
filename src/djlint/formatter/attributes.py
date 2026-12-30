@@ -20,6 +20,7 @@ from djlint.formatter.class_attributes import (
     split_css_list,
     split_outside_template_tags,
 )
+from djlint.formatter.entities import has_attribute_reference
 from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block
 from djlint.patterns import compile_pattern
 
@@ -557,6 +558,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             and attrib_value
             and VERBATIM_ATTRIBUTE_NEWLINE not in attrib_value
             and config.format_attribute_js_json_pattern.match(attrib_name)
+            and not has_attribute_reference(attrib_value)
         ):
             value_indent = spacing + (value_offset + len(attrib_name)) * " "
 

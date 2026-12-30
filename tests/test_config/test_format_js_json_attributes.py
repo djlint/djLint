@@ -237,6 +237,93 @@ def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
     assert expected == output
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            '<button onclick="alert(&quot;Saved changes&quot;)">Save</button>',
+            '<button onclick="alert(&quot;Saved changes&quot;)">Save</button>\n',
+            id="quoted_js_string",
+        ),
+        pytest.param(
+            '<div onclick="f(&quot;x&quot;)\n   g()"></div>',
+            '<div onclick="f(&quot;x&quot;)\n   g()"></div>\n',
+            id="multiline_js_with_references",
+        ),
+        pytest.param(
+            '<button onclick="a &lt; b &amp;&amp; c === &#39;x&#39;">Save</button>',
+            '<button onclick="a &lt; b &amp;&amp; c === &#39;x&#39;">Save</button>\n',
+            id="js_operators_and_decimal_quotes",
+        ),
+        pytest.param(
+            '<div onclick="a&& b===&#x27;x&#x27;"></div>',
+            '<div onclick="a&& b===&#x27;x&#x27;"></div>\n',
+            id="hexadecimal_quotes",
+        ),
+        pytest.param(
+            '<div onclick="a&&not"></div>', '<div onclick="a&&not"></div>\n', id="legacy_reference"
+        ),
+        pytest.param(
+            '<div x-data="{message:&quot;Your changes have been saved&quot;,open:true,count:1}"></div>',
+            '<div x-data="{message:&quot;Your changes have been saved&quot;,open:true,count:1}"></div>\n',
+            id="js_object",
+        ),
+        pytest.param(
+            '<div x-data=\'{"label":"Save &amp; close","open":true}\'></div>',
+            '<div x-data=\'{"label":"Save &amp; close","open":true}\'></div>\n',
+            id="json_object",
+        ),
+        pytest.param(
+            """<div x-data="{\n  url: '/x?a=1&amp;b=2',\n  open: true\n}"></div>""",
+            """<div x-data="{\n  url: '/x?a=1&amp;b=2',\n  open: true\n}"></div>\n""",
+            id="multiline_js_object",
+        ),
+        pytest.param(
+            """<div onclick="/* don't */ f(&quot;x&quot;, 'y')"></div>""",
+            """<div onclick="/* don't */ f(&quot;x&quot;, 'y')"></div>\n""",
+            id="reference_after_quote_in_comment",
+        ),
+        pytest.param(
+            '<div onclick="a&&b||a & b||x&y"></div>',
+            '<div onclick="a && b || a & b || x & y"></div>\n',
+            id="plain_js_ampersands",
+        ),
+        pytest.param(
+            '<div onclick="a&&notReady"></div>',
+            '<div onclick="a && notReady"></div>\n',
+            id="legacy_name_followed_by_ascii_letter",
+        ),
+        pytest.param(
+            '<div onclick="a&&not1"></div>',
+            '<div onclick="a && not1"></div>\n',
+            id="legacy_name_followed_by_ascii_digit",
+        ),
+        pytest.param(
+            '<div onclick="a&not==ready"></div>',
+            '<div onclick="a & not == ready"></div>\n',
+            id="legacy_name_followed_by_equals",
+        ),
+        pytest.param(
+            '<div onclick="open&&current&&go()"></div>',
+            '<div onclick="open && current && go()"></div>\n',
+            id="legacy_name_prefixes",
+        ),
+        pytest.param(
+            """<div onclick="ready&&fetch('/x?a=1&section=2')"></div>""",
+            """<div onclick="ready && fetch('/x?a=1&section=2')"></div>\n""",
+            id="query_string",
+        ),
+    ],
+)
+def test_character_references(source: str, expected: str) -> None:
+    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert output == formatter(config, output)
+
+
 def test_brace_style_preserve_inline(tmp_path: Path) -> None:
     """A short object stays on its line under `preserve-inline`."""
     (tmp_path / ".djlintrc").write_text(

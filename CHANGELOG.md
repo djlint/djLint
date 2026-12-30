@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `format_attribute_js_json` no longer formats a value that still holds an HTML character reference, such as `&quot;` or `&amp;`, after djLint has replaced those it writes as characters, such as `&copy;`. Before, `onclick="alert(&quot;Saved changes&quot;)"` became `onclick="alert( & quot; Saved changes & quot;)"`, which is no longer valid JavaScript.
+
 ## [1.55.5] - 2026-12-30
 
 ### Bug fixes

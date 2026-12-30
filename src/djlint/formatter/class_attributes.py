@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
+from djlint.formatter.entities import has_attribute_reference
 from djlint.helpers import mask_raw_text_bodies
 from djlint.patterns import compile_pattern
 
@@ -257,7 +258,9 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
             continue
 
         laid_out_by_js_json_formatter = bool(
-            config.format_attribute_js_json and config.format_attribute_js_json_pattern.match(name)
+            config.format_attribute_js_json
+            and config.format_attribute_js_json_pattern.match(name)
+            and not has_attribute_reference(value[1:-1])
         )
 
         if lowered == "class" and config.preserve_class_newlines:
