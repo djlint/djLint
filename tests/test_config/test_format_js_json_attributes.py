@@ -446,9 +446,19 @@ def test_line_breaks(source: str, expected: str) -> None:
             id="string_in_a_condition",
         ),
         pytest.param(
-            '<div onclick="x={{ a }};f(x)"></div>',
+            '<div onclick="x = {{ a }};f(x)"></div>',
             '<div onclick="x = {{ a }};\n              f(x)"></div>\n',
             id="assigned_variable",
+        ),
+        pytest.param(
+            '<div onclick="x{{ operator }}=1;f(x)"></div>',
+            '<div onclick="x{{ operator }}=1;f(x)"></div>\n',
+            id="part_of_an_operator",
+        ),
+        pytest.param(
+            """<div onclick="f('/*{{ a }}*/',1)"></div>""",
+            """<div onclick="f('/*{{ a }}*/', 1)"></div>\n""",
+            id="between_comment_delimiters",
         ),
         pytest.param(
             '<div onclick="f(1{{ b }},2)"></div>',
@@ -465,6 +475,34 @@ def test_line_breaks(source: str, expected: str) -> None:
 def test_template_tags(source: str, expected: str) -> None:
     """A template tag is no code, so it is kept whole."""
     config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert output == formatter(config, output)
+
+
+def test_reference_that_would_run_on() -> None:
+    """Without the space after it, `&#x28 a` would be read as `&#x28a`."""
+    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    source = '<div onclick="f&#x28 a)"></div>\n'
+
+    assert formatter(config, source) == source
+
+
+def test_wrapped_line_beside_a_template_literal(tmp_path: Path) -> None:
+    """Wrapping does not make the lines of a literal the beautifier's to indent."""
+    (tmp_path / ".djlintrc").write_text('{"js": {"wrap_line_length": 30}}', encoding="utf-8")
+    template = tmp_path / "a.html"
+    template.write_text("<div></div>", encoding="utf-8")
+    config = Config(str(template), format_attribute_js_json=True, max_attribute_length=0)
+    source = "<div onclick='f(123456789, 123456789, 123456789);x = `a\nb`'></div>"
+    expected = (
+        "<div onclick='f(123456789, 123456789,\n"
+        "                  123456789);\n"
+        "              x = `a\nb`'></div>\n"
+    )
+
     output = formatter(config, source)
 
     printer(expected, source, output)

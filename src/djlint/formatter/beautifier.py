@@ -49,15 +49,15 @@ def beautify_indented(
     indent: str,
     *,
     level: int,
-) -> str:
+) -> str | None:
     """Beautify source at an indent level, with every line it moves below `indent`.
 
     The beautifier options cannot express a fixed leading indent, so the
     source is laid out twice at different indent levels; the lines that move
-    are the ones the beautifier owns, and only those take `indent`. A
-    `wrap_line_length` narrow enough to wrap differently at the two levels
-    leaves the runs with nothing to compare, and there every line is taken
-    as the beautifier's.
+    are the ones the beautifier owns, and only those take `indent`. The
+    second run may be wider by that level, so both wrap at the same places.
+    If they still differ in lines, every line is taken as the beautifier's,
+    or None is returned where one may be part of a string.
 
     The beautifier does not always reach its own layout in one run: a
     ternary written over lines comes out one way, and that way again comes
@@ -77,8 +77,14 @@ def beautify_indented(
 
     lines = laid_out.split("\n")
     options["indent_level"] = level + 1
+    if options.get("wrap_line_length"):
+        options["wrap_line_length"] += (
+            1 if options.get("indent_with_tabs") else options.get("indent_size", 4)
+        )
     shifted = beautify(laid_out, options).split("\n")
     comparable = len(lines) == len(shifted)
+    if not comparable and ("`" in laid_out or "\\\n" in laid_out):
+        return None
 
     return "\n".join(
         line if not line or (comparable and line == shifted[index]) else f"{indent}{line}"
@@ -129,15 +135,17 @@ def format_blocks(
             line_end = html.find("\n", closing_tag_end)
             spread = bool(before_tag.strip() or html[closing_tag_end:line_end].strip())
         masked, replacements = mask_template_tags(config, source)
-        beautified = "\n" + beautify_indented(masked, beautify, beautifier_config, indent, level=1)
+        beautified = beautify_indented(masked, beautify, beautifier_config, indent, level=1)
         # In `1{{ zeros }}` the marker is taken apart as the end of a number.
-        if any(marker not in beautified for marker, _ in replacements):
+        if beautified is None or any(marker not in beautified for marker, _ in replacements):
             return html[match.start() : match.end()]
+        beautified = f"\n{beautified}"
 
         for marker, _ in replacements:
-            beautified = re.sub(
-                rf"\n[ \t]*\n([ \t]*/\*{re.escape(marker)}\*/[ \t]*(?=\n|$))", r"\n\1", beautified
-            )
+            if marker.startswith("/*"):
+                beautified = re.sub(
+                    rf"\n[ \t]*\n([ \t]*{re.escape(marker)}[ \t]*(?=\n|$))", r"\n\1", beautified
+                )
 
         return (
             f"{leading}{opening_tag}"

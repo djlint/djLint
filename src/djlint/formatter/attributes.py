@@ -44,16 +44,14 @@ _SPACED_EQUALS_PATTERN: Final = compile_pattern(r"[ ]=|=[ ]")
 
 _JSON_UNICODE_ESCAPE_PATTERN: Final = compile_pattern(r"(?<!\\)(?:\\\\)*+\\u")
 
-# A block comment with a line that starts without a "*". The beautifier keeps
-# the whitespace of such a line and indents it as well, so every run would
-# move it further.
-_LOOSE_BLOCK_COMMENT_PATTERN: Final = compile_pattern(
-    r"/\*(?:(?!\*/).)*?\n[ \t]*+(?!\*)(?:(?!\*/).)*+\*/", re.S
-)
+_BLOCK_COMMENT_PATTERN: Final = compile_pattern(r"/\*.*?(?:(\*/)|\Z)", re.S)
+_LOOSE_COMMENT_LINE_PATTERN: Final = compile_pattern(r"\n[ \t]*+(?!\*)")
 
-# What a value in javascript may end and start with.
-_VALUE_END_PATTERN: Final = compile_pattern(r"[\w$\"'`)\]]\Z")
-_VALUE_START_PATTERN: Final = compile_pattern(r"[\w$\"'`]")
+# What may stand beside a template tag with or without whitespace. With any
+# other character the tag may write one token, as in `1{{ zeros }}` or
+# `x{{ operator }}= 1`.
+_FREE_BEFORE_TAG: Final = ";,:{}(["
+_FREE_AFTER_TAG: Final = ";,:{})]"
 
 _SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset"))
 _CSS_LIST_SEPARATORS: Final = MappingProxyType({"style": ";", "sizes": ","})
@@ -340,7 +338,7 @@ def format_js_with_indent(config: Config, value: str, base_indent: str) -> str |
 
     from djlint.formatter.js import has_unicode_line_break  # noqa: PLC0415
 
-    if has_unicode_line_break(value) or _LOOSE_BLOCK_COMMENT_PATTERN.search(value):
+    if has_unicode_line_break(value) or _has_loose_comment(value):
         return None
 
     try:
@@ -355,7 +353,7 @@ def format_js_with_indent(config: Config, value: str, base_indent: str) -> str |
     except ValueError:
         return None
     # The first line follows the opening quote.
-    return formatted.strip(COLLAPSIBLE_WHITESPACE)
+    return None if formatted is None else formatted.strip(COLLAPSIBLE_WHITESPACE)
 
 
 def _laid_out_code_value(config: Config, value: str, base_indent: str) -> str:
@@ -374,20 +372,37 @@ def _laid_out_code_value(config: Config, value: str, base_indent: str) -> str:
     return laid_out
 
 
-def _is_parted(marker: str, code: str, laid_out: str) -> bool:
-    """Whether a template tag got whitespace between it and a value it was written against.
+def _has_loose_comment(code: str) -> bool:
+    """Whether a line of a block comment starts without a "*".
 
-    The two may write one token, as in `1{{ zeros }}`, where the beautifier
-    takes the marker itself apart, and in `f({% if a %}'b'{% endif %})` it
-    takes them for statements.
+    The beautifier keeps the whitespace of such a line and indents it as
+    well, so every run would move it further.
+    """
+    return any(
+        comment.group(1) and _LOOSE_COMMENT_LINE_PATTERN.search(comment.group())
+        for comment in _BLOCK_COMMENT_PATTERN.finditer(code)
+    )
+
+
+def _is_refitted(marker: str, code: str, laid_out: str) -> bool:
+    """Whether a template tag got or lost whitespace beside what may be the rest of its token.
+
+    The beautifier may also take the marker itself apart, as in `1{{ zeros }}`.
     """
     if marker not in laid_out:
         return True
     before, _, after = code.partition(marker)
     laid_out_before, _, laid_out_after = laid_out.partition(marker)
+    left = before.rstrip(COLLAPSIBLE_WHITESPACE)
+    right = after.lstrip(COLLAPSIBLE_WHITESPACE)
     return bool(
-        (laid_out_before[-1:].isspace() and _VALUE_END_PATTERN.search(before))
-        or (laid_out_after[:1].isspace() and _VALUE_START_PATTERN.match(after))
+        left
+        and left[-1] not in _FREE_BEFORE_TAG
+        and (left != before) != laid_out_before[-1:].isspace()
+    ) or bool(
+        right
+        and right[0] not in _FREE_AFTER_TAG
+        and (right != after) != laid_out_after[:1].isspace()
     )
 
 
@@ -414,7 +429,7 @@ def _lay_out_code(config: Config, value: str, base_indent: str) -> str:
     for layout in layouts:
         laid_out = layout(config, code, base_indent)
         if laid_out is None or any(
-            _is_parted(marker, code, laid_out) for marker, _ in template_tags
+            _is_refitted(marker, code, laid_out) for marker, _ in template_tags
         ):
             continue
         written = write_attribute_references(laid_out, code, sources)

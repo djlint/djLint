@@ -68,7 +68,12 @@ def write_attribute_references(laid_out: str, text: str, sources: list[str]) -> 
             return None
         written.append(sources[position])
         position += 1
-    return None if text[position:].strip(COLLAPSIBLE_WHITESPACE) else "".join(written)
+    if text[position:].strip(COLLAPSIBLE_WHITESPACE):
+        return None
+    value = "".join(written)
+    # Without the space after it, `&#x28 a` is read as `&#x28a`.
+    reread = read_attribute_references(value)
+    return value if reread is not None and reread[0] == laid_out else None
 
 
 def format_entities(html: str, config: Config) -> str:
