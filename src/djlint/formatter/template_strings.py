@@ -170,43 +170,48 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
         # a comment, a script or another block that is left alone is apart from what
         # is around it, which is under -1.
         opened: dict[int, list[list[tuple[int, int]]]] = {}
-        reached = body_start
         # Once nothing closes a tag, nothing closes a later one, so a run of them is
         # looked up once.
         tags_may_close = comments_may_close = True
-        for match in _RAW_BLOCK_TAG_PATTERN.finditer(html, body_start, body_end):
+        position = body_start
+        while match := _RAW_BLOCK_TAG_PATTERN.search(html, position, body_end):
             start, end = match.span()
-            if start < reached:
-                if end <= reached:
-                    unbalanced.append((start, end))
-                continue
+            position = end
             if html[start + 1] == "#":
                 if match["closed"] is None:
                     closing = html.find("#}", end, body_end) if comments_may_close else -1
                     comments_may_close = closing >= 0
                     if closing < 0:
                         unbalanced.append((start, end))
-                    end = max(end, closing)
-                reached = end
+                    else:
+                        position = closing
                 continue
             if ignored_blocks is None:
                 ignored_blocks = ignored_block_spans(config, html)
             index = bisect_right(ignored_blocks, (start, len(html))) - 1
             if index >= 0 and ignored_blocks[index][1] <= start:
                 index = -1
-            # Nothing in an ignored block goes on to a later line.
-            if match["closed"] is None and index < 0:
-                closes = None
-                if tags_may_close and _MULTILINE_TAG_OPEN_PATTERN.fullmatch(html, start, end):
-                    # The first line that closes a tag before it opens another
-                    # does, as for the indenter.
-                    closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, end, body_end)
-                    tags_may_close = closes is not None
-                if closes is None:
-                    unbalanced.append((start, end))
-                    continue
-                end = closes.end()
-            reached = end
+            if match["closed"] is None:
+                if index >= 0:
+                    # It ends with the block, which may itself be a comment.
+                    position = min(ignored_blocks[index][1], body_end)
+                    if position <= end:
+                        # On one line, the indenter would read it past the block.
+                        unbalanced.append((start, position))
+                        continue
+                else:
+                    closes = None
+                    if tags_may_close and _MULTILINE_TAG_OPEN_PATTERN.fullmatch(html, start, end):
+                        # The first line that closes a tag before it opens another
+                        # does, as for the indenter.
+                        closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, end, body_end)
+                        tags_may_close = closes is not None
+                    if closes is None:
+                        unbalanced.append((start, end))
+                        continue
+                    inner_tags = _RAW_BLOCK_TAG_PATTERN.finditer(html, end, closes.start())
+                    unbalanced += [inner_tag.span() for inner_tag in inner_tags]
+                    position = end = closes.end()
             if match["comment"] is None:
                 strings = _STRING_PATTERN.finditer(html, start, end)
                 unbalanced += [string.span() for string in strings]

@@ -281,6 +281,21 @@ test_data = [
         ),
         id="a_tag_in_a_handlebars_comment",
     ),
+    pytest.param(
+        ("{% raw %}\n{{!--\n{# --}} x\ninside\n{% endraw %}\nafter\n"),
+        ("{% raw %}\n    {{!--\n{# --}} x\n    inside\n{% endraw %}\nafter\n"),
+        id="a_comment_opened_in_a_handlebars_comment",
+    ),
+    pytest.param(
+        ("<div>\n{% raw %}\n{#\n{{ #} {% if x %}\n{% endraw %}\n</div>\n"),
+        ("<div>\n    {% raw %}\n        {#\n{{ #} {% if x %}\n    {% endraw %}\n</div>\n"),
+        id="a_tag_after_a_comment_with_a_tag_left_open_in_it",
+    ),
+    pytest.param(
+        ("<div>\n{% raw %}\n<!-- {{ --> {% if x %} {% endraw %}\n</div>\n"),
+        ("<div>\n    {% raw %}\n        <!-- {{ --> {% if x %} {% endraw %}\n</div>\n"),
+        id="a_tag_after_a_comment_on_one_line_with_a_tag_left_open_in_it",
+    ),
 ]
 
 
