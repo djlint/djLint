@@ -343,15 +343,8 @@
       - <iframe\b(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|(?!(?<![-.:\w])(?:title|aria-label|aria-labelledby)\s*=\s*(?:"\s*[^\s"]|'\s*[^\s']|[^\s/>"']|/(?!>)))[^'"<>{}])*/?>
 - rule:
     name: H046
-    skip_in_attributes: true
     message: Tabindex should not be positive.
-    flags: re.DOTALL|re.I
-    patterns:
-      # read from the tag's own attributes, so tabindex=1 written in another
-      # attribute's value or in the page text is left alone. A value written
-      # by a template tag is unknowable, so only a literal 1 or more is
-      # reported; the name boundary keeps data-tabindex out
-      - <\w(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'"<>{}])*?(?<![-.:\w])tabindex\s*=\s*(?:"\s*\+?[1-9]|'\s*\+?[1-9]|\+?[1-9])
+    python_module: djlint.rules.H046
 - rule:
     name: H047
     message: Aria-hidden should not be set on a focusable element.

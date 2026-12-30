@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `H046` reports a positive `tabindex` written with leading zeros, as in `<input tabindex="01">`: the browser reads it as 1, so it changes the tab order like any other. It also reports one after an unquoted value with a quote in it, as in `<a title=don't tabindex="1">`.
+- `H046` no longer reports `tabindex` in an unquoted value, as in `<a href=/search?tabindex=1>`, or a second `tabindex` on the same tag, as in `<button tabindex="-1" tabindex="1">`, where the browser keeps the first.
+- `H048` leaves alone an aria attribute whose name a template tag writes a part of, as in `<div aria-{{ state }}="true">`. It now finds a misspelled one written inside a condition, as in `<div {% if a %}aria-lable="x"{% endif %}>`.
+- A tag with braces in an unquoted value, as in `<div data-options={}>` or `<p title={name}>`, is read as a tag. Before, `H025` reported its closing tag as an orphan, rules such as `H047` and `H048` skipped it, and the formatter left its attributes as written.
+
 ## [1.55.4] - 2026-12-30
 
 ### Bug fixes

@@ -34,6 +34,7 @@ def test_tokenize_tags_preserves_source_positions() -> None:
         '<div\n data-value="{{ value > limit }}" title="a > b">',
         "</div>",
         "<script>",
+        "<Component data={state.data}/>",
         "</script>",
         '<li{% if active %} class="active">',
         "</li>",
