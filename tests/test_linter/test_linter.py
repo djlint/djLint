@@ -346,7 +346,20 @@ def test_H022(runner: CliRunner, tmp_file: _TemporaryFileWrapper[bytes]) -> None
 
 @pytest.mark.parametrize(
     "reported",
-    [b"&mdash;", b"&aacute;", b"&#63;", b"&#x3F;", b"&#063;", b"&copy;", b'<a href=" &#63; "></a>'],
+    [
+        b"&mdash;",
+        b"&aacute;",
+        b"&#63;",
+        b"&#x3F;",
+        b"&#063;",
+        b"&copy;",
+        b"&Commat;",
+        b"&NBSP;",
+        b"&tab;",
+        b"&Lt;",
+        b"&CounterClockwiseContourIntegral;",
+        b'<a href=" &#63; "></a>',
+    ],
 )
 def test_H023(runner: CliRunner, tmp_file: _TemporaryFileWrapper[bytes], reported: bytes) -> None:
     write_to_file(tmp_file.name, reported)
@@ -375,6 +388,9 @@ def test_H023(runner: CliRunner, tmp_file: _TemporaryFileWrapper[bytes], reporte
         b"&percnt;",
         b"&num;",
         b"&dollar;",
+        b"&commat;",
+        b"&#64;",
+        b"&#x40;",
         b"&#37;",
         b"&#x24;",
         b"&#039;",
