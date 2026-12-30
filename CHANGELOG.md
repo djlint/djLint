@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.5] - 2026-12-30
+
 ### Bug fixes
 
 - `H046` reports a positive `tabindex` written with leading zeros, as in `<input tabindex="01">`: the browser reads it as 1, so it changes the tab order like any other. It also reports one after an unquoted value with a quote in it, as in `<a title=don't tabindex="1">`.
