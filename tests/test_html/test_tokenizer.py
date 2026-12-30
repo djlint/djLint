@@ -530,6 +530,16 @@ def test_attributes_keep_what_is_written() -> None:
             id="a name in each branch",
         ),
         pytest.param(
+            "<a b=/{{#each a}}c{{else}}d{{/each}} e={{ if .Ok }}f{{ else }}g{{ end }}>",
+            [("b", "/{{#each a}}c{{else}}d{{/each}}"), ("e", "{{ if .Ok }}f{{ else }}g{{ end }}")],
+            id="branches in a value without quotes",
+        ),
+        pytest.param(
+            "<a b=c{# d #}e f=g{# h #} i{# j #}>",
+            [("b", "c{# d #}e"), ("f", "g"), ("i", None)],
+            id="comments in and after what has no quotes",
+        ),
+        pytest.param(
             "<a {{#if a}}b=c{{else}}d=e{{/if}} {{ if .Ok }}f=g{{ else }}h=i{{ end }}>",
             [("b", "c"), ("d", "e"), ("f", "g"), ("h", "i")],
             id="a value without quotes in each branch",

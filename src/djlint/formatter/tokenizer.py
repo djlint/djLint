@@ -469,7 +469,7 @@ def _after_unquoted(source: str, start: int, stops: str, unclosed: set[int]) -> 
     """Return the end of an attribute name or of a value without quotes.
 
     A template tag in it is part of it, except one that belongs to what is
-    around it: the end or the next branch of a block that opened before, as in
+    around it: a comment after it, the end or the next branch of a block that opened before, as in
     `{% if a %}b=c{% endif %}`, and the start of one that goes on after it, as in
     `b=c{% if a %} d{% endif %}`.
     """
@@ -480,16 +480,19 @@ def _after_unquoted(source: str, start: int, stops: str, unclosed: set[int]) -> 
     while cursor < len(source):
         char = source[cursor]
         if char in "{$" and (template_end := _after_template(source, cursor, unclosed)) is not None:
+            after = source[template_end : template_end + 1]
             if _TEMPLATE_COMMENT.match(source, cursor):
-                break
+                if not after or after.isspace() or after in stops:
+                    break
+                cursor = template_end
+                continue
             if _BRANCH_TAG.match(source, cursor):
                 if not branching:
                     break
                 cursor = template_end
                 continue
             branches = _BRANCHING_BLOCK_TAG.match(source, cursor) is not None
-            goes_on = source[template_end : template_end + 1].isspace()
-            if branches and goes_on and cursor > start:
+            if branches and after.isspace() and cursor > start:
                 break
             if _ends_an_outer_block(source, cursor, opened):
                 break

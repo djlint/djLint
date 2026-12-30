@@ -85,7 +85,7 @@ def _is_interactive(html: str, token: TagToken, name: str) -> bool:
 
     for attribute in tokenize_attributes(html, *area):
         attribute_name = attribute.name.lower()
-        if attribute_name.endswith("}type"):
+        if attribute_name.startswith(("{", "$")) and attribute_name.endswith("}type"):
             return False
         if attribute_name == "type":
             if attribute.value_start is None:

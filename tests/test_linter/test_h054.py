@@ -205,6 +205,16 @@ test_data = [
         id="a name a template starts may not be the type",
     ),
     pytest.param(
+        ('<a href="/x"><input data-{{ x }}type="a" type="text"></a>'),
+        (True),
+        id="a name that starts with text is not the type",
+    ),
+    pytest.param(
+        ('<a href="/x"><input type=hid{# note #}den></a>'),
+        (False),
+        id="a comment in a hidden type without quotes",
+    ),
+    pytest.param(
         ('<a {{ prefix }}href="/x"><button>x</button></a>'),
         (False),
         id="a name a template starts may not be an href",
