@@ -87,6 +87,11 @@ test_data = [
         id="a_misspelled_entity_is_left_for_the_rule_to_report",
     ),
     pytest.param(
+        ("<p>&LT;b&GT; &Lt; &Gt; &Commat; &NBSP;</p>\n"),
+        ("<p>&LT;b&GT; \u226a \u226b &Commat; &NBSP;</p>\n"),
+        id="the_name_of_an_entity_is_case_sensitive",
+    ),
+    pytest.param(
         ('<p title="&quotx;">&ltb; &#1; &semi; <a href="?a=1&copyright;">c</a></p>\n'),
         ('<p title="&quotx;">&ltb; &#1; ; <a href="?a=1&copyright;">c</a></p>\n'),
         id="an_entity_that_only_starts_with_a_known_name_is_kept",
