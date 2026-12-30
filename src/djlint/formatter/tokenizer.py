@@ -35,6 +35,23 @@ class TagToken:
         return self.start, self.end
 
 
+@final
+@dataclass(repr=False, eq=False, frozen=True, match_args=False, kw_only=True, slots=True)
+class AttributeToken:
+    """Source positions for one HTML attribute.
+
+    It ends after the closing quote of its value, or after its name when it has
+    no value. The value is as written, without its quotes.
+    """
+
+    start: int
+    end: int
+    name_end: int
+    value_start: int | None
+    value_end: int | None
+    name: str
+
+
 _TEMPLATE_DELIMITERS: Final = MappingProxyType({"{%": "%}", "{#": "#}"})
 # handlebars raw blocks open with "{{{{", the longest brace run of any
 # template language
@@ -54,6 +71,19 @@ _BLOCK_TAG: Final = compile_pattern(
     re.S | re.X,
 )
 _RAW_BLOCKS: Final = frozenset(("{%comment", "{%raw", "{%verbatim"))
+_TEMPLATE_COMMENT: Final = compile_pattern(r"\{\#|\{\{[-~]?\s*(?:/\*|!)")
+# The blocks that can have branches, and the tags that start a branch.
+_BRANCHING_BLOCK_TAG: Final = compile_pattern(
+    r"""\{%[-+]?\s*(?:if\w*|unless|for|case|switch|with)\b
+    |\{\{[-~]?\s*(?:[\#^](?!\s*[-~]?\}\})|(?:if|range|with)[\s(])""",
+    re.X,
+)
+_BRANCH_TAG: Final = compile_pattern(
+    r"""\{%[-+]?\s*(?:else|elif|elsif|elseif|empty|when)\b
+    |\{\{[-~]?\s*(?:else\b|\^\s*[-~]?\}\})""",
+    re.X,
+)
+_NAME_STOPS: Final = "=/\"'<>{}"
 
 
 def _ends_an_outer_block(source: str, start: int, opened: list[str]) -> bool:
@@ -426,3 +456,141 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
             cursor += 1
         else:
             return
+
+
+def _writes_nothing(source: str, start: int) -> bool:
+    """Whether the template tag at `start` is a statement or a comment."""
+    return source[start + 1] in "%#" or any(
+        pattern.match(source, start) for pattern in (_TEMPLATE_COMMENT, _BLOCK_TAG, _BRANCH_TAG)
+    )
+
+
+def _after_unquoted(source: str, start: int, stops: str, unclosed: set[int]) -> int:
+    """Return the end of an attribute name or of a value without quotes.
+
+    A template tag in it is part of it, except one that belongs to what is
+    around it: a comment after it, the end or the next branch of a block that opened before, as in
+    `{% if a %}b=c{% endif %}`, and the start of one that goes on after it, as in
+    `b=c{% if a %} d{% endif %}`.
+    """
+    opened: list[str] = []
+    # How many blocks were open with the first one that can have branches.
+    branching = 0
+    cursor = start
+    while cursor < len(source):
+        char = source[cursor]
+        if char in "{$" and (template_end := _after_template(source, cursor, unclosed)) is not None:
+            after = source[template_end : template_end + 1]
+            ends = after.isspace() or (after != "{" and after in stops)
+            if _TEMPLATE_COMMENT.match(source, cursor):
+                if ends:
+                    break
+                cursor = template_end
+                continue
+            if _BRANCH_TAG.match(source, cursor):
+                if not branching:
+                    break
+                cursor = template_end
+                continue
+            branches = _BRANCHING_BLOCK_TAG.match(source, cursor) is not None
+            if branches and ends and cursor > start:
+                break
+            if _ends_an_outer_block(source, cursor, opened):
+                break
+            if len(opened) < branching:
+                branching = 0
+            elif branches and not branching:
+                branching = len(opened)
+            cursor = template_end
+        elif char.isspace() or char in stops:
+            break
+        else:
+            cursor += 1
+    return cursor
+
+
+def _after_space_and_comments(source: str, start: int, unclosed: set[int]) -> int:
+    cursor = start
+    while cursor < len(source):
+        if source[cursor].isspace():
+            cursor += 1
+            continue
+        if _TEMPLATE_COMMENT.match(source, cursor) is None:
+            break
+        comment_end = _after_template(source, cursor, unclosed)
+        if comment_end is None:
+            break
+        cursor = comment_end
+    return cursor
+
+
+def _closing_quote(source: str, start: int, quote: str, unclosed: set[int]) -> int:
+    """Return where the value that starts here ends, or -1 if nothing closes it.
+
+    Each search for the quote stops at a template tag, and starts again only
+    after a tag that goes past the quote found.
+    """
+    quote_end = -1
+    cursor = start
+    while True:
+        if quote_end < cursor:
+            quote_end = source.find(quote, cursor)
+            if quote_end < 0:
+                return -1
+        opener = _next_template_opener(source, cursor, quote_end)
+        if opener < 0:
+            return quote_end
+        cursor = _after_template(source, opener, unclosed) or opener + 1
+
+
+def tokenize_attributes(source: str, start: int, end: int) -> Iterator[AttributeToken]:
+    """Yield the attributes in source[start:end], such as the inside of a tag.
+
+    An attribute that a condition writes is one like any other, and one in each
+    of its branches is yielded for each. A template expression that stands
+    alone, as `{{ attrs }}`, may write anything, so it is none. A value apart from
+    its name, as in `alt{% if a %}="b"{% endif %}`, comes after it with no name. A template tag in
+    a value is read whole, so a quote in it does not end the value.
+    """
+    # What is after the end must not close a template tag left open before it.
+    area = source[start:end]
+    unclosed: set[int] = set()
+    cursor = 0
+    while cursor < len(area):
+        if (
+            area[cursor] == "{"
+            and (template_end := _after_template(area, cursor, unclosed)) is not None
+            and _writes_nothing(area, cursor)
+        ):
+            cursor = template_end
+            continue
+        name_start = cursor
+        name_end = _after_unquoted(area, name_start, _NAME_STOPS, unclosed)
+        if name_end == name_start and area[cursor] != "=":
+            cursor += 1
+            continue
+
+        value_start: int | None = None
+        value_end: int | None = None
+        cursor = name_end
+        equals = _after_space_and_comments(area, name_end, unclosed)
+        if area.startswith("=", equals):
+            value_start = _after_space_and_comments(area, equals + 1, unclosed)
+            if area.startswith(('"', "'"), value_start):
+                value_start += 1
+                value_end = _closing_quote(area, value_start, area[value_start - 1], unclosed)
+                if value_end < 0:
+                    return
+                cursor = value_end + 1
+            else:
+                cursor = value_end = _after_unquoted(area, value_start, ">", unclosed)
+        elif area[name_start] in "{$" and area[name_end - 1] == "}":
+            continue
+        yield AttributeToken(
+            start=start + name_start,
+            end=start + cursor,
+            name_end=start + name_end,
+            value_start=None if value_start is None else start + value_start,
+            value_end=None if value_end is None else start + value_end,
+            name=area[name_start:name_end],
+        )

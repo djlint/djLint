@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import HTML_VOID_ELEMENTS
+from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -34,9 +35,10 @@ from djlint.lint import get_line
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
     from typing import Any, Final
 
+    from djlint.formatter.tokenizer import TagToken
     from djlint.settings import Config
     from djlint.types import LintError
 
@@ -50,72 +52,20 @@ _AFTER_EVERY_SPAN: Final = float("inf")
 
 _HREF_PATTERN: Final = compile_pattern(r"(?<![-.:\w])href(?![-.:\w])", re.I)
 _TYPE_PATTERN: Final = compile_pattern(r"(?<![-.:\w])type(?![-.:\w])", re.I)
-_TEMPLATE_PATTERN: Final = compile_pattern(r"{[{%#]")
-# A second opener before the close means the first one never closed, as
-# the tokenizer reads it, so a run of unclosed tags is read once.
-_TEMPLATE_OR_QUOTE_PATTERN: Final = compile_pattern(
-    r"""
-      {\#(?:(?!\#}|{\#).)*\#}
-    | {%(?:(?!%}|{%).)*%}
-    | {{(?:(?!}}|{{).)*}}
-    | ["']
-    """,
-    re.S | re.X,
-)
+_TEMPLATE_PATTERN: Final = compile_pattern(r"\{[{%#]|\$\{")
+_COMMENT_PATTERN: Final = compile_pattern(r"\{\#(?:(?!\#\}|\{\#).)*\#\}", re.S)
 # djLint's shared skip reads "{% comment %}" but not the "{%- comment -%}"
 # a liquid theme is written in, so the rule finds those bodies itself.
 _COMMENT_OPENING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*comment\b", re.I)
 _COMMENT_CLOSING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*endcomment[ \t]*[-+]?%}", re.I)
 
 
-def _written(area: str) -> str:
-    """The attribute area without its comments and statement tags.
-
-    A statement tag is dropped only between attributes, so what an
-    `{% if %}` writes between its tags is read like any other attribute,
-    while one inside a quoted value stays and marks the value as written
-    by a template. Each template tag is stepped over whole, so a quote
-    inside one does not open or close a value.
-    """
-    parts: list[str] = []
-    position = 0
-    quote: str | None = None
-    for match in _TEMPLATE_OR_QUOTE_PATTERN.finditer(area):
-        token = match[0]
-        if token in {'"', "'"}:
-            if quote is None:
-                quote = token
-            elif token == quote:
-                quote = None
-        elif token.startswith("{#") or (quote is None and token.startswith("{%")):
-            parts.append(area[position : match.start()])
-            position = match.end()
-    parts.append(area[position:])
-    return "".join(parts)
+def _without_comments(text: str) -> str:
+    return _COMMENT_PATTERN.sub("", text).strip().lower()
 
 
-def _attributes(config: Config, area: str) -> Iterator[tuple[str, str | None]]:
-    """Yield the attribute names the tag writes, with their raw values.
-
-    Only a name in attribute position is one: a word inside a comment, in
-    a template tag's own code or in another attribute's value is not.
-    """
-    for match in config.attribute_pattern.finditer(_written(area)):
-        name, value = match.group(1, 2)
-        if name:
-            yield name, value
-
-
-def _unquote(value: str) -> str:
-    """The attribute value without the quotes around it."""
-    value = value.strip()
-    if len(value) > 1 and value[0] in {'"', "'"} and value[-1] == value[0]:
-        value = value[1:-1]
-    return value.strip()
-
-
-def _is_interactive(config: Config, name: str, area: str) -> bool:
-    """Whether the element, given its attribute area, is interactive content.
+def _is_interactive(html: str, token: TagToken, name: str) -> bool:
+    """Whether the element, given its opening tag, is interactive content.
 
     A valueless `href` still makes a link, and one written by a template
     tag counts as present. An input's type is read only when it is a plain
@@ -128,24 +78,27 @@ def _is_interactive(config: Config, name: str, area: str) -> bool:
     """
     if name not in _INTERACTIVE:
         return False
+    area = token.name_end, token.attributes_end
     if name == "a":
-        return _HREF_PATTERN.search(area) is not None and any(
-            _HREF_PATTERN.search(attribute) for attribute, _ in _attributes(config, area)
+        return _HREF_PATTERN.search(html, *area) is not None and any(
+            _without_comments(attribute.name) in {"href", "[href]"}
+            for attribute in tokenize_attributes(html, *area)
         )
-    if name != "input":
-        return True
-    if _TYPE_PATTERN.search(area) is None:
+    if name != "input" or _TYPE_PATTERN.search(html, *area) is None:
         return True
 
-    for attribute, value in _attributes(config, area):
-        if not _TYPE_PATTERN.search(attribute):
-            continue
-        if value is None:
-            return True
-        written = _unquote(value)
-        if _TEMPLATE_PATTERN.search(written):
-            return False
-        return written.lower() != "hidden"
+    # A type in each branch of a condition is one the input may have.
+    is_type = False
+    for attribute in tokenize_attributes(html, *area):
+        if attribute.name:
+            attribute_name = _without_comments(attribute.name)
+            if attribute_name.startswith(("{", "$")) and attribute_name.endswith("}type"):
+                return False
+            is_type = attribute_name == "type"
+        if is_type and attribute.value_start is not None:
+            value = _without_comments(html[attribute.value_start : attribute.value_end])
+            if value == "hidden" or _TEMPLATE_PATTERN.search(value):
+                return False
     return True
 
 
@@ -242,7 +195,7 @@ def run(
             _close(open_elements, open_by_name, name)
             continue
 
-        interactive = _is_interactive(config, name, html[token.name_end : token.attributes_end])
+        interactive = _is_interactive(html, token, name)
         if interactive and containers:
             errors.append({
                 "code": rule["name"],
