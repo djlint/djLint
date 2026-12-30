@@ -630,7 +630,7 @@ Správně:
 
 `Do not use entity references.`
 
-Dokumenty HTML5 jsou v UTF-8, takže doslovný znak funguje všude a právě ten recenzenti skutečně čtou; překlep ve znakové entitě (např. `&mdsah;`) prohlížeč nezachytí a vykreslí ho doslova jako rozbitý text. djLint povoluje entity, které nesou syntaxi (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` a složené závorky `&lbrace;` a `&rbrace;` spolu s `&percnt;`, `&num;` a `&dollar;`, které by po vypsání dokončily oddělovač šablony), a ty, které označují neviditelný znak, a proto ho nelze zkontrolovat jako doslovný znak: mezery (`&nbsp;`, `&thinsp;`, `&hairsp;`), spojovače a značky (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) a `&shy;`, a to v pojmenované, desítkové i šestnáctkové podobě.
+Dokumenty HTML5 jsou v UTF-8, takže doslovný znak funguje všude a právě ten recenzenti skutečně čtou; překlep ve znakové entitě (např. `&mdsah;`) prohlížeč nezachytí a vykreslí ho doslova jako rozbitý text. djLint povoluje entity, které nesou syntaxi (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` a složené závorky `&lbrace;` a `&rbrace;` spolu s `&percnt;`, `&num;`, `&dollar;` a `&commat;`, které by po vypsání dokončily oddělovač šablony), a ty, které označují neviditelný znak, a proto ho nelze zkontrolovat jako doslovný znak: mezery (`&nbsp;`, `&thinsp;`, `&hairsp;`), spojovače a značky (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) a `&shy;`, a to v pojmenované, desítkové i šestnáctkové podobě.
 
 `--reformat` entitu přepíše na znak za vás. Entita zapsaná uvnitř šablonové značky je součástí značky, a ne stránky, takže se jí nedotkne pravidlo ani formátovač. `--no-entity-formatting` přepisování vypne, ale pravidlo nechá zapnuté, takže se entita stále hlásí. Chcete-li entity zachovat, přidejte `H023` do `ignore`.
 

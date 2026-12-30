@@ -47,6 +47,17 @@ test_data = [
     ),
     pytest.param(
         (
+            "<p>Use &#64;if for a condition and &commat;for for a loop.</p>\n"
+            "<p>&#x40;else &#064;defer &#x0040;let</p>\n"
+        ),
+        (
+            "<p>Use &#64;if for a condition and &commat;for for a loop.</p>\n"
+            "<p>&#x40;else &#064;defer &#x0040;let</p>\n"
+        ),
+        id="the_at_sign_of_an_angular_block_is_kept",
+    ),
+    pytest.param(
+        (
             '<p title="say &#034;hi&#034;">it&#039;s &#060;b&#062; &#x0026;lt; &#0123;&#0123; &#0160; &#08364;</p>\n'
         ),
         (
