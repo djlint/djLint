@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- The formatter reads a tag inside `{% verbatim %}` or `{% raw %}` as text when it is not part of a whole block there: it opens a block that is not closed inside, closes or branches one that is not opened inside, or is only a `{{`, `{%` or `{#`. Before, the `{% if x %}` of `{% raw %}{% if x %}{% endraw %}` opened a block that nothing closed, so the `{% endraw %}` and every line after it were indented one level too far, and `{% raw %}{#{% endraw %}` left the rest of the file unformatted. A block that is opened and closed inside is laid out as before.
 - `H045` also reports an iframe whose `title`, `aria-label` and `aria-labelledby` are empty or only whitespace, as in `<iframe src="/report/" title="">`: such a value gives the frame no name, so a screen reader announces it as if the attribute were missing.
 - Joining a call or a `{% set %}` written across lines with other content around it no longer needs a second run to indent the rest. Before, when `{% if a %}{{ f(` and `1` and `) }}` became `{% if a %}{{ f(1) }}`, the lines after it were indented a level too far or too little until the next run.
 - The formatter keeps a reference to the at sign, `&#64;`, `&#x40;` or `&commat;`, and `H023` allows it. Angular reads `@if`, `@for` and its other block names in text as the start of a block, so there the `@` has to be written as a reference. Before, `<p>Use &#64;if here.</p>` became `<p>Use @if here.</p>`, which Angular rejects as an incomplete block.

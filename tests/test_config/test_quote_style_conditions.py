@@ -49,7 +49,7 @@ test_data = [
     ),
     pytest.param(
         "{% raw %}{% if x == 'a' %}{% endraw %}\n",
-        "{% raw %}\n    {% if x == 'a' %}\n    {% endraw %}\n",
+        "{% raw %}{% if x == 'a' %}{% endraw %}\n",
         "double",
         id="a tag shown as text keeps the quotes it is shown with",
     ),

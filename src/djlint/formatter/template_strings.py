@@ -13,20 +13,31 @@ swapped the same way, or it would open an element and hide what follows it.
 The linter does the same, and also swaps the quotes of a tag written in an
 attribute with the same quotes, as in `title="{% trans "Next >" %}"`: its rules
 read an attribute value from one quote to the next.
+
+What is in a `{% verbatim %}` or a `{% raw %}` block is text too, so a tag there
+may open a block that nothing closes, as in `{% raw %}{% if x %}{% endraw %}`, or
+be only the start of one, as in `{% raw %}{{ {% endraw %}`. The formatter gets the
+braces of such a tag swapped as well, or it would indent everything after the
+block by it.
 """
 
 from __future__ import annotations
 
+from bisect import bisect_right
+from functools import partial
 from typing import TYPE_CHECKING
 
 import regex as re
 
 from djlint.const import TAG_ATTRIBUTES
-from djlint.helpers import RE_FLAGS_ISX, quoted_attribute_values
+from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from typing import Final
+
+    from djlint.settings import Config
 
 # What stands for a brace: symbols repr() and json.dumps() print as they are.
 _HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
@@ -44,9 +55,10 @@ _HELD_CHARACTER_PATTERN: Final = compile_pattern(
     re.IGNORECASE,
 )
 
-# A quote after a word starts no string, as in "it's", except after an operator.
+# A quote after a word starts no string, as in "it's", except after an operator, nor
+# does an escaped one.
 _STRING: Final = r"""
-    (?:(?<!\w)|(?<=\b(?:and|elif|else|if|in|is|matches|not|or|with)))
+    (?:(?<![\w\\])|(?<=\b(?:and|elif|else|if|in|is|matches|not|or|with)))
     (?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|`[^`]*+`)
 """
 _STRING_PATTERN: Final = compile_pattern(_STRING, RE_FLAGS_ISX)
@@ -72,7 +84,7 @@ _TEMPLATE_TAG: Final = rf"""
     | \{{\{{[-~]?!.*?(?:\}}\}}|\Z)
     | \{{\{{-?\s*/\*.*?(?:\*/\s*-?\}}\}}|\Z)
     | \{{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b.*?
-      (?:\{{%[-+]?\s*end(?P=raw)\b|\Z)
+      (?:(?P<raw_end>\{{%[-+]?\s*end(?P=raw)\b)|\Z)
     | \{{\{{\{{\{{\s*(?P<block>[^\s{{}}/]+).*?(?:\{{\{{\{{\{{/(?P=block)\}}|\Z)
     | (?P<tag>
           \{{%(?:{_STRING}|(?!%\}}|\{{%|\{{\{{).)*+%\}}
@@ -117,14 +129,181 @@ _MARKUP_PATTERN: Final = compile_pattern(
 )
 
 
+# What opens a tag or a comment in a raw block, and what closes each kind of
+# comment, by the last character of what opens it.
+_RAW_BLOCK_OPENING_PATTERN: Final = compile_pattern(
+    r"(?P<comment>\{\#|\{\{[-~]?!(?:--)?|\{\{-?[ \t]*/\*)|\{[{%]"
+)
+_COMMENT_CLOSE_PATTERNS: Final = {
+    "#": compile_pattern(r"\#\}"),
+    "!": compile_pattern(r"\}\}"),
+    "-": compile_pattern(r"--[-~]?\}\}"),
+    "*": compile_pattern(r"\*/\s*-?\}\}"),
+}
+# A tag in a raw block, on one line. One left open ends at the next opener of its
+# kind, while one of the other kind is part of it, as in `{% if a {{ b }} %}`.
+_LINE_STRING: Final = _STRING.replace("[^", r"[^\n")
+_RAW_BLOCK_TAG_PATTERN: Final = compile_pattern(
+    rf"""
+      \{{%(?:{_LINE_STRING}|(?!%\}}|\{{%).)*+%\}}
+    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}|\{{\{{).)*+\}}\}}
+    """,
+    RE_FLAGS_IX,
+)
+# A tag that goes on after its line, and the first line that closes one before it
+# opens another, as the indenter reads them.
+_MULTILINE_TAG_OPEN_PATTERN: Final = compile_pattern(
+    r"(?:\{\{|\{%)(?:(?!\}\}|%\}|\{\{|\{%).)*(?=\n)"
+)
+_MULTILINE_TAG_CLOSE_PATTERN: Final = compile_pattern(
+    r"^(?:(?!\{\{|\{%).)*?(?:\}\}|%\})", re.MULTILINE
+)
+
+
 def _hold_string(match: re.Match[str]) -> str:
     return match.group().translate(_HOLD_BRACES)
 
 
-def _hold_tag(match: re.Match[str]) -> str:
-    if match["tag"] is None:
-        return match.group()
-    return _STRING_PATTERN.sub(_hold_string, match.group())
+def _comments_left_open(html: str, body_start: int, body_end: int) -> Iterator[tuple[int, int]]:
+    """Find what opens a comment in a raw block after the last end of one of its kind."""
+    last_ends: dict[str, int] = {}
+    for opening in _RAW_BLOCK_OPENING_PATTERN.finditer(html, body_start, body_end):
+        if opening["comment"] is None:
+            continue
+        kind = opening["comment"][-1]
+        if kind not in last_ends:
+            ends = _COMMENT_CLOSE_PATTERNS[kind].finditer(html, opening.end(), body_end)
+            last_ends[kind] = max((end.start() for end in ends), default=-1)
+        if last_ends[kind] < opening.end():
+            yield opening.span()
+
+
+def _hold_spans(html: str, spans: list[tuple[int, int]]) -> str:
+    """Swap the braces in these spans, which may overlap, as a string and a tag in it."""
+    parts: list[str] = []
+    position = 0
+    for start, end in sorted(spans):
+        if end > position:
+            swapped = html[max(start, position) : end].translate(_HOLD_BRACES)
+            parts += html[position:start], swapped
+            position = end
+    return "".join((*parts, html[position:]))
+
+
+def _raw_block_tags(
+    html: str,
+    position: int,
+    body_end: int,
+    ignored_blocks: list[tuple[int, int]],
+    held: list[tuple[int, int]],
+) -> Iterator[tuple[int, int, int]]:
+    """Find the whole tags in the body of a raw block, as the indenter reads them.
+
+    Each comes after the index of the ignored block it is in, -1 for none. What
+    is in a string, in a comment or in another tag is only text, and so is a tag
+    or a comment that nothing in the body closes: where those are goes to `held`.
+    """
+    # Once nothing closes a tag, or a kind of comment in an ignored block, nothing
+    # closes a later one, so a run of them is looked up once.
+    never_closed: set[tuple[int, str]] = set()
+    one_line_block = -1
+    while opening := _RAW_BLOCK_OPENING_PATTERN.search(html, position, body_end):
+        start, position = opening.span()
+        index = bisect_right(ignored_blocks, (start, len(html))) - 1
+        if index >= 0 and ignored_blocks[index][1] <= start:
+            index = -1
+        block_end = body_end if index < 0 else min(ignored_blocks[index][1], body_end)
+        if index not in {-1, one_line_block}:
+            if html.find("\n", start, block_end) >= 0:
+                # The indenter reads no tag in an ignored block of several lines.
+                position = block_end
+                continue
+            one_line_block = index
+        closes = None
+        if opening["comment"] is not None:
+            kind = opening["comment"][-1]
+            if (index, kind) not in never_closed:
+                closes = _COMMENT_CLOSE_PATTERNS[kind].search(html, position, block_end)
+            if closes is None:
+                never_closed.add((index, kind))
+                held.append((start, position))
+            else:
+                held.append((position, closes.start()))
+                position = closes.end()
+            continue
+
+        if tag := _RAW_BLOCK_TAG_PATTERN.match(html, start, block_end):
+            position = tag.end()
+        else:
+            first_line = _MULTILINE_TAG_OPEN_PATTERN.match(html, start, block_end)
+            if first_line and (index, "{") not in never_closed:
+                closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, first_line.end(), body_end)
+                if closes is None:
+                    never_closed.add((index, "{"))
+            if closes is None:
+                held.append((start, position))
+                continue
+            for inner in _RAW_BLOCK_OPENING_PATTERN.finditer(html, position, closes.start()):
+                inner_tag = _RAW_BLOCK_TAG_PATTERN.match(html, inner.start(), closes.start())
+                held.append((inner_tag or inner).span())
+            position = closes.end()
+        held += [string.span() for string in _STRING_PATTERN.finditer(html, start, position)]
+        yield index, start, position
+
+
+def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int, int]]) -> str:
+    """Swap the braces of the tags in raw blocks that belong to no whole block.
+
+    One opens a block that its raw block does not close, closes one that it
+    does not open, or is a branch, as `{% else %}`, of such a block. A block that
+    is opened and closed in a raw block is left as it is, and is laid out like
+    any other.
+    """
+    # Left as it is, one would be read as a comment that ends after the raw block,
+    # with all that is between as its text.
+    html = _hold_spans(
+        html, [span for body in raw_bodies for span in _comments_left_open(html, *body)]
+    )
+    ignored_blocks = ignored_block_spans(config, html)
+    held: list[tuple[int, int]] = []
+    for body_start, body_end in raw_bodies:
+        # The tag that opens each block, with the branches of the block. A tag in a
+        # comment, a script or another ignored block is apart from what is around it.
+        opened: dict[int, list[list[tuple[int, int]]]] = {}
+        for index, start, end in _raw_block_tags(html, body_start, body_end, ignored_blocks, held):
+            blocks = opened.setdefault(index, [])
+            if config.template_unindent_imx_pattern.match(html, start):
+                if blocks:
+                    blocks.pop()
+                else:
+                    held.append((start, end))
+            elif config.template_indent_imx_pattern.match(html, start):
+                blocks.append([(start, end)])
+            elif config.tag_unindent_line_ix_pattern.match(html, start):
+                if blocks:
+                    blocks[-1].append((start, end))
+                else:
+                    held.append((start, end))
+        for blocks in opened.values():
+            for tags in blocks:
+                held += tags
+    return _hold_spans(html, held)
+
+
+def _hold_tag(raw_bodies: list[tuple[int, int]] | None, match: re.Match[str]) -> str:
+    """Swap the braces in the strings of a tag, and note where the body of a raw block is."""
+    if match["tag"] is not None:
+        return _STRING_PATTERN.sub(_hold_string, match.group())
+    if (
+        raw_bodies is not None
+        and match["raw_end"] is not None
+        and match["raw"].lower() != "comment"
+    ):
+        body_end = match.start("raw_end")
+        opening_end = match.string.find("%}", match.start(), body_end)
+        if opening_end >= 0:
+            raw_bodies.append((opening_end + 2, body_end))
+    return match.group()
 
 
 def _hold_title_tag(match: re.Match[str]) -> str:
@@ -163,11 +342,19 @@ def _hold_tags_in_text(html: str) -> str:
     return "".join((*parts, html[position:]))
 
 
-def hold_text(html: str) -> tuple[str, bool]:
-    """Swap the braces in strings and the "<" of tags that are text; tell if any were."""
+def hold_text(html: str, config: Config | None = None) -> tuple[str, bool]:
+    """Swap the braces in strings and the "<" of tags that are text; tell if any were.
+
+    With the config, which the formatter gives, the braces of the tags in raw
+    blocks that belong to no whole block are swapped too.
+    """
     if _HELD_CHARACTER_PATTERN.search(html):
         return html, False
-    held = _hold_tags_in_text(_TEMPLATE_TAG_PATTERN.sub(_hold_tag, html))
+    # Each swap is one character for one, so a body stays where it is found.
+    raw_bodies: list[tuple[int, int]] | None = None if config is None else []
+    held = _hold_tags_in_text(_TEMPLATE_TAG_PATTERN.sub(partial(_hold_tag, raw_bodies), html))
+    if config is not None and raw_bodies:
+        held = _hold_unbalanced_tags(config, held, raw_bodies)
     return held, held != html
 
 
