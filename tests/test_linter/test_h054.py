@@ -181,6 +181,21 @@ test_data = [
         (True),
         id="a comment block that never ends hides nothing",
     ),
+    pytest.param(
+        ('<a href="/x"><input type="${ t }"></a>'),
+        (False),
+        id="a mako type expression is unknowable",
+    ),
+    pytest.param(
+        ("<a {% if x %}href{% endif %}><button>x</button></a>"),
+        (True),
+        id="a conditional valueless href still makes a link",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type=hidden{% else %}type=text{% endif %}></a>'),
+        (False),
+        id="a conditional bare hidden type is read",
+    ),
 ]
 
 
