@@ -140,12 +140,13 @@ _COMMENT_CLOSE_PATTERNS: Final = {
     "-": compile_pattern(r"--[-~]?\}\}"),
     "*": compile_pattern(r"\*/\s*-?\}\}"),
 }
-# A tag in a raw block, on one line. One left open ends at the next opener.
+# A tag in a raw block, on one line. One left open ends at the next opener of its
+# kind, while one of the other kind is part of it, as in `{% if a {{ b }} %}`.
 _LINE_STRING: Final = _STRING.replace("[^", r"[^\n")
 _RAW_BLOCK_TAG_PATTERN: Final = compile_pattern(
     rf"""
-      \{{%(?:{_LINE_STRING}|(?!%\}}|\{{%|\{{\{{).)*+%\}}
-    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}|\{{%|\{{\{{).)*+\}}\}}
+      \{{%(?:{_LINE_STRING}|(?!%\}}|\{{%).)*+%\}}
+    | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}|\{{\{{).)*+\}}\}}
     """,
     RE_FLAGS_IX,
 )

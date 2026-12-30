@@ -322,6 +322,11 @@ test_data = [
         ),
         id="a_tag_in_a_filter_opens_nothing",
     ),
+    pytest.param(
+        ("{% raw %}\n{% if foo {{ bar }} %}\nx\n{% endif %}\n{% endraw %}\n"),
+        ("{% raw %}\n    {% if foo {{ bar }} %}\n        x\n    {% endif %}\n{% endraw %}\n"),
+        id="an_output_tag_in_the_tag_of_a_whole_block",
+    ),
 ]
 
 
