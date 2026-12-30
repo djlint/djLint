@@ -256,10 +256,6 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
         ):
             continue
 
-        laid_out_by_js_json_formatter = bool(
-            config.format_attribute_js_json and config.format_attribute_js_json_pattern.match(name)
-        )
-
         if lowered == "class" and config.preserve_class_newlines:
             lines = [line.strip(COLLAPSIBLE_WHITESPACE) for line in value[1:-1].split("\n")]
             class_lines = [line for line in lines if line]
@@ -267,8 +263,6 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
                 encoded_value = " ".join(class_lines)
             else:
                 encoded_value = CLASS_ATTRIBUTE_NEWLINE.join(class_lines)
-        elif laid_out_by_js_json_formatter:
-            continue
         elif lowered == "class":
             encoded_value = _sub_outside_template_tags(
                 _COLLAPSIBLE_RUN_PATTERN, " ", value[1:-1]
@@ -339,8 +333,8 @@ def encode_template_string_newlines(html: str) -> str:
     marker the string stays on one line until indenting is done. A raw text
     body is javascript or css rather than template and is left alone. Most
     attribute values already hold their breaks behind their own marker; one
-    whose lines are joined or laid out anyway (`class`, `style`, `srcset`, a
-    value formatted as javascript) still has its template strings held.
+    whose lines are joined or laid out anyway (`class`, `style`, `srcset`)
+    still has its template strings held.
     """
     if "\n" not in html or ("{{" not in html and "{%" not in html):
         return html

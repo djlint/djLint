@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `format_attribute_js_json` no longer breaks code with character references, such as `&quot;` or `&amp;`. The code is now laid out as the browser reads it, and the references are kept. A value where one stands for whitespace, such as `&#10;`, is left as written. Before, `onclick="alert(&quot;Saved changes&quot;)"` became `onclick="alert( & quot; Saved changes & quot;)"`, which is not valid JavaScript.
+- `format_attribute_js_json` keeps template tags whole. Before, `x-data="{a: {{ b }}, c: 1}"` had its `{{ b }}` split over five lines, and `{% if a %}` in an `onclick` became `{ % if a % }`, so the template no longer worked.
+- `format_attribute_js_json` keeps the line breaks in the code, as `format_js` does in a script. Before, it joined the lines first. That made a `//` comment swallow the code after it, turned two statements without a semicolon into a syntax error, and changed the text of a template literal.
+- `format_attribute_js_json` no longer rewrites JSON values: `1e3` stays `1e3` instead of becoming `1000.0`, and of a key written twice both stay.
+- `format_js` no longer writes a placeholder of its own into a script where a template tag ends a number: `f(1{{ zeros }})` became `f(1__ DJLINT_TEMPLATE_TAG_0__)`. Such a script is now left as written.
+- `format_js` and `format_attribute_js_json` keep a `{{{ x }}}` whole. Before, `f({{{x}}})` in a script became `f({{{x}}` and `})` on the next line.
+
 ## [1.55.5] - 2026-12-30
 
 ### Bug fixes

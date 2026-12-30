@@ -284,7 +284,6 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
 
     def replace(match: re.Match[str]) -> str:
         marker = f"{marker_prefix}{len(replacements)}__"
-        replacements.append((marker, match.group()))
         line_start = html.rfind("\n", 0, match.start()) + 1
         line_end = html.find("\n", match.end())
         if line_end < 0:
@@ -293,10 +292,14 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
             not html[line_start : match.start()].strip()
             and not html[match.end() : line_end].strip()
         ):
-            return f"/*{marker}*/"
+            marker = f"/*{marker}*/"
+        replacements.append((marker, match.group()))
         return marker
 
-    template_tags = rf"(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
+    # Handlebars' `{{{ x }}}` is read whole rather than up to its first "}}".
+    template_tags = (
+        rf"\{{{{3}}[^{{}}]*+\}}{{3}}|(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
+    )
 
     return (compile_pattern(template_tags, RE_FLAGS_ISX).sub(replace, html), replacements)
 
@@ -304,7 +307,7 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
 def restore_template_tags(html: str, replacements: list[tuple[str, str]]) -> str:
     """Put masked template tags back after JS or CSS formatting."""
     for marker, replacement in replacements:
-        html = html.replace(f"/*{marker}*/", replacement).replace(marker, replacement)
+        html = html.replace(marker, replacement)
     return html
 
 
