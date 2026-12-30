@@ -329,6 +329,18 @@ test_data = [
         ({"format_js": True}),
         id="a one-line script after an expression",
     ),
+    pytest.param(
+        ("<script>f({{{ a }}},1);g()</script>"),
+        ("<script>\n    f({{{ a }}}, 1);\n    g()\n</script>\n"),
+        ({"format_js": True, "profile": "handlebars"}),
+        id="triple braces",
+    ),
+    pytest.param(
+        ("<script>f(1{{ zeros }},1);g()</script>"),
+        ("<script>f(1{{ zeros }},1);g()</script>\n"),
+        ({"format_js": True}),
+        id="a number a template tag ends",
+    ),
 ]
 
 

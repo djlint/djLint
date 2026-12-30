@@ -39,16 +39,18 @@ def raw_text_block_pattern(tag: str) -> re.Pattern[str]:
 
 
 # How many more runs a beautifier gets to settle on a layout of its own.
-_MAX_SETTLING_RUNS: Final = 3
+MAX_SETTLING_RUNS: Final = 3
 
 
-def _beautify_indented(
+def beautify_indented(
     source: str,
     beautify: Callable[[str, dict[str, Any]], str],
     beautifier_config: Mapping[str, Any],
     indent: str,
+    *,
+    level: int,
 ) -> str:
-    """Beautify source, indenting it below the tag it was written in.
+    """Beautify source at an indent level, with every line it moves below `indent`.
 
     The beautifier options cannot express a fixed leading indent, so the
     source is laid out twice at different indent levels; the lines that move
@@ -63,24 +65,23 @@ def _beautify_indented(
     the file a second time changes nothing.
     """
     options = dict(beautifier_config)
-    options["indent_level"] = 1
+    options["indent_level"] = level
     laid_out = beautify(source, options)
-    for _ in range(_MAX_SETTLING_RUNS):
+    for _ in range(MAX_SETTLING_RUNS):
         again = beautify(laid_out, options)
         if again == laid_out:
             break
         laid_out = again
-    lines = laid_out.split("\n")
-
     if not indent:
-        return "".join(f"\n{line}" for line in lines)
+        return laid_out
 
-    options["indent_level"] = 2
+    lines = laid_out.split("\n")
+    options["indent_level"] = level + 1
     shifted = beautify(laid_out, options).split("\n")
     comparable = len(lines) == len(shifted)
 
-    return "".join(
-        f"\n{line}" if comparable and line == shifted[index] else f"\n{indent}{line}"
+    return "\n".join(
+        line if not line or (comparable and line == shifted[index]) else f"{indent}{line}"
         for index, line in enumerate(lines)
     )
 
@@ -128,7 +129,10 @@ def format_blocks(
             line_end = html.find("\n", closing_tag_end)
             spread = bool(before_tag.strip() or html[closing_tag_end:line_end].strip())
         masked, replacements = mask_template_tags(config, source)
-        beautified = _beautify_indented(masked, beautify, beautifier_config, indent)
+        beautified = "\n" + beautify_indented(masked, beautify, beautifier_config, indent, level=1)
+        # In `1{{ zeros }}` the marker is taken apart as the end of a number.
+        if any(marker not in beautified for marker, _ in replacements):
+            return html[match.start() : match.end()]
 
         for marker, _ in replacements:
             beautified = re.sub(

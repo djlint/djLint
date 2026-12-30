@@ -247,7 +247,7 @@ def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
         ),
         pytest.param(
             '<div onclick="f(&quot;x&quot;)\n   g()"></div>',
-            '<div onclick="f(&quot;x&quot;)\n   g()"></div>\n',
+            '<div onclick="f(&quot;x&quot;)\n              g()"></div>\n',
             id="multiline_js_with_references",
         ),
         pytest.param(
@@ -257,30 +257,32 @@ def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
         ),
         pytest.param(
             '<div onclick="a&& b===&#x27;x&#x27;"></div>',
-            '<div onclick="a&& b===&#x27;x&#x27;"></div>\n',
+            '<div onclick="a && b === &#x27;x&#x27;"></div>\n',
             id="hexadecimal_quotes",
         ),
         pytest.param(
-            '<div onclick="a&&not"></div>', '<div onclick="a&&not"></div>\n', id="legacy_reference"
+            '<div onclick="a&&not"></div>',
+            '<div onclick="a & &not"></div>\n',
+            id="legacy_reference",
         ),
         pytest.param(
             '<div x-data="{message:&quot;Your changes have been saved&quot;,open:true,count:1}"></div>',
-            '<div x-data="{message:&quot;Your changes have been saved&quot;,open:true,count:1}"></div>\n',
+            '<div x-data="{\n                 message: &quot;Your changes have been saved&quot;,\n                 open: true,\n                 count: 1\n             }"></div>\n',
             id="js_object",
         ),
         pytest.param(
             '<div x-data=\'{"label":"Save &amp; close","open":true}\'></div>',
-            '<div x-data=\'{"label":"Save &amp; close","open":true}\'></div>\n',
+            '<div x-data=\'{\n                 "label": "Save &amp; close",\n                 "open": true\n             }\'></div>\n',
             id="json_object",
         ),
         pytest.param(
-            """<div x-data="{\n  url: '/x?a=1&amp;b=2',\n  open: true\n}"></div>""",
-            """<div x-data="{\n  url: '/x?a=1&amp;b=2',\n  open: true\n}"></div>\n""",
+            "<div x-data=\"{\n  url: '/x?a=1&amp;b=2',\n  open: true\n}\"></div>",
+            "<div x-data=\"{\n                 url: '/x?a=1&amp;b=2',\n                 open: true\n             }\"></div>\n",
             id="multiline_js_object",
         ),
         pytest.param(
-            """<div onclick="/* don't */ f(&quot;x&quot;, 'y')"></div>""",
-            """<div onclick="/* don't */ f(&quot;x&quot;, 'y')"></div>\n""",
+            "<div onclick=\"/* don't */ f(&quot;x&quot;, 'y')\"></div>",
+            "<div onclick=\"/* don't */\n              f(&quot;x&quot;, 'y')\"></div>\n",
             id="reference_after_quote_in_comment",
         ),
         pytest.param(
@@ -309,13 +311,159 @@ def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
             id="legacy_name_prefixes",
         ),
         pytest.param(
-            """<div onclick="ready&&fetch('/x?a=1&section=2')"></div>""",
-            """<div onclick="ready && fetch('/x?a=1&section=2')"></div>\n""",
+            "<div onclick=\"ready&&fetch('/x?a=1&section=2')\"></div>",
+            "<div onclick=\"ready && fetch('/x?a=1&section=2')\"></div>\n",
             id="query_string",
+        ),
+        pytest.param(
+            '<div onclick="f(1,2)&#10;g()"></div>',
+            '<div onclick="f(1,2)&#10;g()"></div>\n',
+            id="whitespace_reference",
+        ),
+        pytest.param(
+            '<div onclick="f(&#39a&#39,1)"></div>',
+            '<div onclick="f(&#39a&#39, 1)"></div>\n',
+            id="reference_without_semicolon",
+        ),
+        pytest.param(
+            "<div x-data=\"{label:'a&nbsp;b',open:true}\"></div>",
+            "<div x-data=\"{\n                 label: 'a&nbsp;b',\n                 open: true\n             }\"></div>\n",
+            id="reference_to_a_non_breaking_space",
+        ),
+        pytest.param(
+            '<div x-data="{&quot;a&quot;:1,&quot;b&quot;:&quot;x &amp;amp; y&quot;}"></div>',
+            '<div x-data="{\n                 &quot;a&quot;: 1,\n                 &quot;b&quot;: &quot;x &amp;amp; y&quot;\n             }"></div>\n',
+            id="json_with_quote_references",
         ),
     ],
 )
 def test_character_references(source: str, expected: str) -> None:
+    """The code is laid out as the browser reads it, with its references kept."""
+    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert output == formatter(config, output)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            '<div onclick="f()\n  g()"></div>',
+            '<div onclick="f()\n              g()"></div>\n',
+            id="statements_without_semicolons",
+        ),
+        pytest.param(
+            '<div x-data="{\n  a: 1, // it\'s first\n  b: 2\n}"></div>',
+            '<div x-data="{\n                 a: 1, // it\'s first\n                 b: 2\n             }"></div>\n',
+            id="line_comment",
+        ),
+        pytest.param(
+            '<div x-data="{\n  a: `x\n  y`,\n  b: 2\n}"></div>',
+            '<div x-data="{\n                 a: `x\n  y`,\n                 b: 2\n             }"></div>\n',
+            id="template_literal",
+        ),
+        pytest.param(
+            '<div onclick="/* a\n * b\n */\nf()"></div>',
+            '<div onclick="/* a\n               * b\n               */\n              f()"></div>\n',
+            id="starred_block_comment",
+        ),
+        pytest.param(
+            '<div onclick="/* a\n  b */ f(1,2)"></div>',
+            '<div onclick="/* a\n  b */ f(1,2)"></div>\n',
+            id="loose_block_comment",
+        ),
+        pytest.param(
+            '<div x-data="{\n  open: false\n}"></div>',
+            '<div x-data="{\n                 open: false\n             }"></div>\n',
+            id="object_with_one_property",
+        ),
+        pytest.param(
+            '<div x-data=\'{\n  "a": [{"b": 1}, 2],\n  "c": 3}\'></div>',
+            '<div x-data=\'{\n                 "a": [\n                     {\n                         "b": 1\n                     },\n                     2\n                 ],\n                 "c": 3\n             }\'></div>\n',
+            id="json_with_a_list",
+        ),
+        pytest.param(
+            """<div x-data='{"a":1e3,"a":2,"b":3}'></div>""",
+            """<div x-data='{
+                 "a": 1e3,
+                 "a": 2,
+                 "b": 3
+             }'></div>
+""",
+            id="json_values_as_written",
+        ),
+        pytest.param(
+            '<div onclick="\n  f(\n1)\n" id="a"></div>',
+            '<div onclick="f(\n                  1)"\n     id="a"></div>\n',
+            id="breaks_the_layout_drops",
+        ),
+    ],
+)
+def test_line_breaks(source: str, expected: str) -> None:
+    """A line break may end a statement or a comment, or be part of a string."""
+    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert output == formatter(config, output)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            '<div x-data="{a:{{ b }},c:\'{% url "x" %}\'}"></div>',
+            '<div x-data="{\n                 a: {{ b }},\n                 c: \'{% url "x" %}\'\n             }"></div>\n',
+            id="variable",
+        ),
+        pytest.param(
+            '<div onclick="{% if a %}f(1);{% else %}g(1);{% endif %}h()"></div>',
+            '<div onclick="{% if a %}f(1);\n              {% else %}g(1);\n              {% endif %}h()"></div>\n',
+            id="condition",
+        ),
+        pytest.param(
+            '<div x-data="{ {% if a %}\nx: 1,{% endif %}\n y: 2 }"></div>',
+            '<div x-data="{\n                 {% if a %}\n                 x: 1,\n                 {% endif %}\n                 y: 2\n             }"></div>\n',
+            id="condition_over_lines",
+        ),
+        pytest.param(
+            '<div x-data="{a:1,{# note #}b:2}"></div>',
+            '<div x-data="{\n                 a: 1,\n                 {# note #}b: 2\n             }"></div>\n',
+            id="comment",
+        ),
+        pytest.param(
+            "<div x-data=\"{a:{{ b|default:'&quot;' }},c:&quot;d&quot;}\"></div>",
+            "<div x-data=\"{\n                 a: {{ b|default:'&quot;' }},\n                 c: &quot;d&quot;\n             }\"></div>\n",
+            id="reference_in_a_tag",
+        ),
+        pytest.param(
+            """<div onclick="f({% if a %}'b'{% endif %},1)"></div>""",
+            """<div onclick="f({% if a %}'b'{% endif %},1)"></div>\n""",
+            id="string_in_a_condition",
+        ),
+        pytest.param(
+            '<div onclick="x={{ a }};f(x)"></div>',
+            '<div onclick="x = {{ a }};\n              f(x)"></div>\n',
+            id="assigned_variable",
+        ),
+        pytest.param(
+            '<div onclick="f(1{{ b }},2)"></div>',
+            '<div onclick="f(1{{ b }},2)"></div>\n',
+            id="tag_ending_a_number",
+        ),
+        pytest.param(
+            '<div onclick="f({{{ a }}},1);g()"></div>',
+            '<div onclick="f({{{ a }}}, 1);\n              g()"></div>\n',
+            id="triple_braces",
+        ),
+    ],
+)
+def test_template_tags(source: str, expected: str) -> None:
+    """A template tag is no code, so it is kept whole."""
     config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
     output = formatter(config, source)
 

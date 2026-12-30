@@ -296,7 +296,10 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
             return f"/*{marker}*/"
         return marker
 
-    template_tags = rf"(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
+    # Handlebars' `{{{ x }}}` is read whole rather than up to its first "}}".
+    template_tags = (
+        rf"\{{{{3}}[^{{}}]*+\}}{{3}}|(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
+    )
 
     return (compile_pattern(template_tags, RE_FLAGS_ISX).sub(replace, html), replacements)
 
