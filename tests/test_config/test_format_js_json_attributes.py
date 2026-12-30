@@ -490,6 +490,13 @@ def test_reference_that_would_run_on() -> None:
     assert formatter(config, source) == source
 
 
+def test_reference_with_too_many_digits() -> None:
+    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    source = f'<div onclick="f(&#{"0" * 5000}39;a&#39;,1)"></div>\n'
+
+    assert formatter(config, source) == source
+
+
 def test_wrapped_line_beside_a_template_literal(tmp_path: Path) -> None:
     """Wrapping does not make the lines of a literal the beautifier's to indent."""
     (tmp_path / ".djlintrc").write_text('{"js": {"wrap_line_length": 30}}', encoding="utf-8")

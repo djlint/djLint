@@ -38,7 +38,11 @@ def read_attribute_references(value: str) -> tuple[str, list[str]] | None:
         name = reference.group(1)
         if name and name not in html5:
             continue
-        characters = unescape(reference.group())
+        try:
+            characters = unescape(reference.group())
+        except ValueError:
+            # Python reads no number of more than 4,300 digits.
+            return None
         if not characters.strip(COLLAPSIBLE_WHITESPACE):
             return None
         before = value[position : reference.start()]
