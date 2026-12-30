@@ -215,6 +215,21 @@ test_data = [
         id="an href with a value in each branch",
     ),
     pytest.param(
+        ('<a href="/x"><input type{% if x %}="hidden"{% else %}="hidden"{% endif %}></a>'),
+        (False),
+        id="a hidden type with a value in each branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type="text"{% else %}type="hidden"{% endif %}></a>'),
+        (False),
+        id="a hidden type in the second branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type="text"{% else %}type="file"{% endif %}></a>'),
+        (True),
+        id="a type that is not hidden in either branch",
+    ),
+    pytest.param(
         ('<a href="/x"><input ty{# type #}pe="hidden"></a>'),
         (False),
         id="a comment in the name of a hidden type",

@@ -548,7 +548,8 @@ def tokenize_attributes(source: str, start: int, end: int) -> Iterator[Attribute
 
     An attribute that a condition writes is one like any other, and one in each
     of its branches is yielded for each. A template expression that stands
-    alone, as `{{ attrs }}`, may write anything, so it is none. A template tag in
+    alone, as `{{ attrs }}`, may write anything, so it is none. A value apart from
+    its name, as in `alt{% if a %}="b"{% endif %}`, comes after it with no name. A template tag in
     a value is read whole, so a quote in it does not end the value.
     """
     # What is after the end must not close a template tag left open before it.
@@ -565,8 +566,6 @@ def tokenize_attributes(source: str, start: int, end: int) -> Iterator[Attribute
             continue
         name_start = cursor
         name_end = _after_unquoted(area, name_start, _NAME_STOPS, unclosed)
-        # A value with no name belongs to the one before a condition, as in
-        # `alt{% if x %}="a"{% endif %}`.
         if name_end == name_start and area[cursor] != "=":
             cursor += 1
             continue
@@ -586,8 +585,6 @@ def tokenize_attributes(source: str, start: int, end: int) -> Iterator[Attribute
             else:
                 cursor = value_end = _after_unquoted(area, value_start, ">", unclosed)
         elif area[name_start] in "{$" and area[name_end - 1] == "}":
-            continue
-        if name_end == name_start:
             continue
         yield AttributeToken(
             start=start + name_start,

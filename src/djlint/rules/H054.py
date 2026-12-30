@@ -87,15 +87,18 @@ def _is_interactive(html: str, token: TagToken, name: str) -> bool:
     if name != "input" or _TYPE_PATTERN.search(html, *area) is None:
         return True
 
+    # A type in each branch of a condition is one the input may have.
+    is_type = False
     for attribute in tokenize_attributes(html, *area):
-        attribute_name = _without_comments(attribute.name)
-        if attribute_name.startswith(("{", "$")) and attribute_name.endswith("}type"):
-            return False
-        if attribute_name == "type":
-            if attribute.value_start is None:
-                return True
+        if attribute.name:
+            attribute_name = _without_comments(attribute.name)
+            if attribute_name.startswith(("{", "$")) and attribute_name.endswith("}type"):
+                return False
+            is_type = attribute_name == "type"
+        if is_type and attribute.value_start is not None:
             value = _without_comments(html[attribute.value_start : attribute.value_end])
-            return not _TEMPLATE_PATTERN.search(value) and value != "hidden"
+            if value == "hidden" or _TEMPLATE_PATTERN.search(value):
+                return False
     return True
 
 

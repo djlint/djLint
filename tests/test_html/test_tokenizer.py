@@ -511,7 +511,7 @@ def test_attributes_keep_what_is_written() -> None:
         ),
         pytest.param(
             '<b c="d" "="" e="f">',
-            [("c", "d"), ("e", "f")],
+            [("c", "d"), ("", ""), ("e", "f")],
             id="stray quotes between attributes do not stall scan",
         ),
         pytest.param(
@@ -536,7 +536,7 @@ def test_attributes_keep_what_is_written() -> None:
         ),
         pytest.param(
             '<a alt{% if a %}="b c"{% else %}=d{% endif %} e="f">',
-            [("alt", None), ("e", "f")],
+            [("alt", None), ("", "b c"), ("", "d"), ("e", "f")],
             id="a value in each branch after a name",
         ),
         pytest.param(
