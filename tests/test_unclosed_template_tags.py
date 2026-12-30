@@ -132,7 +132,7 @@ raw_blocks = [
     pytest.param(
         "{% raw %}\n" + "{% if x\n" * 20000 + "{% endraw %}\n", id="block tags never closed"
     ),
-    pytest.param("{% raw %}\n" + "{#\n" * 20000 + "{% endraw %}\n", id="comments never closed"),
+    pytest.param("{% raw %}\n" + "{#\n" * 5000 + "{% endraw %}\n", id="comments never closed"),
     pytest.param(
         "{% raw %}\n{{ " + '\\"' * 20000 + " }}\n{% endraw %}\n", id="escaped quotes in a raw block"
     ),

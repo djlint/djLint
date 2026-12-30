@@ -24,7 +24,7 @@ block by it.
 from __future__ import annotations
 
 from bisect import bisect_right
-from functools import cache, partial
+from functools import partial
 from typing import TYPE_CHECKING
 
 import regex as re
@@ -34,7 +34,7 @@ from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quote
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Iterator
     from typing import Final
 
     from djlint.settings import Config
@@ -168,7 +168,7 @@ def _raw_block_tags(
     html: str,
     position: int,
     body_end: int,
-    ignored_blocks: Callable[[], list[tuple[int, int]]],
+    ignored_blocks: list[tuple[int, int]],
     held: list[tuple[int, int]],
 ) -> Iterator[tuple[int, int, int]]:
     """Find the whole tags in the body of a raw block, as the indenter reads them.
@@ -182,28 +182,28 @@ def _raw_block_tags(
     never_closed: set[str] = set()
     while opening := _RAW_BLOCK_OPENING_PATTERN.search(html, position, body_end):
         start, position = opening.span()
-        closes = None
-        if opening["comment"] is not None:
-            kind = opening["comment"][-1]
-            if kind not in never_closed:
-                closes = _COMMENT_CLOSE_PATTERNS[kind].search(html, position, body_end)
-            if closes is None:
-                never_closed.add(kind)
-                held.append((start, position))
-            else:
-                held.append((position, closes.start()))
-                position = closes.end()
-            continue
-
-        spans = ignored_blocks()
-        index = bisect_right(spans, (start, len(html))) - 1
-        if index >= 0 and spans[index][1] <= start:
+        index = bisect_right(ignored_blocks, (start, len(html))) - 1
+        if index >= 0 and ignored_blocks[index][1] <= start:
             index = -1
-        block_end = body_end if index < 0 else min(spans[index][1], body_end)
+        block_end = body_end if index < 0 else min(ignored_blocks[index][1], body_end)
         if index >= 0 and html.find("\n", start, block_end) >= 0:
             # The indenter reads no tag in an ignored block of several lines.
             position = block_end
             continue
+        closes = None
+        if opening["comment"] is not None:
+            kind = opening["comment"][-1]
+            if index >= 0 or kind not in never_closed:
+                closes = _COMMENT_CLOSE_PATTERNS[kind].search(html, position, block_end)
+            if closes is not None:
+                held.append((position, closes.start()))
+                position = closes.end()
+                continue
+            held.append((start, position))
+            if index < 0:
+                never_closed.add(kind)
+            continue
+
         if tag := _RAW_BLOCK_TAG_PATTERN.match(html, start, block_end):
             position = tag.end()
         else:
@@ -231,7 +231,7 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
     is opened and closed in a raw block is left as it is, and is laid out like
     any other.
     """
-    ignored_blocks = cache(partial(ignored_block_spans, config, html))
+    ignored_blocks = ignored_block_spans(config, html)
     held: list[tuple[int, int]] = []
     for body_start, body_end in raw_bodies:
         # The tag that opens each block, with the branches of the block. A tag in a

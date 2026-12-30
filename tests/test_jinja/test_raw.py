@@ -327,6 +327,43 @@ test_data = [
         ("{% raw %}\n    {% if foo {{ bar }} %}\n        x\n    {% endif %}\n{% endraw %}\n"),
         id="an_output_tag_in_the_tag_of_a_whole_block",
     ),
+    pytest.param(
+        (
+            "{% raw %}\n"
+            "<!-- {# -->\n"
+            "{% if x %}\n"
+            "inside\n"
+            "#}\n"
+            "{% endif %}\n"
+            "<!--\n"
+            "{#\n"
+            "-->\n"
+            "{% if x %}\n"
+            "inside\n"
+            "#}\n"
+            "{% endif %}\n"
+            "{% endraw %}\n"
+            "after\n"
+        ),
+        (
+            "{% raw %}\n"
+            "    <!-- {# -->\n"
+            "    {% if x %}\n"
+            "        inside\n"
+            "        #}\n"
+            "    {% endif %}\n"
+            "    <!--\n"
+            "{#\n"
+            "-->\n"
+            "    {% if x %}\n"
+            "        inside\n"
+            "        #}\n"
+            "    {% endif %}\n"
+            "{% endraw %}\n"
+            "after\n"
+        ),
+        id="a_comment_left_open_in_an_html_comment_does_not_reach_past_it",
+    ),
 ]
 
 
