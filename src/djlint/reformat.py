@@ -56,10 +56,11 @@ def formatter(config: Config, rawcode: str) -> str:
 
 
 def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
-    """Format, and tell if a tag, a script or a style amid a line was spread over several.
+    """Format, and tell if what is amid a line got or lost lines of its own.
 
-    What is around it is laid out before it, as something that fits a line,
-    and gets its own lines only once it has several.
+    A tag, a script or a style may be spread over several lines, and a tag
+    written over several may be joined. What is around it is laid out before
+    it, for the lines it had until then.
     """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
