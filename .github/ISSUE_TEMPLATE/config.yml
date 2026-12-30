@@ -7,6 +7,11 @@ contact_links:
     url: https://github.com/djlint/djlint-vscode/issues/new/choose
     about: >-
       Problems specific to the editor extension belong in its own tracker.
+  - name: 💬 Discord Server
+    url: https://discord.gg/taghAqebzU
+    about: >-
+      Just for chatting. If something doesn't work or you need help, open an
+      issue here instead.
   - name: 🔒 Report a security vulnerability
     url: https://github.com/djlint/djLint/security/advisories/new
     about: Report it privately instead of opening a public issue.
