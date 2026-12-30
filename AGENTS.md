@@ -40,7 +40,7 @@ For a change to the formatter or to a rule, also compare `master` with your bran
 - Without a profile, the formatter works as `all` and the linter uses the rules of `html`. That's on purpose.
 - The checklist in the pull request template names the files that go with a new option or rule. For a new profile, `git grep -il askama` shows every place that names one.
 - `docs/src/data/configuration.json` describes each option in every language. `docs/public/schema/djlint.json` has the English text word for word, and `--help` says the same in a line or two.
-- When `--help` changes, write its output to `docs/src/data/cli-help.txt` again. A test compares them.
+- When `--help` changes, update `docs/src/data/cli-help.txt`, which a test compares with it: `uv run python -c "from djlint import main; main(prog_name='djlint', terminal_width=80)" --help > docs/src/data/cli-help.txt`.
 - `CHANGELOG.md` entries go under `[Unreleased]`, in `### Bug fixes` or another heading that earlier releases use. Say what users see now and what happened before, with a short example.
 
 On a pull request from a fork, the `Workers Builds: djlint` check never reports. That's expected.
