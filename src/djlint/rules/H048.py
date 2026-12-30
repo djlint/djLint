@@ -3,7 +3,8 @@
 A misspelled aria attribute does nothing at all: no browser or screen
 reader reports it, and the markup keeps the look of having been made
 accessible. Only a plain `aria-` name is judged, so a binding written by a
-framework, as in `:aria-label` or `[attr.aria-label]`, is left alone.
+framework, as in `:aria-label` or `[attr.aria-label]`, is left alone, and
+so is a name a template tag writes a part of, as in `aria-{{ state }}`.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING
 import regex as re
 
 from djlint.const import HTML_ARIA_ATTRIBUTE_NAMES
+from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -50,16 +52,10 @@ def run(
         if not _ARIA_NAME_PATTERN.search(html, token.name_end, token.attributes_end):
             continue
 
-        group = html[token.name_end : token.attributes_end]
         ignored = None
-        for match in config.attribute_pattern.finditer(group):
-            name = match.group(1)
-            if not name:
-                continue
-            lowered = name.lower()
-            if not lowered.startswith("aria-"):
-                continue
-            if lowered in HTML_ARIA_ATTRIBUTE_NAMES:
+        for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
+            name = attribute.name.lower()
+            if not name.startswith("aria-") or "{" in name or name in HTML_ARIA_ATTRIBUTE_NAMES:
                 continue
 
             if ignored is None:
@@ -73,9 +69,9 @@ def run(
 
             errors.append({
                 "code": rule["name"],
-                "line": get_line(token.name_end + match.start(1), line_ends),
-                "end": get_line(token.name_end + match.end(1), line_ends),
-                "match": name[:20],
+                "line": get_line(attribute.start, line_ends),
+                "end": get_line(attribute.name_end, line_ends),
+                "match": attribute.name[:20],
                 "message": rule["message"],
             })
 

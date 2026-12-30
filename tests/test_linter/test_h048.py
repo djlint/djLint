@@ -27,6 +27,22 @@ test_data = [
         (False),
         id="inside a djlint:off region",
     ),
+    pytest.param(
+        ('<div aria-{{ state }}="true">y</div>'), (False), id="a name a template tag ends"
+    ),
+    pytest.param(
+        ('<div aria-{% if a %}label{% else %}labelledby{% endif %}="x">y</div>'),
+        (False),
+        id="a name a condition ends",
+    ),
+    pytest.param(
+        ('<div {% if a %}aria-lable="x"{% endif %}>y</div>'),
+        (True),
+        id="an attribute written by a template branch",
+    ),
+    pytest.param(
+        ('<div {# aria-lable="x" #}>y</div>'), (False), id="an attribute that is commented out"
+    ),
 ]
 
 
