@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.4] - 2026-12-30
+
 ### Bug fixes
 
 - `H054` leaves more alone where a template decides: an input whose type a Mako expression writes, as in `<input type="${kind}">`, or is hidden in one branch of a condition, as in `<input {% if a %}type="text"{% else %}type="hidden"{% endif %}>`, and a link with only `data-{{ href }}="x"`. It now finds the `href` of `<a {% if a %}class=b{% endif %}href="/x">`.
