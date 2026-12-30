@@ -14,7 +14,11 @@ test_data = [
     pytest.param(('<input tabindex="1">'), (True), id="a positive value jumps the tab order"),
     pytest.param(("<input tabindex=3>"), (True), id="an unquoted value counts too"),
     pytest.param(('<div\n     tabindex="2">x</div>'), (True), id="the attribute may start a line"),
+    pytest.param(('<input tabindex="01">'), (True), id="a leading zero does not hide a positive value"),
+    pytest.param(('<input tabindex="+0002">'), (True), id="a sign and leading zeros still count"),
+    pytest.param(('<input tabindex=01>'), (True), id="an unquoted leading zero counts too"),
     pytest.param(('<input tabindex="0">'), (False), id="zero keeps the document order"),
+    pytest.param(('<input tabindex="00">'), (False), id="zeros alone are still zero"),
     pytest.param(('<input tabindex="-1">'), (False), id="minus one leaves the tab order"),
     pytest.param(
         ('<div data-tabindex="1">x</div>'), (False), id="a name that merely ends in tabindex"

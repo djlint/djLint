@@ -350,8 +350,9 @@
       # read from the tag's own attributes, so tabindex=1 written in another
       # attribute's value or in the page text is left alone. A value written
       # by a template tag is unknowable, so only a literal 1 or more is
-      # reported; the name boundary keeps data-tabindex out
-      - <\w(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'"<>{}])*?(?<![-.:\w])tabindex\s*=\s*(?:"\s*\+?[1-9]|'\s*\+?[1-9]|\+?[1-9])
+      # reported; the name boundary keeps data-tabindex out, and leading
+      # zeros do not hide a positive value, so tabindex="01" is reported too
+      - <\w(?:"[^"]*"|'[^']*'|{{(?:[^{}]|{(?!{)[^{}]*}|}(?!}))*}}+|{%(?:[^%{]|{(?!%)|%(?!}))*%}|{\#(?:[^\#{]|{(?!\#)|\#(?!}))*\#}|{(?![{%\#])[^{}<>]*}|[^'"<>{}])*?(?<![-.:\w])tabindex\s*=\s*(?:"\s*\+?0*[1-9]|'\s*\+?0*[1-9]|\+?0*[1-9])
 - rule:
     name: H047
     message: Aria-hidden should not be set on a focusable element.
