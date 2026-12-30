@@ -256,6 +256,31 @@ test_data = [
         ('<div>\n    {% raw %}\n        {{ "\n{% foo "bar" %}\n" }}\n    {% endraw %}\n</div>\n'),
         id="a_tag_with_quotes_in_a_string_written_across_lines",
     ),
+    pytest.param(
+        ('<div>\n{% raw %}\n{{!-- " --}} <p title="a">x</p>\n<p>b</p>\n{% endraw %}\n</div>\n'),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            '        {{!-- " --}}\n'
+            '        <p title="a">x</p>\n'
+            "        <p>b</p>\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+        ),
+        id="a_quote_in_a_handlebars_comment",
+    ),
+    pytest.param(
+        ("<div>\n{% raw %}\n{{!-- }} {% if x %} --}}\n<p>b</p>\n{% endraw %}\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            "        {{!-- }} {% if x %} --}}\n"
+            "        <p>b</p>\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+        ),
+        id="a_tag_in_a_handlebars_comment",
+    ),
 ]
 
 

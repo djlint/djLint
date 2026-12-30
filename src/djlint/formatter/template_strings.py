@@ -134,6 +134,9 @@ _LINE_STRING: Final = _STRING.replace("[^", r"[^\n")
 _RAW_BLOCK_TAG_PATTERN: Final = compile_pattern(
     rf"""
       \{{\#.*?(?:(?P<closed>\#\}})|$)
+    | (?P<comment>\{{\{{[-~]?!--).*?(?:(?P<closed>--[-~]?\}}\}})|$)
+    | (?P<comment>\{{\{{[-~]?!).*?(?:(?P<closed>\}}\}})|$)
+    | (?P<comment>\{{\{{-?[ \t]*/\*).*?(?:(?P<closed>\*/[ \t]*-?\}}\}})|$)
     | \{{%(?:{_LINE_STRING}|(?!%\}}).)*+(?:(?P<closed>%\}})|$)
     | \{{\{{(?:{_LINE_STRING}|(?!\}}\}}).)*+(?:(?P<closed>\}}\}})|$)
     """,
@@ -156,8 +159,8 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
 
     One opens a block that its raw block does not close, closes one that it
     does not open, or is a branch, as `{% else %}`, of such a block. A tag or a
-    comment that nothing in its raw block closes is swapped too, and so are the
-    strings of a tag and a tag written inside another. A block that is opened and closed in a raw
+    comment that nothing in its raw block closes is swapped too, and so is what is
+    in a string or a comment, and a tag written inside another. A block that is opened and closed in a raw
     block is left as it is, and is laid out like any other.
     """
     ignored_blocks: list[tuple[int, int]] | None = None
@@ -204,7 +207,13 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
                     continue
                 end = closes.end()
             reached = end
-            unbalanced += [string.span() for string in _STRING_PATTERN.finditer(html, start, end)]
+            if match["comment"] is None:
+                strings = _STRING_PATTERN.finditer(html, start, end)
+                unbalanced += [string.span() for string in strings]
+            elif match["closed"] is not None:
+                # A quote in a comment is text, and so is a tag, which not every
+                # profile knows.
+                unbalanced.append((match.end("comment"), match.start("closed")))
             blocks = opened.setdefault(index, [])
             if config.template_unindent_imx_pattern.match(html, start):
                 if blocks:
