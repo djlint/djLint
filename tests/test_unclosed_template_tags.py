@@ -142,6 +142,14 @@ raw_blocks = [
         id="tags left open in comments of one line",
     ),
     pytest.param(
+        "{% raw %}\n<!-- " + "{#" * 20000 + " -->\n{% endraw %}\n",
+        id="comments never closed in an html comment",
+    ),
+    pytest.param(
+        "{% raw %}\n<!-- " + "{#" * 20000 + " -->\n#}\n{% endraw %}\n",
+        id="comments closed only after an html comment",
+    ),
+    pytest.param(
         "{% raw %}{% if x %}{% endraw %}<!-- x -->\n" * 5000, id="raw blocks beside comments"
     ),
 ]

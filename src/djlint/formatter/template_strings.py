@@ -164,6 +164,32 @@ def _hold_string(match: re.Match[str]) -> str:
     return match.group().translate(_HOLD_BRACES)
 
 
+def _comments_left_open(html: str, body_start: int, body_end: int) -> Iterator[tuple[int, int]]:
+    """Find what opens a comment in a raw block after the last end of one of its kind."""
+    last_ends: dict[str, int] = {}
+    for opening in _RAW_BLOCK_OPENING_PATTERN.finditer(html, body_start, body_end):
+        if opening["comment"] is None:
+            continue
+        kind = opening["comment"][-1]
+        if kind not in last_ends:
+            ends = _COMMENT_CLOSE_PATTERNS[kind].finditer(html, opening.end(), body_end)
+            last_ends[kind] = max((end.start() for end in ends), default=-1)
+        if last_ends[kind] < opening.end():
+            yield opening.span()
+
+
+def _hold_spans(html: str, spans: list[tuple[int, int]]) -> str:
+    """Swap the braces in these spans, which may overlap, as a string and a tag in it."""
+    parts: list[str] = []
+    position = 0
+    for start, end in sorted(spans):
+        if end > position:
+            swapped = html[max(start, position) : end].translate(_HOLD_BRACES)
+            parts += html[position:start], swapped
+            position = end
+    return "".join((*parts, html[position:]))
+
+
 def _raw_block_tags(
     html: str,
     position: int,
@@ -177,54 +203,43 @@ def _raw_block_tags(
     is in a string, in a comment or in another tag is only text, and so is a tag
     or a comment that nothing in the body closes: where those are goes to `held`.
     """
-    # Once nothing closes a tag or a kind of comment, nothing closes a later one, so
-    # a run of them is looked up once.
-    never_closed: set[str] = set()
-    # The ignored blocks that are none: a comment opened in the body and closed after
-    # the raw block, by the end of another one.
-    not_ignored: set[int] = set()
+    # Once nothing closes a tag, or a kind of comment in an ignored block, nothing
+    # closes a later one, so a run of them is looked up once.
+    never_closed: set[tuple[int, str]] = set()
+    one_line_block = -1
     while opening := _RAW_BLOCK_OPENING_PATTERN.search(html, position, body_end):
         start, position = opening.span()
         index = bisect_right(ignored_blocks, (start, len(html))) - 1
         if index >= 0 and ignored_blocks[index][1] <= start:
             index = -1
-        if (
-            opening["comment"] is not None
-            and index >= 0
-            and ignored_blocks[index][0] == start
-            and ignored_blocks[index][1] > body_end
-            and not _COMMENT_CLOSE_PATTERNS[opening["comment"][-1]].search(html, position, body_end)
-        ):
-            not_ignored.add(index)
-        if index in not_ignored:
-            index = -1
         block_end = body_end if index < 0 else min(ignored_blocks[index][1], body_end)
-        if index >= 0 and html.find("\n", start, block_end) >= 0:
-            # The indenter reads no tag in an ignored block of several lines.
-            position = block_end
-            continue
+        if index not in {-1, one_line_block}:
+            if html.find("\n", start, block_end) >= 0:
+                # The indenter reads no tag in an ignored block of several lines.
+                position = block_end
+                continue
+            one_line_block = index
         closes = None
         if opening["comment"] is not None:
             kind = opening["comment"][-1]
-            if index >= 0 or kind not in never_closed:
+            if (index, kind) not in never_closed:
                 closes = _COMMENT_CLOSE_PATTERNS[kind].search(html, position, block_end)
-            if closes is not None:
+            if closes is None:
+                never_closed.add((index, kind))
+                held.append((start, position))
+            else:
                 held.append((position, closes.start()))
                 position = closes.end()
-                continue
-            held.append((start, position))
-            if index < 0:
-                never_closed.add(kind)
             continue
 
         if tag := _RAW_BLOCK_TAG_PATTERN.match(html, start, block_end):
             position = tag.end()
         else:
             first_line = _MULTILINE_TAG_OPEN_PATTERN.match(html, start, block_end)
-            if first_line and "{" not in never_closed:
+            if first_line and (index, "{") not in never_closed:
                 closes = _MULTILINE_TAG_CLOSE_PATTERN.search(html, first_line.end(), body_end)
                 if closes is None:
-                    never_closed.add("{")
+                    never_closed.add((index, "{"))
             if closes is None:
                 held.append((start, position))
                 continue
@@ -244,6 +259,11 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
     is opened and closed in a raw block is left as it is, and is laid out like
     any other.
     """
+    # Left as it is, one would be read as a comment that ends after the raw block,
+    # with all that is between as its text.
+    html = _hold_spans(
+        html, [span for body in raw_bodies for span in _comments_left_open(html, *body)]
+    )
     ignored_blocks = ignored_block_spans(config, html)
     held: list[tuple[int, int]] = []
     for body_start, body_end in raw_bodies:
@@ -267,18 +287,7 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
         for blocks in opened.values():
             for tags in blocks:
                 held += tags
-    if not held:
-        return html
-
-    parts: list[str] = []
-    position = 0
-    for start, end in sorted(held):
-        # They may overlap, as a string and a tag written in it.
-        if end > position:
-            swapped = html[max(start, position) : end].translate(_HOLD_BRACES)
-            parts += html[position:start], swapped
-            position = end
-    return "".join((*parts, html[position:]))
+    return _hold_spans(html, held)
 
 
 def _hold_tag(raw_bodies: list[tuple[int, int]] | None, match: re.Match[str]) -> str:

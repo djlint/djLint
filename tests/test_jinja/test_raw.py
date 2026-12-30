@@ -389,6 +389,33 @@ test_data = [
         ),
         id="a_comment_opened_alone_does_not_end_with_a_later_one",
     ),
+    pytest.param(
+        (
+            "{% raw %}\n"
+            "{% if x %}\n"
+            "{#\n"
+            "<script>\n"
+            "let a = 1;\n"
+            "{% endif %}\n"
+            "</script>\n"
+            "{% endraw %}\n"
+            "#}\n"
+            "after\n"
+        ),
+        (
+            "{% raw %}\n"
+            "    {% if x %}\n"
+            "    {#\n"
+            "    <script>\n"
+            "let a = 1;\n"
+            "{% endif %}\n"
+            "    </script>\n"
+            "{% endraw %}\n"
+            "#}\n"
+            "after\n"
+        ),
+        id="a_script_after_a_comment_opened_alone_is_read_as_one",
+    ),
 ]
 
 
