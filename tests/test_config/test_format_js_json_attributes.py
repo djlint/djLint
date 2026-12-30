@@ -491,7 +491,11 @@ def test_reference_that_would_run_on() -> None:
 
 
 def test_reference_with_too_many_digits() -> None:
-    config = config_builder({"format_attribute_js_json": True, "max_attribute_length": 0})
+    config = config_builder({
+        "format_attribute_js_json": True,
+        "max_attribute_length": 0,
+        "max_line_length": 6000,
+    })
     source = f'<div onclick="f(&#{"0" * 5000}39;a&#39;,1)"></div>\n'
 
     assert formatter(config, source) == source
