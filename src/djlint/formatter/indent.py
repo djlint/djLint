@@ -1327,7 +1327,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
 
     def note_spread(html: str, match: re.Match[str], laid_out: str) -> str:
         nonlocal spread
-        if not spread and "\n" in laid_out and "\n" not in match.group():
+        if not spread and ("\n" in laid_out) != ("\n" in match.group()):
             line_start = html.rfind("\n", 0, match.start()) + 1
             line_end = html.find("\n", match.end())
             spread = bool(
