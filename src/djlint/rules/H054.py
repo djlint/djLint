@@ -53,10 +53,7 @@ _AFTER_EVERY_SPAN: Final = float("inf")
 _HREF_PATTERN: Final = compile_pattern(r"(?<![-.:\w])href(?![-.:\w])", re.I)
 _TYPE_PATTERN: Final = compile_pattern(r"(?<![-.:\w])type(?![-.:\w])", re.I)
 _TEMPLATE_PATTERN: Final = compile_pattern(r"\{[{%#]|\$\{")
-_INLINE_COMMENT_PATTERN: Final = compile_pattern(
-    r"\{#(?:(?!#\}|\{#).)*#\}|\{\{[-~]?\s*(?:/\*(?:(?!\*/).)*\*/|!--(?:(?!--\}\}).)*--)\s*[-~]?\}\}",
-    re.S,
-)
+_COMMENT_PATTERN: Final = compile_pattern(r"\{\#(?:(?!\#\}|\{\#).)*\#\}", re.S)
 # djLint's shared skip reads "{% comment %}" but not the "{%- comment -%}"
 # a liquid theme is written in, so the rule finds those bodies itself.
 _COMMENT_OPENING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*comment\b", re.I)
@@ -77,30 +74,24 @@ def _is_interactive(html: str, token: TagToken, name: str) -> bool:
     """
     if name not in _INTERACTIVE:
         return False
+    area = token.name_end, token.attributes_end
     if name == "a":
-        return _HREF_PATTERN.search(html, token.name_end, token.attributes_end) is not None and any(
-            attribute.name.lower() == "href"
-            for attribute in tokenize_attributes(html, token.name_end, token.attributes_end)
+        return _HREF_PATTERN.search(html, *area) is not None and any(
+            attribute.name.lower() in {"href", "[href]"}
+            for attribute in tokenize_attributes(html, *area)
         )
-    if name != "input":
-        return True
-    if _TYPE_PATTERN.search(html, token.name_end, token.attributes_end) is None:
+    if name != "input" or _TYPE_PATTERN.search(html, *area) is None:
         return True
 
-    for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
-        lowered = attribute.name.lower()
-        if lowered != "type":
-            if _TYPE_PATTERN.search(lowered) and _TEMPLATE_PATTERN.search(lowered):
-                return False
-            continue
-        if attribute.value_start is None or attribute.value_end is None:
-            return True
-        written = _INLINE_COMMENT_PATTERN.sub(
-            "", html[attribute.value_start : attribute.value_end]
-        ).strip()
-        if _TEMPLATE_PATTERN.search(written):
+    for attribute in tokenize_attributes(html, *area):
+        attribute_name = attribute.name.lower()
+        if attribute_name.endswith("}type"):
             return False
-        return written.lower() != "hidden"
+        if attribute_name == "type":
+            if attribute.value_start is None:
+                return True
+            value = _COMMENT_PATTERN.sub("", html[attribute.value_start : attribute.value_end])
+            return not _TEMPLATE_PATTERN.search(value) and value.strip().lower() != "hidden"
     return True
 
 
