@@ -61,7 +61,10 @@ _LINE_CACHE_SIZE: Final = 2048
 YAML_FRONT_MATTER: Final = r"""
     # front matter opens the file and holds the site generator's own data,
     # so a block tag in it means "---" is a yaml document separator instead
-    \A---(?:(?!\{%)[\s\S])*?^---[^\S\n]*$
+    # spaces and tabs after its closing "---" stay outside, so they are trimmed
+    # like at the end of any other line; other whitespace there is kept inside,
+    # so the blank line still goes after it
+    \A---(?:(?!\{%)[\s\S])*?^---(?:(?=[ \t]*$)|[^\S\n]*$)
 """
 
 
