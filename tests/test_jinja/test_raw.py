@@ -364,6 +364,31 @@ test_data = [
         ),
         id="a_comment_left_open_in_an_html_comment_does_not_reach_past_it",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% raw %}\n"
+            "{#\n"
+            "{% if x %}\n"
+            "{% endraw %}\n"
+            "</div>\n"
+            "{# a\n"
+            "comment #}\n"
+            "<p>after</p>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            "        {#\n"
+            "        {% if x %}\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+            "{# a\n"
+            "comment #}\n"
+            "<p>after</p>\n"
+        ),
+        id="a_comment_opened_alone_does_not_end_with_a_later_one",
+    ),
 ]
 
 

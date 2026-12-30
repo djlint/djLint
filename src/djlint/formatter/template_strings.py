@@ -180,10 +180,23 @@ def _raw_block_tags(
     # Once nothing closes a tag or a kind of comment, nothing closes a later one, so
     # a run of them is looked up once.
     never_closed: set[str] = set()
+    # The ignored blocks that are none: a comment opened in the body and closed after
+    # the raw block, by the end of another one.
+    not_ignored: set[int] = set()
     while opening := _RAW_BLOCK_OPENING_PATTERN.search(html, position, body_end):
         start, position = opening.span()
         index = bisect_right(ignored_blocks, (start, len(html))) - 1
         if index >= 0 and ignored_blocks[index][1] <= start:
+            index = -1
+        if (
+            opening["comment"] is not None
+            and index >= 0
+            and ignored_blocks[index][0] == start
+            and ignored_blocks[index][1] > body_end
+            and not _COMMENT_CLOSE_PATTERNS[opening["comment"][-1]].search(html, position, body_end)
+        ):
+            not_ignored.add(index)
+        if index in not_ignored:
             index = -1
         block_end = body_end if index < 0 else min(ignored_blocks[index][1], body_end)
         if index >= 0 and html.find("\n", start, block_end) >= 0:
