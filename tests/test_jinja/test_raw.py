@@ -131,6 +131,103 @@ test_data = [
         ),
         id="nor_does_one_in_a_tag_written_across_lines",
     ),
+    pytest.param(
+        ("<div>\n{% raw %}\n{% if x %}\n{% else %}\n<p>a</p>\n{% endraw %}\n</div>\n"),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            "        {% if x %}\n"
+            "        {% else %}\n"
+            "        <p>a</p>\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+        ),
+        id="a_branch_of_a_block_that_is_not_closed_is_text_too",
+    ),
+    pytest.param(
+        ("<p>Use {% raw %}{% else %}{% endraw %} for the rest.</p>\n<p>after</p>\n"),
+        ("<p>Use {% raw %}{% else %}{% endraw %} for the rest.</p>\n<p>after</p>\n"),
+        id="a_branch_of_no_block",
+    ),
+    pytest.param(
+        (
+            "{% raw %}\n"
+            "{% if x %}\n"
+            "<p>a</p>\n"
+            "{% else %}\n"
+            "<p>b</p>\n"
+            "{% endif %}\n"
+            "{% endfor %}\n"
+            "{% endraw %}\n"
+        ),
+        (
+            "{% raw %}\n"
+            "    {% if x %}\n"
+            "        <p>a</p>\n"
+            "    {% else %}\n"
+            "        <p>b</p>\n"
+            "    {% endif %}\n"
+            "    {% endfor %}\n"
+            "{% endraw %}\n"
+        ),
+        id="a_whole_block_beside_a_stray_end_tag_keeps_its_branches",
+    ),
+    pytest.param(
+        ("{% raw %}\n<!--\n{{\n-->\n{% if x %}\n}}\n{% endif %}\n{% endraw %}\n<p>after</p>\n"),
+        (
+            "{% raw %}\n"
+            "    <!--\n"
+            "{{\n"
+            "-->\n"
+            "    {% if x %}\n"
+            "        }}\n"
+            "    {% endif %}\n"
+            "{% endraw %}\n"
+            "<p>after</p>\n"
+        ),
+        id="a_tag_left_open_in_a_comment_does_not_reach_past_it",
+    ),
+    pytest.param(
+        ("<div>\n    <p>Write {% raw %}{{ {% endraw %} to print.</p>\n</div>\n<p>after</p>\n"),
+        ("<div>\n    <p>Write {% raw %}{{ {% endraw %} to print.</p>\n</div>\n<p>after</p>\n"),
+        id="a_delimiter_that_opens_a_tag_alone",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "    <p>Write {% raw %}{#{% endraw %} to comment.</p>\n"
+            "</div>\n"
+            "<p   class='a'>after</p>\n"
+        ),
+        (
+            "<div>\n"
+            "    <p>Write {% raw %}{#{% endraw %} to comment.</p>\n"
+            "</div>\n"
+            '<p class="a">after</p>\n'
+        ),
+        id="a_delimiter_that_opens_a_comment_alone",
+    ),
+    pytest.param(
+        (
+            "<div>\n"
+            "{% raw %}\n"
+            "<!-- {% if x %} -->\n"
+            "{% endif %}\n"
+            "{% endraw %}\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        (
+            "<div>\n"
+            "    {% raw %}\n"
+            "        <!-- {% if x %} -->\n"
+            "        {% endif %}\n"
+            "    {% endraw %}\n"
+            "</div>\n"
+            "<p>after</p>\n"
+        ),
+        id="a_tag_in_a_comment_opens_nothing_for_one_outside_it",
+    ),
 ]
 
 

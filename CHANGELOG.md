@@ -6,7 +6,7 @@
 
 ### Bug fixes
 
-- The formatter reads a tag inside `{% verbatim %}` or `{% raw %}` as text when it opens a block that is not closed there, or closes one that is not opened there. Before, the `{% if x %}` of `{% raw %}{% if x %}{% endraw %}` opened a block that nothing closed, so the `{% endraw %}` and every line after it were indented one level too far. A block that is opened and closed inside is laid out as before.
+- The formatter reads a tag inside `{% verbatim %}` or `{% raw %}` as text when it is not part of a whole block there: it opens a block that is not closed inside, closes or branches one that is not opened inside, or is only a `{{`, `{%` or `{#`. Before, the `{% if x %}` of `{% raw %}{% if x %}{% endraw %}` opened a block that nothing closed, so the `{% endraw %}` and every line after it were indented one level too far, and `{% raw %}{#{% endraw %}` left the rest of the file unformatted. A block that is opened and closed inside is laid out as before.
 
 ## [1.55.2] - 2026-12-29
 

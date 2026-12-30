@@ -131,6 +131,7 @@ raw_blocks = [
     pytest.param(
         "{% raw %}\n" + "{% if x\n" * 20000 + "{% endraw %}\n", id="block tags never closed"
     ),
+    pytest.param("{% raw %}\n" + "{#\n" * 20000 + "{% endraw %}\n", id="comments never closed"),
     pytest.param(
         "{% raw %}{% if x %}{% endraw %}<!-- x -->\n" * 5000, id="raw blocks beside comments"
     ),
