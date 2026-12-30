@@ -84,7 +84,7 @@ Quais perfis rodam uma regra está em [Padrões de código](#padroes-de-codigo).
 | [T043](#t043) | O nome do bloco é usado mais de uma vez no template.                                                                       | ✔️     |
 | [H044](#h044) | O thead não deve misturar células `th` e `td`.                                                                             | ✔️     |
 | [T044](#t044) | A tag de saída contém uma palavra-chave de instrução; use uma tag de bloco.                                                | ✔️     |
-| [H045](#h045) | A tag iframe deve ter um atributo `title`.                                                                                 | ✔️     |
+| [H045](#h045) | A tag iframe deve ter um atributo `title` não vazio.                                                                       | ✔️     |
 | [T045](#t045) | Uma tag de template dentro de um comentário html continua sendo executada; use um comentário de template para desativá-la. | ✔️     |
 | [H046](#h046) | O tabindex não deve ser positivo.                                                                                          | ✔️     |
 | [H047](#h047) | O aria-hidden não deve ser definido em um elemento focalizável.                                                            | ✔️     |
@@ -1160,11 +1160,11 @@ Faça:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Um leitor de tela anuncia um iframe pelo seu nome acessível. Sem ele, lê a url do frame, ou nada, e não há como saber qual é a página incorporada antes de entrar nela. As WCAG tratam disso no critério 4.1.2 Nome, Função, Valor, e tanto o axe quanto o html-validate trazem essa verificação por padrão.
 
-O nome pode vir de `title`, `aria-label` ou `aria-labelledby`, e qualquer um dos três satisfaz a regra. Um nome escrito por uma tag de template conta, então um frame com título definido por página não é relatado.
+O nome pode vir de `title`, `aria-label` ou `aria-labelledby`, e qualquer um dos três satisfaz a regra. Um nome escrito por uma tag de template conta, então um frame com título definido por página não é relatado. Um valor vazio não dá nome nenhum, então `title=""` é relatado da mesma forma que um atributo ausente.
 
 Não faça:
 

@@ -23,7 +23,7 @@ test_data = [
                 "code": "H045",
                 "line": "1:0",
                 "match": '<iframe src="/report',
-                "message": "Iframe tag should have a title attribute.",
+                "message": "Iframe tag should have a non-empty title attribute.",
             }
         ]),
         id="no accessible name",
@@ -36,10 +36,39 @@ test_data = [
                 "code": "H045",
                 "line": "1:0",
                 "match": '<iframe src="/report',
-                "message": "Iframe tag should have a title attribute.",
+                "message": "Iframe tag should have a non-empty title attribute.",
             }
         ]),
         id="an empty title names nothing",
+    ),
+    pytest.param(
+        ('<iframe title="" src="/report/"></iframe>'),
+        ([
+            {
+                "code": "H045",
+                "line": "1:0",
+                "match": '<iframe title="" src',
+                "message": "Iframe tag should have a non-empty title attribute.",
+            }
+        ]),
+        id="an empty title before another attribute",
+    ),
+    pytest.param(
+        ('<iframe src="/report/" title="" data-title="Quarterly report"></iframe>'),
+        ([
+            {
+                "code": "H045",
+                "line": "1:0",
+                "match": '<iframe src="/report',
+                "message": "Iframe tag should have a non-empty title attribute.",
+            }
+        ]),
+        id="an empty title before data-title",
+    ),
+    pytest.param(
+        ("<iframe title=/report/></iframe>"),
+        ([]),
+        id="a title without quotes that starts with a slash",
     ),
     pytest.param(
         ('<iframe src="/report/" aria-label="  "></iframe>'),
@@ -48,7 +77,7 @@ test_data = [
                 "code": "H045",
                 "line": "1:0",
                 "match": '<iframe src="/report',
-                "message": "Iframe tag should have a title attribute.",
+                "message": "Iframe tag should have a non-empty title attribute.",
             }
         ]),
         id="a whitespace aria-label names nothing either",
@@ -85,7 +114,7 @@ test_data = [
                 "code": "H045",
                 "line": "1:0",
                 "match": '<iframe src="/report',
-                "message": "Iframe tag should have a title attribute.",
+                "message": "Iframe tag should have a non-empty title attribute.",
             }
         ]),
         id="a name that merely ends in title is a different attribute",

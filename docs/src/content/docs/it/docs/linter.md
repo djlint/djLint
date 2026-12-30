@@ -84,7 +84,7 @@ Quali profili eseguono una regola è indicato in [Schema dei codici](#schema-dei
 | [T043](#t043) | Il nome del blocco è usato più di una volta nel template.                                                         | ✔️          |
 | [H044](#h044) | Thead non deve mescolare celle `th` e `td`.                                                                       | ✔️          |
 | [T044](#t044) | Il tag di output contiene una parola chiave di istruzione; usa un tag di blocco.                                  | ✔️          |
-| [H045](#h045) | Il tag iframe deve avere un attributo `title`.                                                                    | ✔️          |
+| [H045](#h045) | Il tag iframe deve avere un attributo `title` non vuoto.                                                          | ✔️          |
 | [T045](#t045) | Un tag di template dentro un commento html viene comunque eseguito; usa un commento di template per disattivarlo. | ✔️          |
 | [H046](#h046) | Tabindex non deve essere positivo.                                                                                | ✔️          |
 | [H047](#h047) | Aria-hidden non deve essere impostato su un elemento focalizzabile.                                               | ✔️          |
@@ -1160,11 +1160,11 @@ Da preferire:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Uno screen reader annuncia un iframe tramite il suo nome accessibile. Senza nome, legge l'url del frame o niente del tutto, e non c'è modo di sapere cosa sia la pagina incorporata prima di entrarci. Le WCAG trattano questo caso al criterio 4.1.2 Nome, ruolo, valore, e sia axe sia html-validate includono questo controllo per impostazione predefinita.
 
-Il nome può provenire da `title`, `aria-label` o `aria-labelledby`, e uno qualsiasi dei tre soddisfa la regola. Conta anche un nome scritto da un tag di template, quindi un frame con un titolo diverso per ogni pagina non viene segnalato.
+Il nome può provenire da `title`, `aria-label` o `aria-labelledby`, e uno qualsiasi dei tre soddisfa la regola. Conta anche un nome scritto da un tag di template, quindi un frame con un titolo diverso per ogni pagina non viene segnalato. Un valore vuoto non dà alcun nome, quindi `title=""` viene segnalato come un attributo mancante.
 
 Da evitare:
 

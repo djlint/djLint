@@ -84,7 +84,7 @@ Les profils qui appliquent une règle sont indiqués dans [Forme des codes](#for
 | [T043](#t043) | Le nom de bloc est utilisé plus d'une fois dans le template.                                                                   | ✔️         |
 | [H044](#h044) | Un thead ne doit pas mélanger cellules `th` et `td`.                                                                           | ✔️         |
 | [T044](#t044) | La balise d'affichage contient un mot-clé d'instruction ; utilisez une balise de bloc.                                         | ✔️         |
-| [H045](#h045) | La balise iframe doit avoir un attribut `title`.                                                                               | ✔️         |
+| [H045](#h045) | La balise iframe doit avoir un attribut `title` non vide.                                                                      | ✔️         |
 | [T045](#t045) | Une balise de template dans un commentaire html s'exécute quand même ; utilisez un commentaire de template pour la désactiver. | ✔️         |
 | [H046](#h046) | Tabindex ne doit pas être positif.                                                                                             | ✔️         |
 | [H047](#h047) | Aria-hidden ne doit pas être défini sur un élément focalisable.                                                                | ✔️         |
@@ -1160,11 +1160,11 @@ Le corps d'un bloc `{% raw %}` ou `{% verbatim %}` est du texte plutôt que de l
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Un lecteur d'écran annonce une iframe par son nom accessible. Sans nom, il lit l'url du cadre, ou rien du tout, et il n'y a aucun moyen de savoir ce qu'est la page intégrée avant d'y entrer. Les WCAG rangent cela sous le critère 4.1.2 Nom, rôle et valeur, et axe comme html-validate effectuent cette vérification par défaut.
 
-Le nom peut venir de `title`, `aria-label` ou `aria-labelledby`, et n'importe lequel des trois satisfait la règle. Un nom écrit par une balise de template compte : un cadre dont le titre varie selon la page n'est donc pas signalé.
+Le nom peut venir de `title`, `aria-label` ou `aria-labelledby`, et n'importe lequel des trois satisfait la règle. Un nom écrit par une balise de template compte : un cadre dont le titre varie selon la page n'est donc pas signalé. Une valeur vide ne nomme rien, donc `title=""` est signalé comme un attribut absent.
 
 À éviter :
 

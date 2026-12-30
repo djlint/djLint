@@ -84,7 +84,7 @@ djlint . --lint --include=H006,H017 --ignore=H013,H015
 | [T043](#t043) | 區塊名稱在範本中被使用了不只一次。                                         | ✔️   |
 | [H044](#h044) | Thead 不應混用 `th` 和 `td` 儲存格。                                       | ✔️   |
 | [T044](#t044) | 輸出標籤中含有陳述式關鍵字；請改用區塊標籤。                               | ✔️   |
-| [H045](#h045) | Iframe 標籤應具有 `title` 屬性。                                           | ✔️   |
+| [H045](#h045) | Iframe 標籤應具有非空的 `title` 屬性。                                     | ✔️   |
 | [T045](#t045) | HTML 註解中的範本標籤仍會執行；請改用範本註解來停用它。                    | ✔️   |
 | [H046](#h046) | Tabindex 不應為正數。                                                      | ✔️   |
 | [H047](#h047) | 不應在可取得焦點的元素上設定 aria-hidden。                                 | ✔️   |
@@ -1160,11 +1160,11 @@ Django、Jinja 和 Nunjucks 都拒絕剖析有兩個同名區塊的範本，因�
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 螢幕閱讀器會以 iframe 的無障礙名稱來宣告它。沒有名稱時，它會唸出框架的 url，或什麼都不唸，而且在進入之前無從得知嵌入的頁面是什麼。WCAG 將此歸在 4.1.2 名稱、角色、值之下，而 axe 和 html-validate 都預設內建這項檢查。
 
-名稱可以來自 `title`、`aria-label` 或 `aria-labelledby`，三者任一都符合這條規則。由範本標籤寫入的名稱也算數，因此依頁面設定標題的框架不會回報。
+名稱可以來自 `title`、`aria-label` 或 `aria-labelledby`，三者任一都符合這條規則。由範本標籤寫入的名稱也算數，因此依頁面設定標題的框架不會回報。空值不提供任何名稱，因此 `title=""` 會與缺少該屬性一樣被回報。
 
 不要這樣寫：
 

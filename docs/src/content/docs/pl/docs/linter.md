@@ -84,7 +84,7 @@ Przy jakich profilach działa reguła, opisują [Wzorce kodów](#wzorce-kodow). 
 | [T043](#t043) | Nazwa bloku występuje w szablonie więcej niż raz.                                               | ✔️        |
 | [H044](#h044) | Thead nie powinien mieszać komórek `th` i `td`.                                                 | ✔️        |
 | [T044](#t044) | Tag wyjścia zawiera słowo kluczowe instrukcji; użyj tagu blokowego.                             | ✔️        |
-| [H045](#h045) | Tag iframe powinien mieć atrybut `title`.                                                       | ✔️        |
+| [H045](#h045) | Tag iframe powinien mieć niepusty atrybut `title`.                                              | ✔️        |
 | [T045](#t045) | Tag szablonu w komentarzu HTML nadal się wykonuje; aby go wyłączyć, użyj komentarza szablonu.   | ✔️        |
 | [H046](#h046) | Tabindex nie powinien być dodatni.                                                              | ✔️        |
 | [H047](#h047) | Aria-hidden nie powinien być ustawiony na elemencie, który może otrzymać fokus.                 | ✔️        |
@@ -1160,11 +1160,11 @@ Dobrze:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Czytnik ekranu ogłasza ramkę iframe za pomocą jej nazwy dostępnej (accessible name). Bez niej odczytuje adres URL ramki albo nic i nie da się dowiedzieć, czym jest osadzona strona, zanim się do niej wejdzie. WCAG ujmuje to w kryterium 4.1.2 Nazwa, rola, wartość, a axe i html-validate domyślnie zawierają to sprawdzenie.
 
-Nazwa może pochodzić z `title`, `aria-label` lub `aria-labelledby` i każdy z tych trzech atrybutów spełnia regułę. Nazwa zapisana przez tag szablonu też się liczy, więc ramka z tytułem ustalanym dla każdej strony nie jest zgłaszana.
+Nazwa może pochodzić z `title`, `aria-label` lub `aria-labelledby` i każdy z tych trzech atrybutów spełnia regułę. Nazwa zapisana przez tag szablonu też się liczy, więc ramka z tytułem ustalanym dla każdej strony nie jest zgłaszana. Pusta wartość niczego nie nazywa, więc `title=""` jest zgłaszane tak samo jak brak atrybutu.
 
 Źle:
 
