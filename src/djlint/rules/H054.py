@@ -53,6 +53,10 @@ _AFTER_EVERY_SPAN: Final = float("inf")
 _HREF_PATTERN: Final = compile_pattern(r"(?<![-.:\w])href(?![-.:\w])", re.I)
 _TYPE_PATTERN: Final = compile_pattern(r"(?<![-.:\w])type(?![-.:\w])", re.I)
 _TEMPLATE_PATTERN: Final = compile_pattern(r"\{[{%#]|\$\{")
+_INLINE_COMMENT_PATTERN: Final = compile_pattern(
+    r"\{#(?:(?!#\}|\{#).)*#\}|\{\{[-~]?\s*(?:/\*(?:(?!\*/).)*\*/|!--(?:(?!--\}\}).)*--)\s*[-~]?\}\}",
+    re.S,
+)
 # djLint's shared skip reads "{% comment %}" but not the "{%- comment -%}"
 # a liquid theme is written in, so the rule finds those bodies itself.
 _COMMENT_OPENING_PATTERN: Final = compile_pattern(r"{%[-+]?[ \t]*comment\b", re.I)
@@ -84,11 +88,16 @@ def _is_interactive(html: str, token: TagToken, name: str) -> bool:
         return True
 
     for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
-        if attribute.name.lower() != "type":
+        lowered = attribute.name.lower()
+        if lowered != "type":
+            if _TYPE_PATTERN.search(lowered) and _TEMPLATE_PATTERN.search(lowered):
+                return False
             continue
         if attribute.value_start is None or attribute.value_end is None:
             return True
-        written = html[attribute.value_start : attribute.value_end].strip()
+        written = _INLINE_COMMENT_PATTERN.sub(
+            "", html[attribute.value_start : attribute.value_end]
+        ).strip()
         if _TEMPLATE_PATTERN.search(written):
             return False
         return written.lower() != "hidden"

@@ -501,9 +501,24 @@ def _is_name_char(char: str) -> bool:
     return not char.isspace() and char not in _ATTRIBUTE_NAME_STOPS and char != "{"
 
 
-def _has_branchable_block(opened: list[str]) -> bool:
-    """Whether `opened` holds a block that can take an else/branch tag."""
-    return any(block in _BRANCHABLE_BLOCKS or block.startswith(("{{#", "{{^")) for block in opened)
+def _is_branchable_block(block: str) -> bool:
+    """Whether `block` is an opening block that can take an else/branch tag."""
+    return block in _BRANCHABLE_BLOCKS or block.startswith(("{{#", "{{^"))
+
+
+def _skip_space_and_comments(source: str, cursor: int, limit: int, unclosed: set[int]) -> int:
+    """Advance past whitespace and inline template comments within `[cursor, limit)`."""
+    while cursor < limit:
+        if source[cursor].isspace():
+            cursor += 1
+            continue
+        if source[cursor] == "{" and _TEMPLATE_COMMENT_START.match(source, cursor) is not None:
+            comment_end = _after_template(source, cursor, unclosed, limit)
+            if comment_end is not None:
+                cursor = comment_end
+                continue
+        break
+    return cursor
 
 
 def tokenize_attributes(
@@ -576,9 +591,7 @@ def tokenize_attributes(
             cursor += 1
         name_end = cursor
 
-        probe = cursor
-        while probe < limit and source[probe].isspace():
-            probe += 1
+        probe = _skip_space_and_comments(source, cursor, limit, unclosed)
         if probe >= limit or source[probe] != "=":
             yield AttributeToken(
                 start=name_start,
@@ -594,9 +607,7 @@ def tokenize_attributes(
             continue
 
         equals_end = probe + 1
-        cursor = equals_end
-        while cursor < limit and source[cursor].isspace():
-            cursor += 1
+        cursor = _skip_space_and_comments(source, equals_end, limit, unclosed)
         if cursor >= limit:
             yield AttributeToken(
                 start=name_start,
@@ -640,6 +651,7 @@ def tokenize_attributes(
 
         value_start = cursor
         opened_in_value: list[str] = []
+        branchable_depths: list[int] = [0]
         while cursor < limit:
             char = source[cursor]
             if char.isspace() or char == ">":
@@ -650,7 +662,7 @@ def tokenize_attributes(
                     if _TEMPLATE_COMMENT_START.match(source, cursor) is not None:
                         break
                     if _BRANCH_TAG.match(source, cursor) is not None:
-                        if not _has_branchable_block(opened_in_value):
+                        if branchable_depths[-1] == 0:
                             break
                         cursor = template_end
                         continue
@@ -662,8 +674,17 @@ def tokenize_attributes(
                         and source[template_end].isspace()
                     ):
                         break
+                    previous_depth = len(opened_in_value)
                     if _ends_an_outer_block(source, cursor, opened_in_value):
                         break
+                    new_depth = len(opened_in_value)
+                    if new_depth > previous_depth:
+                        branchable_depths.append(
+                            branchable_depths[-1]
+                            + (1 if _is_branchable_block(opened_in_value[-1]) else 0)
+                        )
+                    elif new_depth < previous_depth:
+                        del branchable_depths[new_depth + 1 :]
                     cursor = template_end
                     continue
             cursor += 1

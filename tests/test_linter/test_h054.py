@@ -196,6 +196,16 @@ test_data = [
         (False),
         id="a conditional bare hidden type is read",
     ),
+    pytest.param(
+        ('<a href="/x"><input type="text{# note #}"></a>'),
+        (True),
+        id="an inline comment inside a text type does not hide it",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {{ prefix }}type="hidden"></a>'),
+        (False),
+        id="a template-prefixed type attribute is left alone",
+    ),
 ]
 
 

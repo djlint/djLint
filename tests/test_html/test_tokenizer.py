@@ -530,6 +530,11 @@ def test_tokenize_attributes_preserves_source_positions_and_raw_values() -> None
             [("c", "d", '"'), ("e", "f", '"')],
             id="stray quotes between attributes do not stall scan",
         ),
+        pytest.param(
+            '<a href {# note #} = {# val #} "/x">',
+            [("href", "/x", '"')],
+            id="inline template comments around equals preserve value",
+        ),
     ],
 )
 def test_tokenize_attributes_handles_templates_and_edge_cases(
