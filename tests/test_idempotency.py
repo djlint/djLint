@@ -283,6 +283,21 @@ profile_templates = [
     ),
     pytest.param("handlebars", "{{'<div>{{'}}\n", id="tags in a string"),
     pytest.param("jinja", "<div>\n{{ '<p>{{ x }}</p>' }}\n</div>\n", id="output tag in a string"),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %}{{ f(\n1\n) }}\ntext\n{% endif %}\n</div>\n",
+        id="a call joined after a block tag",
+    ),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %}{% set x = [\n1\n] %}\ntext\n{% endif %}\n</div>\n",
+        id="a set joined after a block tag",
+    ),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %} {{ f(\n1\n) }}<p>\n{{ f(\n1\n) }} </p> {% endif %} b\n</div>\n",
+        id="calls joined in an element and beside it",
+    ),
 ]
 
 
