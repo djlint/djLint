@@ -114,6 +114,54 @@ test_data = [
         id="the first of two tabindexes counts",
     ),
     pytest.param(
+        '<button aria-hidden="true" tabindex="{% if a %}0{% else %}-1{% endif %}">x</button>',
+        False,
+        id="a tabindex a template tag writes could be negative",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}disabled{% endif %}>x</button>',
+        False,
+        id="an attribute in a condition may be there",
+    ),
+    pytest.param(
+        '<input aria-hidden="true" {% if a %}type="{% if b %}hidden{% else %}text{% endif %}"{% endif %}>',
+        False,
+        id="and so may a type in one",
+    ),
+    pytest.param(
+        '<button {% if a %}class="b"{% else %}class="c"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition that writes only a class changes nothing",
+    ),
+    pytest.param(
+        '<button {% if a %}type="submit"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="and neither does the type of a button",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {{ attrs }}>x</button>',
+        False,
+        id="a template tag may write any attribute",
+    ),
+    pytest.param(
+        '<button {# note #} aria-hidden="true">x</button>', True, id="but a comment writes none"
+    ),
+    pytest.param(
+        '<button aria-hidden="true" data-{{ key }}="x">x</button>',
+        True,
+        id="and neither does a name that starts otherwise",
+    ),
+    pytest.param(
+        '<button aria-{{ key }}="true" aria-hidden="true">x</button>',
+        False,
+        id="a name a template tag ends could be one the rule reads",
+    ),
+    pytest.param(
+        """<a title="{# " href #}" aria-hidden="true">x</a>""",
+        False,
+        id="a name in a comment in a value is not an attribute",
+    ),
+    pytest.param(
         ('<div contenteditable="inherit" aria-hidden="true">x</div>'),
         (False),
         id="contenteditable with another value does not make it editable",

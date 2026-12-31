@@ -8,10 +8,13 @@ a template says for certain.
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.const import TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
+from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -37,19 +40,74 @@ _DISABLEABLE: Final = frozenset(("button", "input", "option", "optgroup", "selec
 # Any other value, such as "inherit", leaves the element as it is.
 _EDITABLE: Final = frozenset(("", "plaintext-only", "true"))
 _ARIA_HIDDEN_PATTERN: Final = compile_pattern(r"(?<![-.:\w])aria-hidden\s*=", re.I)
+# The attributes that decide whether an element is reported, and those that do
+# so only on some elements.
+_JUDGED: Final = frozenset(("aria-hidden", "contenteditable", "hidden", "inert", "tabindex"))
+_JUDGED_ON: Final = MappingProxyType({
+    "controls": _FOCUSABLE_WITH_CONTROLS,
+    "disabled": _DISABLEABLE,
+    "href": _FOCUSABLE_WITH_HREF,
+    "type": frozenset(("input",)),
+})
+_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
+    rf"(?P<comment>{TEMPLATE_COMMENT}|\{{\#(?:(?!\#\}}).)*+\#\}})|{TEMPLATE_TAG_WHOLE}|\{{", re.S
+)
 _INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
 
 
-def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str]:
-    """The tag's attribute names, lowercased, with their unquoted values."""
-    group = html[token.name_end : token.attributes_end]
+def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
+    """How many template blocks are open after the text between two attributes.
+
+    None when a tag in it may write attributes itself.
+    """
+    if "{" not in text:
+        return blocks
+    for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
+        if tag["comment"] or config.tag_unindent_line_ix_pattern.match(text, tag.start()):
+            continue
+        if config.template_unindent_ix_pattern.match(text, tag.start()):
+            blocks -= 1
+        elif config.template_indent_ix_pattern.match(text, tag.start()):
+            blocks += 1
+        else:
+            return None
+    return blocks
+
+
+def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | None:
+    """The tag's attribute names, lowercased, with their values.
+
+    None when a template tag decides which attributes there are, as
+    `{{ attrs }}` and `{% if a %}disabled{% endif %}` do. A block that writes only
+    attributes that do not decide it, such as a class, changes nothing.
+    """
+    element = token.name.lower()
+    judged = _JUDGED.union(name for name, elements in _JUDGED_ON.items() if element in elements)
     found: dict[str, str] = {}
-    for match in config.attribute_pattern.finditer(group):
-        name, value = match.group(1, 2)
-        if not name:
+    blocks = 0
+    previous_end = token.name_end
+    for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
+        blocks_before = _open_blocks(config, html[previous_end : attribute.start], blocks)
+        if blocks_before is None:
+            return None
+        blocks = blocks_before
+        previous_end = attribute.end
+        name = attribute.name.lower()
+        # A name such as `data-{{ key }}` can only be one that starts the same.
+        written, template, _ = name.partition("{")
+        if template:
+            if any(other.startswith(written.removesuffix("$")) for other in judged):
+                return None
+            continue
+        if blocks:
+            if not name or name in judged:
+                return None
             continue
         # Of an attribute written twice, the browser keeps the first.
-        found.setdefault(name.lower(), (value or "").strip("\"'").strip())
+        value = html[attribute.value_start : attribute.value_end] if attribute.value_start else ""
+        found.setdefault(name, value.strip())
+    if _open_blocks(config, html[previous_end : token.attributes_end], blocks) is None:
+        return None
     return found
 
 
@@ -62,8 +120,8 @@ def _is_focusable(name: str, attributes: dict[str, str]) -> bool:
     hidden, so it is not judged.
 
     For the rest, a tabindex decides the question outright when it is a
-    plain number. One written by a template tag says nothing either way,
-    so the element is judged on what it is instead.
+    plain number. One written by a template tag could be negative, so the
+    element is not judged.
     """
     if name in _DISABLEABLE and "disabled" in attributes:
         return False
@@ -80,6 +138,8 @@ def _is_focusable(name: str, attributes: dict[str, str]) -> bool:
         # The sign is read from the digits: int() refuses a value longer
         # than Python's conversion limit, and "-0" is zero.
         return not (tabindex.startswith("-") and tabindex.strip("-0"))
+    if "{" in tabindex:
+        return False
 
     if name in _ALWAYS_FOCUSABLE:
         return True
@@ -110,7 +170,7 @@ def run(
             continue
 
         attributes = _attributes(config, html, token)
-        if attributes.get("aria-hidden", "").lower() != "true":
+        if attributes is None or attributes.get("aria-hidden", "").lower() != "true":
             continue
 
         if not _is_focusable(token.name.lower(), attributes):

@@ -1226,7 +1226,7 @@ Go 키워드만 단독으로 쓰면 다른 모든 엔진에서는 평범한 변�
 
 `aria-hidden="true"`는 요소를 접근성 트리에서 빼지만 탭 순서에는 남겨 두므로, 키보드 사용자는 여전히 그 요소에 도달하는데 아무것도 들리지 않습니다. 장식용 아이콘을 숨기는 것은 이 속성의 일반적인 용도이므로 보고하지 않습니다. 스스로 포커스를 받는 요소만 보고합니다.
 
-다음 요소를 포커스를 받을 수 있는 요소로 봅니다. `button`, `select`, `textarea`, `iframe`, `summary`, `href`가 있는 `a`나 `area`, hidden이 아닌 `input`, `controls`가 있는 `audio`나 `video`, 그리고 `contenteditable`(빈 값, `true` 또는 `plaintext-only`)이나 `0` 이상의 `tabindex`가 있는 모든 요소입니다. `disabled` 컨트롤이나 `tabindex="-1"`이 있는 컨트롤은 이미 탭 순서에서 빠져 있으므로 보고하지 않습니다. `hidden`(`hidden="until-found"` 제외)이나 `inert`가 있는 요소도 포커스를 받을 수 없고, 템플릿 태그가 타입을 쓰는 `input`은 숨겨진 것일 수 있으므로 둘 다 보고하지 않습니다.
+다음 요소를 포커스를 받을 수 있는 요소로 봅니다. `button`, `select`, `textarea`, `iframe`, `summary`, `href`가 있는 `a`나 `area`, hidden이 아닌 `input`, `controls`가 있는 `audio`나 `video`, 그리고 `contenteditable`(빈 값, `true` 또는 `plaintext-only`)이나 `0` 이상의 `tabindex`가 있는 모든 요소입니다. `disabled` 컨트롤이나 `tabindex="-1"`이 있는 컨트롤은 이미 탭 순서에서 빠져 있으므로 보고하지 않습니다. `hidden`(`hidden="until-found"` 제외)이나 `inert`가 있는 요소도 포커스를 받을 수 없고, 템플릿 태그가 타입을 쓰는 `input`은 숨겨진 것일 수 있으므로 둘 다 보고하지 않습니다. `{{ attrs }}`, `{% if a %}disabled{% endif %}`, 템플릿 태그가 쓰는 `tabindex`처럼 포커스 여부를 템플릿 태그가 정하는 요소도 마찬가지입니다.
 
 잘못된 예:
 
