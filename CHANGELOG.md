@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Markup in a string of a template tag written over several lines stays as it is when the tag starts after a block tag on its line. Before, `{% if a %}{{ f(` followed by `x="b<br>c"` and `) }}` had the `<br>` put on a line of its own, which changed the string, and each run added more blank lines to it.
+
 ## [1.55.7] - 2026-12-31
 
 ### Bug fixes
