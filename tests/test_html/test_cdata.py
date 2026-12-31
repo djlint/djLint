@@ -30,7 +30,17 @@ test_data = [
             "<![CDATA[2]]></span>\n"
         ),
         id="cdata",
-    )
+    ),
+    pytest.param(
+        "<div><![CDATA[  <p>  ]]></div>\n",
+        "<div><![CDATA[  <p>  ]]></div>\n",
+        id="cdata_spaces_and_tags_are_kept",
+    ),
+    pytest.param(
+        "<![CDATA[\n  <p>a</p>\n     x\n]]>\n",
+        "<![CDATA[\n  <p>a</p>\n     x\n]]>\n",
+        id="multiline_cdata_is_kept",
+    ),
 ]
 
 

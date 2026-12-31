@@ -352,6 +352,17 @@ _UNFORMATTED_BLOCK_PATTERN: Final = compile_pattern(
     """,
     RE_FLAGS_IMSX,
 )
+# A CDATA section, and what can only look like it opens one.
+_CDATA_PATTERN: Final = compile_pattern(
+    r"""
+          (?P<cdata><!\[CDATA\[(?:(?!<!\[CDATA\[).)*?\]\]>)
+        | <!--(?:(?!<!--).)*?-->
+        | \{\{(?:(?!\{\{).)*?\}\}
+        | \{%(?:(?!\{%).)*?%\}
+        | <(script|style)(?![-.:\w])(?:(?!<(?:script|style)).)*?</\2\s*>
+    """,
+    RE_FLAGS_IMSX,
+)
 # A line with nothing before the comment that ends a djlint:off block.
 _DJLINT_ON_LINE_PATTERN: Final = compile_pattern(
     r"[ \t]*(?:<!--|\{\#|\{%\s*comment\s*%\}|\{\{!--|\{\{-?\s*/\*)\s*djlint\:on\b"
@@ -361,8 +372,8 @@ _RULE_SEPARATOR_PATTERN: Final = compile_pattern(r"\s|,")
 
 
 def mask_unformatted_blocks(html: str) -> tuple[str, list[tuple[str, str]]]:
-    """Hide djlint:off blocks from the formatter pipeline."""
-    if "djlint:" not in html:
+    """Hide djlint:off blocks and CDATA sections from the formatter pipeline."""
+    if "djlint:" not in html and "<![CDATA[" not in html:
         return html, []
 
     replacements: list[tuple[str, str]] = []
@@ -389,7 +400,14 @@ def mask_unformatted_blocks(html: str) -> tuple[str, list[tuple[str, str]]]:
         replacements.append((marker, replacement))
         return marker
 
-    return (_UNFORMATTED_BLOCK_PATTERN.sub(replace, html), replacements)
+    html = _UNFORMATTED_BLOCK_PATTERN.sub(replace, html)
+
+    def replace_cdata(match: re.Match[str]) -> str:
+        if not match.group("cdata") or inside_opening_tag(match.start()):
+            return match.group()
+        return replace(match)
+
+    return (_CDATA_PATTERN.sub(replace_cdata, html), replacements)
 
 
 def _restore_unformatted_block(html: str, marker: str, replacement: str) -> str:
