@@ -60,7 +60,7 @@ _RAW_OPENER_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     rf"\{{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b|{TEMPLATE_TAG_WHOLE}", RE_FLAGS_IS
 )
 _RAW_CLOSER_PATTERNS: Final = {
-    name: compile_pattern(rf"\{{%[-+]?\s*end{name}\b", RE_FLAGS_IS)
+    name: compile_pattern(rf"\{{%[-+]?\s*end{name}\b[^%{{}}]*%\}}", RE_FLAGS_IS)
     for name in ("comment", "raw", "verbatim")
 }
 _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN: Final = compile_pattern(

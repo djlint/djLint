@@ -158,10 +158,20 @@ def test_text_that_looks_like_a_comment_stays_in_a_raw_block(profile: str, block
     assert source == output
 
 
-def test_a_raw_block_goes_on_to_its_first_closing_tag() -> None:
-    source = (
-        '<div title="{% raw %}{{-\n/* note */ -}}<!--\n{% raw %}\n-->{% endraw %}">\n    </div>\n'
-    )
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param(
+            '<div title="{% raw %}{{-\n/* note */ -}}<!--\n{% raw %}\n-->{% endraw %}">\n    </div>\n',
+            id="opener_inside",
+        ),
+        pytest.param(
+            '<div title="{% raw %}{% endraw %\n{{-\n/* note */ -}}{% endraw %}"></div>\n',
+            id="incomplete_closing_tag_inside",
+        ),
+    ],
+)
+def test_a_raw_block_goes_on_to_its_first_closing_tag(source: str) -> None:
     output = formatter(config_builder({"profile": "jinja"}), source)
 
     printer(source, source, output)
