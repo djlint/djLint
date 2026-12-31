@@ -209,6 +209,26 @@ test_data = [
         id="a name that a condition may go on with",
     ),
     pytest.param(
+        '<input type="hid {#- note -#}den" aria-hidden="true">',
+        False,
+        id="a comment that takes the space before it",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0{{!-- note --}}">x</button>',
+        True,
+        id="the dashes of a Handlebars comment take none",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% block attrs %}{% endblock %}>x</button>',
+        False,
+        id="a block another template may fill with any attribute",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {%- block attrs %}class="b"{% endblock %}>x</button>',
+        False,
+        id="also when it has a class by default",
+    ),
+    pytest.param(
         '<button aria-hidden="true" tabindex="0" {% if a %}tabindex="-1"{% endif %}>x</button>',
         True,
         id="a second tabindex counts for nothing in a condition either",

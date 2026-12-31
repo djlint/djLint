@@ -58,7 +58,18 @@ _COMMENT_PATTERN: Final = compile_pattern(
     rf"|{TEMPLATE_COMMENT}|(?<!\{{)\{{\#(?:(?!\#\}}|\{{\#).)*+\#\}}|(?P<other>{TEMPLATE_TAG_WHOLE})",
     re.S,
 )
+# With one of these a comment also removes the spaces around it.
+_TRIMMING_COMMENT_PATTERN: Final = compile_pattern(
+    r"\{(?:[%\#]-|\{[-~]).*|.*(?:-[%\#]|\s-\}|~\})\}", re.S
+)
+# A template that extends this one may write anything in it.
+_OVERRIDABLE_BLOCK_PATTERN: Final = compile_pattern(r"\{[{%][-+]?\s*block\b")
 _INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
+
+
+def _without_comment(match: re.Match[str]) -> str:
+    tag = match.group()
+    return tag if match["other"] or _TRIMMING_COMMENT_PATTERN.fullmatch(tag) else ""
 
 
 def _block_change(config: Config, tag: str) -> int | None:
@@ -85,7 +96,7 @@ def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
         return blocks
     for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
         change = _block_change(config, tag.group())
-        if change is None:
+        if change is None or _OVERRIDABLE_BLOCK_PATTERN.match(tag.group()):
             return None
         blocks += change
     return blocks
@@ -126,9 +137,7 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
     element = token.name.lower()
     judged = _JUDGED.union(name for name, elements in _JUDGED_ON.items() if element in elements)
     # A comment writes nothing, so what it splits is one.
-    area = _COMMENT_PATTERN.sub(
-        lambda match: match["other"] or "", html[token.name_end : token.attributes_end]
-    )
+    area = _COMMENT_PATTERN.sub(_without_comment, html[token.name_end : token.attributes_end])
     found: dict[str, str] = {}
     name = ""
     blocks = 0
