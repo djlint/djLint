@@ -139,6 +139,31 @@ test_data = [
         id="and neither does the type of a button",
     ),
     pytest.param(
+        '<button class{% if a %}="b"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or a condition around the value of a class",
+    ),
+    pytest.param(
+        '<button tabindex{% if a %}="-1"{% endif %} aria-hidden="true">x</button>',
+        False,
+        id="around the value of a tabindex it does",
+    ),
+    pytest.param(
+        '<button {%\n  if a %}class="b"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition whose name is on the next line",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% comment %}disabled{% endcomment %}>x</button>',
+        True,
+        id="an attribute in a comment block is not there",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0" {% if a %}tabindex="-1"{% endif %}>x</button>',
+        True,
+        id="a second tabindex counts for nothing in a condition either",
+    ),
+    pytest.param(
         '<button aria-hidden="true" {{ attrs }}>x</button>',
         False,
         id="a template tag may write any attribute",

@@ -16,6 +16,7 @@ import regex as re
 from djlint.const import TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
 from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
+    canonical_template_tag,
     inside_ignored_linter_block,
     inside_ignored_rule,
     overlaps_ignored_block,
@@ -52,6 +53,10 @@ _JUDGED_ON: Final = MappingProxyType({
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     rf"(?P<comment>{TEMPLATE_COMMENT}|\{{\#(?:(?!\#\}}).)*+\#\}})|{TEMPLATE_TAG_WHOLE}|\{{", re.S
 )
+# It gives up at the next opening tag, so a run of unclosed ones is read once.
+_COMMENT_BLOCK_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*comment\b(?:(?!\{%[-+]?\s*comment\b).)*?\{%[-+]?\s*endcomment\s*[-+]?%\}", re.S
+)
 _INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
 
 
@@ -63,11 +68,14 @@ def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
     if "{" not in text:
         return blocks
     for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
-        if tag["comment"] or config.tag_unindent_line_ix_pattern.match(text, tag.start()):
+        if tag["comment"]:
             continue
-        if config.template_unindent_ix_pattern.match(text, tag.start()):
+        canonical = canonical_template_tag(tag.group())
+        if config.tag_unindent_line_ix_pattern.match(canonical):
+            continue
+        if config.template_unindent_ix_pattern.match(canonical):
             blocks -= 1
-        elif config.template_indent_ix_pattern.match(text, tag.start()):
+        elif config.template_indent_ix_pattern.match(canonical):
             blocks += 1
         else:
             return None
@@ -75,7 +83,7 @@ def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
 
 
 def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | None:
-    """The tag's attribute names, lowercased, with their values.
+    """The attributes that decide it, by lowercased name, with their values.
 
     None when a template tag decides which attributes there are, as
     `{{ attrs }}` and `{% if a %}disabled{% endif %}` do. A block that writes only
@@ -83,15 +91,23 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
     """
     element = token.name.lower()
     judged = _JUDGED.union(name for name, elements in _JUDGED_ON.items() if element in elements)
+    # What is in a comment block is no attribute.
+    area = _COMMENT_BLOCK_PATTERN.sub(" ", html[token.name_end : token.attributes_end])
     found: dict[str, str] = {}
+    name = ""
     blocks = 0
-    previous_end = token.name_end
-    for attribute in tokenize_attributes(html, token.name_end, token.attributes_end):
-        blocks_before = _open_blocks(config, html[previous_end : attribute.start], blocks)
+    previous_end = 0
+    for attribute in tokenize_attributes(area, 0, len(area)):
+        blocks_before = _open_blocks(config, area[previous_end : attribute.start], blocks)
         if blocks_before is None:
             return None
         blocks = blocks_before
         previous_end = attribute.end
+        # A value apart from its name, as in `class{% if a %}="b"{% endif %}`, has none.
+        if not attribute.name:
+            if name in judged:
+                return None
+            continue
         name = attribute.name.lower()
         # A name such as `data-{{ key }}` can only be one that starts the same.
         written, template, _ = name.partition("{")
@@ -99,14 +115,17 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
             if any(other.startswith(written.removesuffix("$")) for other in judged):
                 return None
             continue
-        if blocks:
-            if not name or name in judged:
-                return None
-            continue
         # Of an attribute written twice, the browser keeps the first.
-        value = html[attribute.value_start : attribute.value_end] if attribute.value_start else ""
-        found.setdefault(name, value.strip())
-    if _open_blocks(config, html[previous_end : token.attributes_end], blocks) is None:
+        if name in found or name not in judged:
+            continue
+        if blocks:
+            return None
+        found[name] = (
+            ""
+            if attribute.value_start is None
+            else area[attribute.value_start : attribute.value_end].strip()
+        )
+    if _open_blocks(config, area[previous_end:], blocks) is None:
         return None
     return found
 

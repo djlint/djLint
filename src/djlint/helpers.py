@@ -64,6 +64,24 @@ YAML_FRONT_MATTER: Final = r"""
 """
 
 
+# whitespace written between a delimiter and the tag name, which every
+# template language allows and the shared patterns spell as a space
+_LEADING_SPACE_PATTERN: Final = compile_pattern(r"^(\{[{%#][-+~]?)\s+")
+
+
+def canonical_template_tag(tag: str) -> str:
+    """The tag with the whitespace after its opening delimiter as a space.
+
+    The shared indent patterns write that space literally, while every
+    template language takes any whitespace there, so a tag broken over
+    lines, or written with a tab, is read as the usual one is.
+    """
+    match = _LEADING_SPACE_PATTERN.match(tag)
+    if match is None or tag[match.end(1) : match.end()] == " ":
+        return tag
+    return f"{tag[: match.end(1)]} {tag[match.end() :]}"
+
+
 def split_option_list(value: str | None) -> list[str]:
     """Split a comma separated option, dropping blank entries.
 
