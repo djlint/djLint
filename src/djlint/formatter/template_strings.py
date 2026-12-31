@@ -19,6 +19,10 @@ may open a block that nothing closes, as in `{% raw %}{% if x %}{% endraw %}`, o
 be only the start of one, as in `{% raw %}{{ {% endraw %}`. The formatter gets the
 braces of such a tag swapped as well, or it would indent everything after the
 block by it.
+
+The text of a `{% trans %}` block of Jinja or Twig is what its translation is looked
+up by, so the formatter has to leave it as written. It gets a letter of the tags of
+such a block swapped, which tells them from Django's `{% trans "a" %}`.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.const import TAG_ATTRIBUTES
+from djlint.const import KEPT_LINE_BREAK, KEPT_TRANS, TAG_ATTRIBUTES
 from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
@@ -46,12 +50,14 @@ _HOLD_BRACES: Final = str.maketrans("{}", "\u29fc\u29fd")
 _HELD_TAG_START: Final = "\u29d8"
 # What stands for a quote: noncharacters, which HTML does not allow in a page.
 _HOLD_QUOTES: Final = str.maketrans("\"'", "\ufdd0\ufdd1")
-_RESTORE: Final = str.maketrans(f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1", "{}<\"'")
+_RESTORE: Final = str.maketrans(
+    f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}{KEPT_LINE_BREAK}", "{}<\"'t\n"
+)
 # One of them in the template, also as an escape or a character reference,
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
-    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1]"
-    r"|(?:\\[ux]?\{?|&#x)0*29(?:d8|f[cd])|&#0*107(?:12|4[89])",
+    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}{KEPT_LINE_BREAK}]"
+    r"|(?:\\[ux]?\{?|&#x)0*(?:29(?:d8|f[cd])|fdd[0-3])|&#0*(?:107(?:12|4[89])|6497[6-9])",
     re.IGNORECASE,
 )
 
@@ -92,6 +98,13 @@ _TEMPLATE_TAG: Final = rf"""
       )
 """
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(_TEMPLATE_TAG, RE_FLAGS_ISX)
+
+_TRANS_TAG_PATTERN: Final = compile_pattern(
+    r"\{%[-+~]?\s*(?P<end>end)?(?P<name>trans)\b(?P<arguments>.*)", re.DOTALL
+)
+# Jinja trims the text itself. `trimmed=x` is a variable of that name, and `a=trimmed`
+# the value of one.
+_TRIMMED_PATTERN: Final = compile_pattern(r"(?:^|,)\s*trimmed\b(?!\s*=)")
 
 _NAME_END: Final = r"(?![-.:\w])"
 _VERBATIM_ELEMENT: Final = rf"(?:pre|script|style|textarea|title){_NAME_END}"
@@ -290,9 +303,20 @@ def _hold_unbalanced_tags(config: Config, html: str, raw_bodies: list[tuple[int,
     return _hold_spans(html, held)
 
 
-def _hold_tag(raw_bodies: list[tuple[int, int]] | None, match: re.Match[str]) -> str:
-    """Swap the braces in the strings of a tag, and note where the body of a raw block is."""
+def _hold_tag(
+    raw_bodies: list[tuple[int, int]] | None,
+    trans_tags: list[re.Match[str]] | None,
+    match: re.Match[str],
+) -> str:
+    """Swap the braces in the strings of a tag.
+
+    Also note where the body of a raw block is, and the trans tags.
+    """
     if match["tag"] is not None:
+        if trans_tags is not None and (
+            trans_tag := _TRANS_TAG_PATTERN.match(match.string, match.start(), match.end())
+        ):
+            trans_tags.append(trans_tag)
         return _STRING_PATTERN.sub(_hold_string, match.group())
     if (
         raw_bodies is not None
@@ -304,6 +328,28 @@ def _hold_tag(raw_bodies: list[tuple[int, int]] | None, match: re.Match[str]) ->
         if opening_end >= 0:
             raw_bodies.append((opening_end + 2, body_end))
     return match.group()
+
+
+def _keep_trans_blocks(html: str, trans_tags: list[re.Match[str]]) -> str:
+    """Mark the trans tags that open and end a block to leave as written."""
+    parts: list[str] = []
+    position = 0
+    opening: re.Match[str] | None = None
+    for tag in trans_tags:
+        if tag["end"] is None:
+            is_trimmed = _TRIMMED_PATTERN.search(_STRING_PATTERN.sub("", tag["arguments"]))
+            opening = None if is_trimmed else tag
+        elif opening is not None:
+            end_tag = tag.string[tag.start() : tag.end()].replace("trans", KEPT_TRANS, 1)
+            parts += (
+                html[position : opening.start("name")],
+                KEPT_TRANS,
+                html[opening.end("name") : tag.start()],
+                end_tag.replace("\n", KEPT_LINE_BREAK),
+            )
+            position = tag.end()
+            opening = None
+    return "".join((*parts, html[position:]))
 
 
 def _hold_title_tag(match: re.Match[str]) -> str:
@@ -346,13 +392,25 @@ def hold_text(html: str, config: Config | None = None) -> tuple[str, bool]:
     """Swap the braces in strings and the "<" of tags that are text; tell if any were.
 
     With the config, which the formatter gives, the braces of the tags in raw
-    blocks that belong to no whole block are swapped too.
+    blocks that belong to no whole block are swapped too, and a letter of the tags of
+    trans blocks, unless trans is in `custom_blocks`, which asks to lay them out.
     """
     if _HELD_CHARACTER_PATTERN.search(html):
         return html, False
     # Each swap is one character for one, so a body stays where it is found.
     raw_bodies: list[tuple[int, int]] | None = None if config is None else []
-    held = _hold_tags_in_text(_TEMPLATE_TAG_PATTERN.sub(partial(_hold_tag, raw_bodies), html))
+    trans_tags: list[re.Match[str]] | None = None
+    if (
+        config is not None
+        and "endtrans" in html
+        and r"|trans\b" not in config.custom_blocks.lower()
+    ):
+        trans_tags = []
+    held = _hold_tags_in_text(
+        _TEMPLATE_TAG_PATTERN.sub(partial(_hold_tag, raw_bodies, trans_tags), html)
+    )
+    if trans_tags:
+        held = _keep_trans_blocks(held, trans_tags)
     if config is not None and raw_bodies:
         held = _hold_unbalanced_tags(config, held, raw_bodies)
     return held, held != html

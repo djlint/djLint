@@ -6,9 +6,14 @@
 
 ### Bug fixes
 
+- The formatter leaves the text of a Jinja or Twig `{% trans %}` block as written, unless the tag says `trimmed` or `trans` is in `custom_blocks`. Translations are looked up by that text. Before, `{% trans %}a<br/>b &copy;{% endtrans %}` became `{% trans %}a<br />b ©{% endtrans %}`, and text on lines of its own was indented again, so the page showed it untranslated.
+- `format_js` and `format_css` leave a script or a style in the text of a `{% blocktrans %}` as written, for the same reason. Before, `{% blocktrans %}<script>f()</script>{% endblocktrans %}` had its script spread over lines.
 - `format_js` and `format_css` no longer read a `<script>` or `<style>` written in a template comment, such as `{# keep this <script> last #}`, as the start of a block. Before, everything from it to the next closing tag was formatted as JavaScript or CSS, which broke the comment and the markup after it. A commented-out `{# <script>f()</script> #}` was spread over lines, where Django no longer reads it as a comment, so the script ran. A custom element such as `<script-x>` is no longer read as the start of a script either.
-- The linter counts a lone `\r` as a line ending on stdin and in `djlint.api.lint_text`, as it does in a file. Before, a text with only such line endings was one long line: every finding was on line 1, and `H014` missed its extra blank lines.
+- The linter counts a lone `\r` as a line ending on stdin and in `djlint.api.lint_text`, as it does in a file. Before, a text with only such line endings was one long line: every finding was on line 1, and `H014` missed its extra blank lines. Now `<p>a</p>\r<img src="x">` gives `H013` on line 2.
 - A Go comment on the line after its `{{-` is put on the same line: `{{-` followed by `/* note */ -}}` becomes `{{- /* note */ -}}`. Before, the comment was indented, by a level more on each run, and Go does not parse a comment that is more than one whitespace character away from the `{{-`: `unexpected "/" in command`.
+- An attribute value written over several lines, such as a long `title`, keeps the spaces at the ends of its lines. Before, spreading the attributes of the tag removed them, which changed the value.
+- A closing tag in the text of a `{% blocktrans %}` is no longer joined to the text before it when its element was opened outside the block. Before, `<p>{% blocktrans %}a` with `</p>{% endblocktrans %}` on a later line lost the line break between them, so the translation was not found.
+- The last line of a `djlint:off` block keeps its indentation if something stands before the `djlint:on`, as in `  y</pre><!-- djlint:on -->`. Before, the line was indented again.
 
 ## [1.55.6] - 2026-12-30
 

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
     TAG_START,
@@ -273,6 +274,14 @@ def inside_template_block(config: Config, html: str, match: SpanMatch) -> bool:
     )
 
 
+def inside_verbatim_trans_block(config: Config, html: str, match: SpanMatch) -> bool:
+    """Whether a match is in the text of a trans block that is left as written."""
+    return _inside_non_overlapping_span(
+        _inside_template_block(html, template_blocks=config.ignored_trans_blocks_pattern),
+        *match.span(),
+    )
+
+
 def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, str]]]:
     """Hide template tags from formatters that parse JS or CSS."""
     if "{%" not in html and "{{" not in html and "{#" not in html:
@@ -301,6 +310,9 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
     template_tags = (
         rf"\{{{{3}}[^{{}}]*+\}}{{3}}|(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
     )
+    # So is a trans block whose text has to stay.
+    if f"end{KEPT_TRANS}" in html or "endblocktrans" in html:
+        template_tags = f"{config.ignored_trans_blocks_pattern.pattern}|{template_tags}"
 
     return (compile_pattern(template_tags, RE_FLAGS_ISX).sub(replace, html), replacements)
 
@@ -321,6 +333,10 @@ _UNFORMATTED_BLOCK_PATTERN: Final = compile_pattern(
         | {{-?\s*/\*\s*djlint\:off\s*\*/\s*-?}}.*?(?:{{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}}|\Z)
     """,
     RE_FLAGS_IMSX,
+)
+# A line with nothing before the comment that ends a djlint:off block.
+_DJLINT_ON_LINE_PATTERN: Final = compile_pattern(
+    r"[ \t]*(?:<!--|\{\#|\{%\s*comment\s*%\}|\{\{!--|\{\{-?\s*/\*)\s*djlint\:on\b"
 )
 _OPENING_HTML_TAG_PATTERN: Final = compile_pattern(r"</?\w")
 _RULE_SEPARATOR_PATTERN: Final = compile_pattern(r"\s|,")
@@ -363,7 +379,7 @@ def _restore_unformatted_block(html: str, marker: str, replacement: str) -> str:
         indent = match.group(1)
         lines = replacement.split("\n")
         lines[0] = indent + lines[0].lstrip()
-        if "djlint:on" in lines[-1]:
+        if _DJLINT_ON_LINE_PATTERN.match(lines[-1]):
             lines[-1] = indent + lines[-1].lstrip()
         return "\n".join(lines)
 

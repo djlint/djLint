@@ -11,6 +11,7 @@ from djlint.formatter.mako import holds_mako
 from djlint.helpers import (
     RE_FLAGS_IS,
     child_of_unformatted_block,
+    inside_verbatim_trans_block,
     mask_raw_text_bodies,
     mask_template_tags,
     restore_template_tags,
@@ -122,6 +123,7 @@ def format_blocks(
             or holds_mako(config.profile, source)
             or not holds_code(opening_tag, source)
             or child_of_unformatted_block(config, html, match)
+            or inside_verbatim_trans_block(config, html, match)
         ):
             return html[match.start() : match.end()]
 

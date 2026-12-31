@@ -526,6 +526,14 @@ TAG_ATTRIBUTES: Final = (
     rf"""|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*+"""
 )
 
+# What stands for the name of a trans tag of Jinja or Twig while the formatter works,
+# if the block is to stay as written. Django's trans tag has no end tag, so by its
+# name alone it would seem to open a block. The "t" is a noncharacter.
+KEPT_TRANS: Final = "\ufdd2rans"
+# What stands for a line break in the end tag of such a block, or the lines after it
+# would seem to be in the block.
+KEPT_LINE_BREAK: Final = "\ufdd3"
+
 TEMPLATE_TAGS_WITH_QUOTED_ARGUMENTS: Final = r"trans(?:late)?|with|extends|include|now"
 
 TEMPLATE_TAGS_WITH_QUOTED_CONDITIONS: Final = r"if|elif|elsif|unless"

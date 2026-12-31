@@ -45,6 +45,7 @@ sources = [
         "<p>" + "{% filter a %}{% filter b %}x{% endfilter %}\n" * 1000 + "</p>",
         id="every other filter",
     ),
+    pytest.param("<p>" + "{% trans %} a " * 4000 + "{% endtrans %}</p>", id="trans tags"),
     # `{%a%}` reads both as a template tag and as a braced run, and trying
     # the other reading of each made an opening tag never ended quadratic.
     pytest.param("<script " + "{%a%}" * 8000 + ">x", id="a script tag of tags never closed"),

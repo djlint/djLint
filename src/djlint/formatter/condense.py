@@ -485,9 +485,13 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
                 + _line_around(match.string, start, match.end(), config.max_line_length)
             )
 
+        # Either tag can stand in a block that the other one is outside of. A script or
+        # style starts a block with its own opening tag, so that one is read with the
+        # character before it.
         if (
             combined_length < config.max_line_length
-            and not inside_ignored_block(config, html, match)
+            and not inside_ignored_block_span(config, html, match.start() - 1, match.start(3))
+            and not inside_ignored_block_span(config, html, match.end(3), match.end())
             and if_blank_line_after_match(match.group(3))
             and if_blank_line_before_match(match.group(3))
         ):
