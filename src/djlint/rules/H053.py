@@ -67,18 +67,10 @@ _TAG_START_PATTERN: Final = compile_pattern(
     re.M,
 )
 _CLOSING_DELIMITERS: Final = {"{{": "}}", "{%": "%}", "{#": "#}"}
-<<<<<<< HEAD
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
-=======
 _OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*(#?[\w.-]+)")
 _END_NAME_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end([\w.-]*)|/([\w.-]+))|\{\{~?/\s*([\w.-]+)"
 )
-# whitespace written between a delimiter and the tag name, which every
-# template language allows and the shared patterns spell as a space
-_LEADING_SPACE_PATTERN: Final = compile_pattern(r"^(\{[{%#][-+~]?)\s+")
->>>>>>> origin/master
 _ELSE_BRANCH_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*(?:else\b|\^\s*[-+~]?\}\})")
 _SECTION_OPEN_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*[#^][*>]?\s*([\w.\-/]+)")
 _SECTION_CLOSE_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*/(?!\*)\s*([\w.\-/]*)")
