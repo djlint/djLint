@@ -133,6 +133,11 @@ test_data = [
         ("<!-- {% raw %} -->\n{{- /* note */ -}}\n"),
         id="a_raw_tag_that_nothing_closes_hides_no_comment_after_it",
     ),
+    pytest.param(
+        ("<!-- {% raw %} -->\n{{-\n/* note */ -}}\n<!-- {% endraw %} -->\n"),
+        ("<!-- {% raw %} -->\n{{- /* note */ -}}\n<!-- {% endraw %} -->\n"),
+        id="raw_tags_in_html_comments_hide_no_comment_between_them",
+    ),
 ]
 
 

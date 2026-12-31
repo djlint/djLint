@@ -57,7 +57,7 @@ _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
 
 
 # What is in a raw block is text, so one is read whole. An opener that nothing
-# closes is text itself, as in an html comment: each gives up at the next of
+# closes is text itself: each gives up at the next of
 # its name, which keeps a run of them linear.
 _RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b(?:(?!\{%[-+]?\s*(?P=raw)\b).)*?"
@@ -129,16 +129,22 @@ def _join_golang_comments(html: str, config: Config) -> str:
         return html
 
     ignored = ignored_block_spans(config, html)
-
-    def join(match: re.Match[str]) -> str:
-        start = match.start()
+    parts: list[str] = []
+    written = position = 0
+    while match := _RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN.search(html, position):
+        start, position = match.span()
         # The comment is an ignored block of its own.
         index = bisect_left(ignored, (start, 0)) - 1
         if index >= 0 and ignored[index][1] > start:
-            return match.group()
-        return _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN.sub("{{- ", match.group())
-
-    return _RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN.sub(join, html)
+            # A raw tag in here is text, so it hides nothing after the block.
+            position = ignored[index][1]
+            continue
+        parts += (
+            html[written:start],
+            _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN.sub("{{- ", match.group()),
+        )
+        written = position
+    return "".join((*parts, html[written:]))
 
 
 def compress_html(html: str, config: Config) -> str:
