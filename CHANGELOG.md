@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The linter counts a lone `\r` as a line ending on stdin and in `djlint.api.lint_text`, as it does in a file. Before, a text with only such line endings was one long line: every finding was on line 1, and `H014` missed its extra blank lines.
+
 ## [1.55.6] - 2026-12-30
 
 ### Bug fixes

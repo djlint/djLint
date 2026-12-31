@@ -136,7 +136,6 @@ _PROFILES: Final = {
 }
 
 _LINE_END: Final = re.compile(r"\r\n|\r|\n")
-_FINDING_LINE_END: Final = re.compile(r"\r\n|\r|\n")
 _LONE_CR: Final = re.compile(r"\r(?!\n)")
 _WINDOWS_DRIVE: Final = re.compile(r"/[A-Za-z]:")
 _RULE_CODE: Final = re.compile(r"[A-Z]\d{3}")
@@ -165,10 +164,6 @@ def _line_starts(text: str) -> list[int]:
     return [0, *(match.end() for match in _LINE_END.finditer(text))]
 
 
-def _finding_starts(text: str) -> list[int]:
-    return [0, *(match.end() for match in _FINDING_LINE_END.finditer(text))]
-
-
 def _line_text(text: str, starts: list[int], line: int) -> str:
     """Return a line without its line ending."""
     end = starts[line + 1] if line + 1 < len(starts) else len(text)
@@ -182,17 +177,12 @@ def _utf16_length(text: str) -> int:
 
 
 def _position(document: _Document, line: int, column: int) -> Json:
-    """Turn a line of djLint and a column in characters into a position.
-
-    lint_text counts a lone CR as a line ending too, as the protocol does.
-    """
-    finding_starts = document.finding_starts
-    index = max(min(line, len(finding_starts)) - 1, 0)
-    offset = min(finding_starts[index] + max(column, 0), len(document.text))
-    line_index = bisect_right(document.starts, offset) - 1
-    content = _line_text(document.text, document.starts, line_index)
-    start = document.starts[line_index]
-    return {"line": line_index, "character": _utf16_length(content[: offset - start])}
+    """Turn a line of djLint and a column in characters into a position."""
+    starts = document.starts
+    offset = min(starts[max(min(line, len(starts)) - 1, 0)] + max(column, 0), len(document.text))
+    line_index = bisect_right(starts, offset) - 1
+    content = _line_text(document.text, starts, line_index)
+    return {"line": line_index, "character": _utf16_length(content[: offset - starts[line_index]])}
 
 
 def _diagnostic(document: _Document, finding: Finding) -> Json:
@@ -261,20 +251,18 @@ def _edits(old: str, new: str) -> list[Json]:
 
 @final
 class _Document:
-    __slots__ = ("finding_starts", "language", "starts", "text", "version")
+    __slots__ = ("language", "starts", "text", "version")
 
     def __init__(self, text: str, language: str, doc_version: int) -> None:
         self.text = text
         self.language = language
         self.version = doc_version
         self.starts = _line_starts(text)
-        self.finding_starts = _finding_starts(text)
 
     def replace(self, text: str, doc_version: int) -> None:
         self.text = text
         self.version = doc_version
         self.starts = _line_starts(text)
-        self.finding_starts = _finding_starts(text)
 
 
 class _Pending:
