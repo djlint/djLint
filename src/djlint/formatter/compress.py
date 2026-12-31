@@ -56,6 +56,13 @@ _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
 )
 
 
+# What is in a raw block is text, so one is read whole. One left open goes on to
+# the end, so a run of them is read once.
+_RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b.*?(?:\{%[-+]?\s*end(?P=raw)\b|\Z)"
+    rf"|{TEMPLATE_TAG_WHOLE}",
+    RE_FLAGS_IS,
+)
 _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN: Final = compile_pattern(
     r"\A\{\{-[ \t]*\n\s*(?=/\*.*\*/\s*-?\}\}\Z)", RE_FLAGS_IS
 )
@@ -129,7 +136,7 @@ def _join_golang_comments(html: str, config: Config) -> str:
             return match.group()
         return _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN.sub("{{- ", match.group())
 
-    return config.template_blocks_pattern.sub(join, html)
+    return _RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN.sub(join, html)
 
 
 def compress_html(html: str, config: Config) -> str:

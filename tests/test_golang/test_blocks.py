@@ -137,3 +137,12 @@ def test_formatter(source: str, expected: str) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+@pytest.mark.parametrize(("profile", "block"), [("jinja", "raw"), ("django", "verbatim")])
+def test_text_that_looks_like_a_comment_stays_in_a_raw_block(profile: str, block: str) -> None:
+    source = f'<div title="{{% {block} %}}{{{{-\n/* note */ -}}}}{{% end{block} %}}"></div>\n'
+    output = formatter(config_builder({"profile": profile}), source)
+
+    printer(source, source, output)
+    assert source == output
