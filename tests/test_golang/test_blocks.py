@@ -108,6 +108,36 @@ test_data = [
         ("{{ if .A }}\n    {{/* note */}}\n    <p>a</p>\n{{ end }}\n"),
         id='a comment is not a block close, despite starting with "{{/"',
     ),
+    pytest.param(
+        ("<div>\n{{-\n/* note */ -}}\n<p>a</p>\n</div>\n"),
+        ("<div>\n    {{- /* note */ -}}\n    <p>a</p>\n</div>\n"),
+        id="a_comment_on_the_line_after_its_braces_joins_them",
+    ),
+    pytest.param(
+        ("{{-\n\n    /* <div>\n  note */}}\n<p>a</p>\n"),
+        ("{{- /* <div>\n  note */}}\n<p>a</p>\n"),
+        id="an_indented_comment_over_several_lines_joins_its_braces",
+    ),
+    pytest.param(
+        ("<pre>\n{{-\n/* note */ -}}\n</pre>\n<!--\n{{-\n/* note */ -}}\n-->\n"),
+        ("<pre>\n{{-\n/* note */ -}}\n</pre>\n<!--\n{{-\n/* note */ -}}\n-->\n"),
+        id="a_comment_in_a_block_that_is_left_alone_stays",
+    ),
+    pytest.param(
+        ('{{- "{{-\n/* a */" -}}\n{{-\n$x := 1 -}}\n'),
+        ('{{- "{{-\n/* a */" -}}\n{{-\n    $x := 1 -}}\n'),
+        id="a_string_and_a_statement_on_the_next_line_stay",
+    ),
+    pytest.param(
+        ("<!-- {% raw %} -->\n{{-\n/* note */ -}}\n"),
+        ("<!-- {% raw %} -->\n{{- /* note */ -}}\n"),
+        id="a_raw_tag_that_nothing_closes_hides_no_comment_after_it",
+    ),
+    pytest.param(
+        ("<!-- {% raw %} -->\n{{-\n/* note */ -}}\n<!-- {% endraw %} -->\n"),
+        ("<!-- {% raw %} -->\n{{- /* note */ -}}\n<!-- {% endraw %} -->\n"),
+        id="raw_tags_in_html_comments_hide_no_comment_between_them",
+    ),
 ]
 
 
@@ -117,3 +147,32 @@ def test_formatter(source: str, expected: str) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+@pytest.mark.parametrize(("profile", "block"), [("jinja", "raw"), ("django", "verbatim")])
+def test_text_that_looks_like_a_comment_stays_in_a_raw_block(profile: str, block: str) -> None:
+    source = f'<div title="{{% {block} %}}{{{{-\n/* note */ -}}}}{{% end{block} %}}"></div>\n'
+    output = formatter(config_builder({"profile": profile}), source)
+
+    printer(source, source, output)
+    assert source == output
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param(
+            '<div title="{% raw %}{{-\n/* note */ -}}<!--\n{% raw %}\n-->{% endraw %}">\n    </div>\n',
+            id="opener_inside",
+        ),
+        pytest.param(
+            '<div title="{% raw %}{% endraw %\n{{-\n/* note */ -}}{% endraw %}"></div>\n',
+            id="incomplete_closing_tag_inside",
+        ),
+    ],
+)
+def test_a_raw_block_goes_on_to_its_first_closing_tag(source: str) -> None:
+    output = formatter(config_builder({"profile": "jinja"}), source)
+
+    printer(source, source, output)
+    assert source == output
