@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from typing import TYPE_CHECKING
 
 from djlint.const import (
@@ -21,6 +22,7 @@ from djlint.helpers import (
     RE_FLAGS_IS,
     RE_FLAGS_ISX,
     child_of_unformatted_block,
+    ignored_block_spans,
     mask_raw_text_bodies,
 )
 from djlint.patterns import compile_pattern
@@ -51,6 +53,18 @@ _TEMPLATE_COMMENT_PROFILES: Final = frozenset((
 
 _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
     rf"{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|[ \t]+=[ \t]*|=[ \t]+|[ \t]{{2,}}", RE_FLAGS_IS
+)
+
+
+_RAW_OPENER_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
+    rf"\{{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b|{TEMPLATE_TAG_WHOLE}", RE_FLAGS_IS
+)
+_RAW_CLOSER_PATTERNS: Final = {
+    name: compile_pattern(rf"\{{%[-+]?\s*end{name}\b[^%{{}}]*%\}}", RE_FLAGS_IS)
+    for name in ("comment", "raw", "verbatim")
+}
+_GOLANG_COMMENT_ON_NEXT_LINE_PATTERN: Final = compile_pattern(
+    r"\A\{\{-[ \t]*\n\s*(?=/\*.*\*/\s*-?\}\}\Z)", RE_FLAGS_IS
 )
 
 
@@ -103,8 +117,48 @@ def _tokenizer_source(html: str, config: Config) -> str:
     return html
 
 
+def _join_golang_comments(html: str, config: Config) -> str:
+    """Put a Go comment on the line of its "{{-".
+
+    Go reads a comment only one whitespace character after the "{{-", so with
+    any indentation the template no longer parses.
+    """
+    if "{{-" not in html or "/*" not in html:
+        return html
+
+    ignored = ignored_block_spans(config, html)
+    parts: list[str] = []
+    unclosed: set[str] = set()
+    written = position = 0
+    while match := _RAW_OPENER_OR_TEMPLATE_TAG_PATTERN.search(html, position):
+        start, position = match.span()
+        # The comment is an ignored block of its own.
+        index = bisect_left(ignored, (start, 0)) - 1
+        if index >= 0 and ignored[index][1] > start:
+            # A raw tag in here is text, so it hides nothing after the block.
+            position = ignored[index][1]
+            continue
+        if raw := match["raw"]:
+            # What is in the block is text, up to the first tag that closes it.
+            # Without one the opener is text itself, and so is any after it.
+            name = raw.lower()
+            if name not in unclosed:
+                if closer := _RAW_CLOSER_PATTERNS[name].search(html, position):
+                    position = closer.end()
+                else:
+                    unclosed.add(name)
+            continue
+        parts += (
+            html[written:start],
+            _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN.sub("{{- ", match.group()),
+        )
+        written = position
+    return "".join((*parts, html[written:]))
+
+
 def compress_html(html: str, config: Config) -> str:
     """Compress html."""
+    html = _join_golang_comments(html, config)
     source = _tokenizer_source(html, config)
 
     def _fix_case(tag: str) -> str:
