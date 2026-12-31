@@ -29,11 +29,11 @@ from djlint.helpers import (
     breaks_an_ignored_block,
     ends_inside_html_attribute,
     ignored_block_kind,
-    ignored_block_spans,
     inside_html_attribute,
     inside_ignored_block,
     inside_template_block,
     mask_raw_text_bodies,
+    unbreakable_spans,
 )
 from djlint.patterns import compile_pattern
 
@@ -304,9 +304,9 @@ def expand_html(html: str, config: Config) -> str:
     if any(protected):
         lines = html.split("\n")
         line_starts = [0, *accumulate(len(line) + 1 for line in lines[:-1])]
-        # Behind a marker, a line may hide where an ignored block starts or ends, so
-        # what other lines hold of that block goes behind markers too.
-        for start, end in reversed(ignored_block_spans(config, html)):
+        # Behind a marker, a line may hide where an ignored block or a template tag
+        # starts or ends, so what other lines hold of it goes behind markers too.
+        for start, end in reversed(unbreakable_spans(config, html)):
             first = bisect_right(line_starts, start) - 1
             last = bisect_left(line_starts, end) - 1
             if first == last or not any(protected[first : last + 1]):
