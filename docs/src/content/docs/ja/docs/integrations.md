@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-djLint が何かを検出すると、ジョブは失敗します。`--check` を加えると、整形が必要なファイルがある場合にも失敗します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint=={{ djlint_version }}` の代わりに `uvx djlint@{{ djlint_version }}` を使うと起動が速くなります。
+djLint が何かを検出すると、ジョブは失敗します。`--check` を加えると、整形が必要なファイルがある場合にも失敗します。新しいリリースでジョブが失敗しないようにするには、`pipx run djlint==1.55.6` のようにバージョンを固定します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint` の代わりに `uvx djlint` を使うと起動が速くなります。
 
 通常のコンソール出力にするには `--no-github-output` を、Actions の外でもアノテーションを強制するには `--github-output` を使います。
 
 アノテーションは 1 つのプルリクエストにしか属しません。実行をまたいだ履歴とともに検出結果をリポジトリの Security タブに残すには、SARIF として書き出してファイルをアップロードします：
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

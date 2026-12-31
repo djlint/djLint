@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-djLint가 무언가를 찾으면 작업이 실패합니다. `--check`를 추가하면 서식을 맞춰야 하는 파일이 있을 때도 실패합니다. GitHub 러너에는 pipx가 이미 있으므로 별도의 액션을 추가할 필요가 없습니다. [uv](https://docs.astral.sh/uv/)가 있는 작업에서는 `pipx run djlint=={{ djlint_version }}` 대신 `uvx djlint@{{ djlint_version }}`를 쓰면 더 빨리 시작됩니다.
+djLint가 무언가를 찾으면 작업이 실패합니다. `--check`를 추가하면 서식을 맞춰야 하는 파일이 있을 때도 실패합니다. 새 릴리스 때문에 작업이 실패하지 않게 하려면 `pipx run djlint==1.55.6`처럼 버전을 고정하세요. GitHub 러너에는 pipx가 이미 있으므로 별도의 액션을 추가할 필요가 없습니다. [uv](https://docs.astral.sh/uv/)가 있는 작업에서는 `pipx run djlint` 대신 `uvx djlint`를 쓰면 더 빨리 시작됩니다.
 
 일반 콘솔 출력을 받으려면 `--no-github-output`을, Actions 밖에서도 주석을 강제로 출력하려면 `--github-output`을 사용하세요.
 
 주석은 하나의 풀 리퀘스트에만 속합니다. 실행 기록과 함께 저장소의 Security 탭에 검사 결과를 남기려면 결과를 SARIF로 작성해 파일을 업로드하세요.
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

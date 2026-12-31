@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-djLint bir şey bulduğunda iş başarısız olur. Biçimlendirilmesi gereken dosyalarda da başarısız olması için `--check` ekleyin. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint=={{ djlint_version }}` yerine `uvx djlint@{{ djlint_version }}` daha hızlı başlar.
+djLint bir şey bulduğunda iş başarısız olur. Biçimlendirilmesi gereken dosyalarda da başarısız olması için `--check` ekleyin. Yeni bir sürümün işi başarısız kılmaması için sürümü sabitleyin, örneğin `pipx run djlint==1.55.6`. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint` yerine `uvx djlint` daha hızlı başlar.
 
 Bunun yerine düz konsol çıktısını almak için `--no-github-output`, Actions dışında ek açıklamaları zorlamak için `--github-output` kullanın.
 
 Ek açıklamalar tek bir pull request'e aittir. Bulguları, çalıştırmalar arası geçmişiyle birlikte deponun Security sekmesinde tutmak için onları SARIF olarak yazın ve dosyayı yükleyin:
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

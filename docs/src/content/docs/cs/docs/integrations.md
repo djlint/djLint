@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-Když djLint něco najde, job selže. S `--check` selže i kvůli souborům, které je potřeba zformátovat. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint@{{ djlint_version }}` místo `pipx run djlint=={{ djlint_version }}`.
+Když djLint něco najde, job selže. S `--check` selže i kvůli souborům, které je potřeba zformátovat. Aby job nezačal selhávat kvůli nové verzi, uveďte konkrétní verzi, například `pipx run djlint==1.55.6`. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint` místo `pipx run djlint`.
 
 Pomocí `--no-github-output` získáte místo toho běžný výstup do konzole, pomocí `--github-output` vynutíte anotace i mimo Actions.
 
 Anotace patří k jednomu pull requestu. Chcete-li mít nálezy na kartě Security repozitáře, s historií napříč spuštěními, zapište je jako SARIF a soubor nahrajte:
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

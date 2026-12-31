@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-djLint 發現問題時，該工作會失敗。加上 `--check`，有檔案需要格式化時也會失敗。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint@{{ djlint_version }}` 取代 `pipx run djlint=={{ djlint_version }}` 啟動更快。
+djLint 發現問題時，該工作會失敗。加上 `--check`，有檔案需要格式化時也會失敗。若不想因新版本導致工作失敗，請固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 取代 `pipx run djlint` 啟動更快。
 
 使用 `--no-github-output` 可改為取得一般的主控台輸出，或使用 `--github-output` 在 Actions 以外的環境強制輸出註記。
 
 註記只屬於單一個 pull request。若要將檢查結果保留在儲存庫的 Security 分頁中，並保有跨多次執行的歷史記錄，請將結果寫成 SARIF 並上傳該檔案：
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

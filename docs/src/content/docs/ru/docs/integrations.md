@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-Если djLint что-то найдёт, задание завершится с ошибкой. С `--check` оно завершится с ошибкой и из-за файлов, которые нужно отформатировать. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint@{{ djlint_version }}` вместо `pipx run djlint=={{ djlint_version }}`.
+Если djLint что-то найдёт, задание завершится с ошибкой. С `--check` оно завершится с ошибкой и из-за файлов, которые нужно отформатировать. Чтобы новая версия не сломала задание, закрепите текущую, например `pipx run djlint==1.55.6`. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint` вместо `pipx run djlint`.
 
 Чтобы вместо этого получить обычный консольный вывод, используйте `--no-github-output`, а чтобы принудительно выводить аннотации вне Actions — `--github-output`.
 
 Аннотации относятся к одному пул-реквесту. Чтобы хранить замечания на вкладке Security репозитория, с историей по всем запускам, запишите их в формате SARIF и загрузите файл:
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

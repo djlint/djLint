@@ -272,17 +272,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
+      - run: pipx run djlint . --lint --profile django
 ```
 
-O job falha quando o djLint encontra algo. Adicione `--check` para que ele falhe também com arquivos que precisam de formatação. Os runners do GitHub já têm o pipx, então não é preciso adicionar uma action separada. Em um job que tenha o [uv](https://docs.astral.sh/uv/), `uvx djlint@{{ djlint_version }}` no lugar de `pipx run djlint=={{ djlint_version }}` inicia mais rápido.
+O job falha quando o djLint encontra algo. Adicione `--check` para que ele falhe também com arquivos que precisam de formatação. Para que uma nova versão não o faça falhar, fixe a versão, por exemplo `pipx run djlint==1.55.6`. Os runners do GitHub já têm o pipx, então não é preciso adicionar uma action separada. Em um job que tenha o [uv](https://docs.astral.sh/uv/), `uvx djlint` no lugar de `pipx run djlint` inicia mais rápido.
 
 Use `--no-github-output` para obter a saída simples do console, ou `--github-output` para forçar as anotações fora do Actions.
 
 As anotações pertencem a um único pull request. Para manter as ocorrências na aba Security do repositório, com histórico entre as execuções, grave-as como SARIF e faça o upload do arquivo:
 
 ```yaml
-- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
