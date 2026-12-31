@@ -340,7 +340,7 @@ class _SectionedHelpCommand(click.Command):
 @click.option(
     "--lint",
     is_flag=True,
-    help="Lint the files. This is the default when neither --reformat nor --check is given.",
+    help="Lint the files. Can be combined with --reformat or --check, and is the default without them.",
 )
 @click.option(
     "--use-gitignore",

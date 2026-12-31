@@ -257,17 +257,34 @@ djLint 會從下列來源中，取第一個有指定 `profile` 的來源：
 
 在 GitHub Actions 工作流程中，djLint 會將每個檢查結果回報為註記（annotation），讓它直接顯示在 pull request 的 diff 中。不需要任何設定：djLint 會偵測到工作流程並自動切換輸出方式。
 
+將以下內容儲存為 `.github/workflows/djlint.yml`，並換成你自己的分支和[profile](/zh-tw/docs/configuration/#profile)：
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+djLint 發現問題或有檔案需要格式化時，該工作會失敗。如果你不用 djLint 格式化，請拿掉 `--check`。若不想因新版本導致工作失敗，請固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 取代 `pipx run djlint` 啟動更快。
+
+對於資料夾，djLint 只讀取 `.html` 檔案。如果你的模板使用其他[副檔名](/zh-tw/docs/configuration/#extension)，請指定它，例如 `--extension hbs`，並為每個副檔名各執行一次 djLint。
 
 使用 `--no-github-output` 可改為取得一般的主控台輸出，或使用 `--github-output` 在 Actions 以外的環境強制輸出註記。
 
 註記只屬於單一個 pull request。若要將檢查結果保留在儲存庫的 Security 分頁中，並保有跨多次執行的歷史記錄，請將結果寫成 SARIF 並上傳該檔案：
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ djLint 可以作為 [pre-commit](https://pre-commit.com) hook 使用，同時擔
 
 ### 預設的 Django 範例
 
+在格式化用的 hook 加上 `args: [--lint]`，它也會對格式化後的檔案執行 lint，一個 hook 就能完成兩件事：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### 使用 .html 副檔名而非 .hbs 的 Handlebars
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```
