@@ -35,8 +35,10 @@ _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
 )
 _HANDLEBARS_BLOCK_OPEN_PATTERN: Final = compile_pattern(r"\{\{~?[#^]")
 _HANDLEBARS_BLOCK_CLOSE_PATTERN: Final = compile_pattern(r"\{\{~?/(?!\*)")
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?\s*#?|\{\{~?[#^][*>]?\s*)([\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*end([\w.-]*)|(?:\{%[-+]?\s*|\{\{~?)/\s*([\w.-]+)"
+)
 _BLOCK_LABEL_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end)?block\s+([^\s%+-](?:[^\s%]*[^\s%+-])?)"
 )

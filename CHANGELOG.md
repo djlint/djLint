@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `custom_blocks` and `ignore_blocks` take the components of Slippers: with `custom_blocks = ["#card"]`, what is between `{% #card %}` and `{% /card %}` is indented, and `T038` reports a `{% #card %}` that is never closed. Before, djLint crashed on a name with a `#`: `error: missing ) at position 781`.
+
 ## [1.55.7] - 2026-12-31
 
 ### Bug fixes

@@ -326,12 +326,25 @@ custom_blocks_test_data = [
         ([]),
         id="closed_custom_block",
     ),
+    pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_slippers_component"),
+    pytest.param(
+        "{% #card %}\n<p>hello</p>\n",
+        [
+            {
+                "code": "T038",
+                "line": "1:0",
+                "match": "{% #card %}",
+                "message": "Block tag has no matching end tag.",
+            }
+        ],
+        id="unclosed_slippers_component",
+    ),
 ]
 
 
 @pytest.mark.parametrize(("source", "expected"), custom_blocks_test_data)
 def test_custom_blocks(source: str, expected: list[LintError]) -> None:
-    config = Config("dummy/source.html", profile="django", custom_blocks="component")
+    config = Config("dummy/source.html", profile="django", custom_blocks="component,#card")
     filename = "test.html"
     output = linter(config, source, filename, filename)
 

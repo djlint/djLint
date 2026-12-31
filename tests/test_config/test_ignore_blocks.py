@@ -37,6 +37,12 @@ test_data = [
         id="dont_ignore_raw",
     ),
     pytest.param(
+        "{% #card %}\n<div>\n<p>text</p>\n</div>\n{% /card %}\n",
+        "{% #card %}\n<div>\n    <p>text</p>\n</div>\n{% /card %}\n",
+        ({"ignore_blocks": "#card", "custom_blocks": "#card"}),
+        id="ignore_slippers_component",
+    ),
+    pytest.param(
         ("{% raws%}<div></div>{%endraws %}"),
         ("{% raws %}\n    <div></div>\n{% endraws %}\n"),
         ({"ignore_blocks": "raw", "custom_blocks": "raws"}),
