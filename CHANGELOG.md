@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- A Go comment on the line after its `{{-` is put on the same line: `{{-` followed by `/* note */ -}}` becomes `{{- /* note */ -}}`. Before, the comment was indented, by a level more on each run, and Go does not parse a comment that is more than one whitespace character away from the `{{-`: `unexpected "/" in command`.
+
 ## [1.55.6] - 2026-12-30
 
 ### Bug fixes

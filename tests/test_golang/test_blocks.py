@@ -108,6 +108,26 @@ test_data = [
         ("{{ if .A }}\n    {{/* note */}}\n    <p>a</p>\n{{ end }}\n"),
         id='a comment is not a block close, despite starting with "{{/"',
     ),
+    pytest.param(
+        ("<div>\n{{-\n/* note */ -}}\n<p>a</p>\n</div>\n"),
+        ("<div>\n    {{- /* note */ -}}\n    <p>a</p>\n</div>\n"),
+        id="a_comment_on_the_line_after_its_braces_joins_them",
+    ),
+    pytest.param(
+        ("{{-\n\n    /* <div>\n  note */}}\n<p>a</p>\n"),
+        ("{{- /* <div>\n  note */}}\n<p>a</p>\n"),
+        id="an_indented_comment_over_several_lines_joins_its_braces",
+    ),
+    pytest.param(
+        ("<pre>\n{{-\n/* note */ -}}\n</pre>\n<!--\n{{-\n/* note */ -}}\n-->\n"),
+        ("<pre>\n{{-\n/* note */ -}}\n</pre>\n<!--\n{{-\n/* note */ -}}\n-->\n"),
+        id="a_comment_in_a_block_that_is_left_alone_stays",
+    ),
+    pytest.param(
+        ('{{- "{{-\n/* a */" -}}\n{{-\n$x := 1 -}}\n'),
+        ('{{- "{{-\n/* a */" -}}\n{{-\n    $x := 1 -}}\n'),
+        id="a_string_and_a_statement_on_the_next_line_stay",
+    ),
 ]
 
 

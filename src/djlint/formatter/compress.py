@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from typing import TYPE_CHECKING
 
 from djlint.const import (
@@ -21,6 +22,7 @@ from djlint.helpers import (
     RE_FLAGS_IS,
     RE_FLAGS_ISX,
     child_of_unformatted_block,
+    ignored_block_spans,
     mask_raw_text_bodies,
 )
 from djlint.patterns import compile_pattern
@@ -51,6 +53,11 @@ _TEMPLATE_COMMENT_PROFILES: Final = frozenset((
 
 _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
     rf"{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|[ \t]+=[ \t]*|=[ \t]+|[ \t]{{2,}}", RE_FLAGS_IS
+)
+
+
+_GOLANG_COMMENT_ON_NEXT_LINE_PATTERN: Final = compile_pattern(
+    r"\A\{\{-[ \t]*\n\s*(?=/\*.*\*/\s*-?\}\}\Z)", RE_FLAGS_IS
 )
 
 
@@ -103,8 +110,31 @@ def _tokenizer_source(html: str, config: Config) -> str:
     return html
 
 
+def _join_golang_comments(html: str, config: Config) -> str:
+    """Put a Go comment on the line of its "{{-".
+
+    Go reads a comment only one whitespace character after the "{{-", so with
+    any indentation the template no longer parses.
+    """
+    if "{{-" not in html or "/*" not in html:
+        return html
+
+    ignored = ignored_block_spans(config, html)
+
+    def join(match: re.Match[str]) -> str:
+        start = match.start()
+        # The comment is an ignored block of its own.
+        index = bisect_left(ignored, (start, 0)) - 1
+        if index >= 0 and ignored[index][1] > start:
+            return match.group()
+        return _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN.sub("{{- ", match.group())
+
+    return config.template_blocks_pattern.sub(join, html)
+
+
 def compress_html(html: str, config: Config) -> str:
     """Compress html."""
+    html = _join_golang_comments(html, config)
     source = _tokenizer_source(html, config)
 
     def _fix_case(tag: str) -> str:
