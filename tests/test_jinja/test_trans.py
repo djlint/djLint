@@ -241,6 +241,27 @@ kept = [
         id="markup after an opening tag over several lines",
     ),
     pytest.param(
+        "<p>{% trans %}a\n\n  </p>{% endtrans %}</p>\n",
+        "<p>{% trans %}a\n\n  </p>{% endtrans %}\n</p>\n",
+        {},
+        id="an end tag that closes an element from outside",
+    ),
+    pytest.param(
+        "<script>f( '{% trans %}a  b( ){% endtrans %}' );{% trans %}g( );{% endtrans %}</script>\n",
+        (
+            "<script>\n    f('{% trans %}a  b( ){% endtrans %}');\n"
+            "    {% trans %}g( );{% endtrans %}\n</script>\n"
+        ),
+        {"format_js": True},
+        id="in a script",
+    ),
+    pytest.param(
+        '<p>{{ f("\\ufdd2\\ufdd3") }}</p>\n',
+        '<p>{{ f("\ufdd2\ufdd3") }}</p>\n',
+        {},
+        id="escapes of what stands for a letter of the tags",
+    ),
+    pytest.param(
         "<div>\n{% trans trimmed %}\na<br/>\n{% endtrans %}\n</div>\n",
         "<div>\n    {% trans trimmed %}\n    a\n    <br />\n    {% endtrans %}\n</div>\n",
         {},

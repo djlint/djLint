@@ -57,7 +57,7 @@ _RESTORE: Final = str.maketrans(
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
     rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}{KEPT_LINE_BREAK}]"
-    r"|(?:\\[ux]?\{?|&#x)0*29(?:d8|f[cd])|&#0*107(?:12|4[89])",
+    r"|(?:\\[ux]?\{?|&#x)0*(?:29(?:d8|f[cd])|fdd[0-3])|&#0*(?:107(?:12|4[89])|6497[6-9])",
     re.IGNORECASE,
 )
 

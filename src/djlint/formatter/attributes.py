@@ -756,4 +756,4 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
     else:
         attribute_string = f"{leading_space}{opening}{attribute_string}{close}"
 
-    return "\n".join(x.rstrip(COLLAPSIBLE_WHITESPACE) for x in attribute_string.split("\n"))
+    return attribute_string

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
     TAG_START,
@@ -309,6 +310,9 @@ def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, 
     template_tags = (
         rf"\{{{{3}}[^{{}}]*+\}}{{3}}|(?:{config.template_tags})|\{{\#(?:(?!\#\}}).)*\#\}}"
     )
+    # So is a trans block whose text has to stay.
+    if f"end{KEPT_TRANS}" in html or "endblocktrans" in html:
+        template_tags = f"{config.ignored_trans_blocks_pattern.pattern}|{template_tags}"
 
     return (compile_pattern(template_tags, RE_FLAGS_ISX).sub(replace, html), replacements)
 
@@ -329,6 +333,10 @@ _UNFORMATTED_BLOCK_PATTERN: Final = compile_pattern(
         | {{-?\s*/\*\s*djlint\:off\s*\*/\s*-?}}.*?(?:{{-?\s*/\*\s*djlint\:on\s*\*/\s*-?}}|\Z)
     """,
     RE_FLAGS_IMSX,
+)
+# A line with nothing before the comment that ends a djlint:off block.
+_DJLINT_ON_LINE_PATTERN: Final = compile_pattern(
+    r"[ \t]*(?:<!--|\{\#|\{%\s*comment\s*%\}|\{\{!--|\{\{-?\s*/\*)\s*djlint\:on\b"
 )
 _OPENING_HTML_TAG_PATTERN: Final = compile_pattern(r"</?\w")
 _RULE_SEPARATOR_PATTERN: Final = compile_pattern(r"\s|,")
@@ -371,7 +379,7 @@ def _restore_unformatted_block(html: str, marker: str, replacement: str) -> str:
         indent = match.group(1)
         lines = replacement.split("\n")
         lines[0] = indent + lines[0].lstrip()
-        if "djlint:on" in lines[-1]:
+        if _DJLINT_ON_LINE_PATTERN.match(lines[-1]):
             lines[-1] = indent + lines[-1].lstrip()
         return "\n".join(lines)
 

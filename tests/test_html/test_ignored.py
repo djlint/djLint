@@ -219,6 +219,14 @@ test_data = [
         ),
         id="text_spelling_the_marker_of_an_ignored_block",
     ),
+    pytest.param(
+        ("<div>\n<p>a</p>\n<!-- djlint:off --><pre>\n   x\n  y</pre><!-- djlint:on -->\n</div>\n"),
+        (
+            "<div>\n    <p>a</p>\n"
+            "    <!-- djlint:off --><pre>\n   x\n  y</pre><!-- djlint:on -->\n</div>\n"
+        ),
+        id="text_before_the_end_comment_of_an_ignored_block",
+    ),
 ]
 
 
