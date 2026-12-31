@@ -106,8 +106,8 @@ def run(
             if _ignored(rule, config, html, match):
                 continue
             # `{% #card %}` ends with `{% /card %}`.
-            component = end_name.group(2)
-            name = f"#{component}" if component else end_name.group(1) or end_name.group(3)
+            hash_name = end_name.group(2)
+            name = f"#{hash_name}" if hash_name else end_name.group(1) or end_name.group(3)
             if not name:
                 if open_tags:
                     open_tags.pop()

@@ -159,8 +159,8 @@ def _configured_role(config: Config, tag: str) -> tuple[str, str] | None:
         if end_name is None:
             return "close", ""
         # `{% #card %}` ends with `{% /card %}`.
-        if component := end_name.group(2):
-            return "close", f"#{component}"
+        if hash_name := end_name.group(2):
+            return "close", f"#{hash_name}"
         return "close", end_name.group(1) or end_name.group(3) or ""
     if config.template_indent_ix_pattern.match(canonical):
         open_name = _OPEN_NAME_PATTERN.match(canonical)

@@ -40,7 +40,7 @@ test_data = [
         "{% #card %}\n<div>\n<p>text</p>\n</div>\n{% /card %}\n",
         "{% #card %}\n<div>\n    <p>text</p>\n</div>\n{% /card %}\n",
         ({"ignore_blocks": "#card", "custom_blocks": "#card"}),
-        id="ignore_slippers_component",
+        id="ignore_hash_block",
     ),
     pytest.param(
         ("{% raws%}<div></div>{%endraws %}"),

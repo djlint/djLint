@@ -167,19 +167,19 @@ test_data = [
             "</div>\n"
         ),
         ({"custom_blocks": "#Card,#Button", "profile": "django"}),
-        id="slippers_components",
+        id="hash_blocks",
     ),
     pytest.param(
         '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n<p>text</p>\n{% /card %}\n',
         '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n    <p>text</p>\n{% /card %}\n',
         ({"custom_blocks": "#card", "profile": "django"}),
-        id="slippers_component_on_the_line_of_another",
+        id="hash_block_on_the_line_of_another",
     ),
     pytest.param(
         "{% #card %}\n<p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
         "{% #card %}\n    <p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
         ({"custom_blocks": "#card", "profile": "django"}),
-        id="slippers_component_not_in_the_option",
+        id="hash_block_not_in_the_option",
     ),
 ]
 

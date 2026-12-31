@@ -326,7 +326,7 @@ custom_blocks_test_data = [
         ([]),
         id="closed_custom_block",
     ),
-    pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_slippers_component"),
+    pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_hash_block"),
     pytest.param(
         "{% #card %}\n<p>hello</p>\n",
         [
@@ -337,7 +337,7 @@ custom_blocks_test_data = [
                 "message": "Block tag has no matching end tag.",
             }
         ],
-        id="unclosed_slippers_component",
+        id="unclosed_hash_block",
     ),
     pytest.param(
         "{% card %}\n<p>hello</p>\n{% /card %}\n",
@@ -349,7 +349,7 @@ custom_blocks_test_data = [
                 "message": "End tag has no matching block tag.",
             }
         ],
-        id="slippers_component_without_children_opens_nothing",
+        id="tag_without_the_hash_opens_nothing",
     ),
     pytest.param(
         "{% #card %}\n<p>hello</p>\n{% /card %}\n{% /card %}\n",
@@ -361,7 +361,7 @@ custom_blocks_test_data = [
                 "message": "End tag has no matching block tag.",
             }
         ],
-        id="slippers_component_closed_twice",
+        id="hash_block_closed_twice",
     ),
 ]
 
