@@ -277,6 +277,8 @@ jobs:
 
 djLint가 문제를 찾거나 서식을 맞춰야 하는 파일이 있으면 작업이 실패합니다. djLint로 서식을 맞추지 않는다면 `--check`를 빼세요. 새 릴리스 때문에 작업이 실패하지 않게 하려면 `pipx run djlint==1.55.6`처럼 버전을 고정하세요. GitHub 러너에는 pipx가 이미 있으므로 별도의 액션을 추가할 필요가 없습니다. [uv](https://docs.astral.sh/uv/)가 있는 작업에서는 `pipx run djlint` 대신 `uvx djlint`를 쓰면 더 빨리 시작됩니다.
 
+폴더를 지정하면 djLint는 `.html` 파일만 읽습니다. 템플릿의 [확장자](/ko/docs/configuration/#extension)가 다르면 `--extension hbs`처럼 지정하고, 확장자마다 djLint를 한 번씩 실행하세요.
+
 일반 콘솔 출력을 받으려면 `--no-github-output`을, Actions 밖에서도 주석을 강제로 출력하려면 `--github-output`을 사용하세요.
 
 주석은 하나의 풀 리퀘스트에만 속합니다. 실행 기록과 함께 저장소의 Security 탭에 검사 결과를 남기려면 결과를 SARIF로 작성해 파일을 업로드하세요.

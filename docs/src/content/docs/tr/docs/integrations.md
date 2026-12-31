@@ -277,6 +277,8 @@ jobs:
 
 djLint bir sorun bulduğunda ya da bir dosyanın biçimlendirilmesi gerektiğinde iş başarısız olur. djLint ile biçimlendirmiyorsanız `--check` seçeneğini çıkarın. Yeni bir sürümün işi başarısız kılmaması için sürümü sabitleyin, örneğin `pipx run djlint==1.55.6`. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint` yerine `uvx djlint` daha hızlı başlar.
 
+djLint bir klasörde yalnızca `.html` dosyalarını okur. Şablonlarınızın [uzantısı](/tr/docs/configuration/#extension) farklıysa onu belirtin, örneğin `--extension hbs`, ve djLint'i her uzantı için bir kez çalıştırın.
+
 Bunun yerine düz konsol çıktısını almak için `--no-github-output`, Actions dışında ek açıklamaları zorlamak için `--github-output` kullanın.
 
 Ek açıklamalar tek bir pull request'e aittir. Bulguları, çalıştırmalar arası geçmişiyle birlikte deponun Security sekmesinde tutmak için onları SARIF olarak yazın ve dosyayı yükleyin:

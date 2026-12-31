@@ -277,6 +277,8 @@ jobs:
 
 djLint 发现问题或有文件需要格式化时，该作业会失败。如果你不用 djLint 格式化，请去掉 `--check`。若不想因新版本导致作业失败，请固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的运行器已自带 pipx，因此无需添加单独的 action。如果作业中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 代替 `pipx run djlint` 启动更快。
 
+对于文件夹，djLint 只读取 `.html` 文件。如果你的模板使用其他[扩展名](/zh/docs/configuration/#extension)，请指定它，例如 `--extension hbs`，并为每个扩展名各运行一次 djLint。
+
 使用 `--no-github-output` 可以改为输出普通的控制台格式，使用 `--github-output` 则可以在 Actions 之外强制输出注解。
 
 注解只属于某一个拉取请求。如果想把检查结果保留在仓库的 Security 选项卡中，并保留各次运行的历史记录，请将其写成 SARIF 格式并上传该文件：

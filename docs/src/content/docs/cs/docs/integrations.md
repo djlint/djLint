@@ -277,6 +277,8 @@ jobs:
 
 Job selže, když djLint najde problém nebo když je potřeba nějaký soubor zformátovat. Pokud djLintem neformátujete, `--check` vynechte. Aby job nezačal selhávat kvůli nové verzi, uveďte konkrétní verzi, například `pipx run djlint==1.55.6`. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint` místo `pipx run djlint`.
 
+Ve složce djLint čte jen soubory `.html`. Pokud mají vaše šablony jinou [příponu](/cs/docs/configuration/#extension), přidejte ji, například `--extension hbs`, a pro každou příponu spusťte djLint zvlášť.
+
 Pomocí `--no-github-output` získáte místo toho běžný výstup do konzole, pomocí `--github-output` vynutíte anotace i mimo Actions.
 
 Anotace patří k jednomu pull requestu. Chcete-li mít nálezy na kartě Security repozitáře, s historií napříč spuštěními, zapište je jako SARIF a soubor nahrajte:

@@ -277,6 +277,8 @@ jobs:
 
 Der Job schlägt fehl, wenn djLint ein Problem findet oder eine Datei formatiert werden muss. Lassen Sie `--check` weg, wenn Sie nicht mit djLint formatieren. Damit ihn keine neue Version fehlschlagen lässt, legen Sie die Version fest, etwa mit `pipx run djlint==1.55.6`. Auf den Runnern von GitHub ist pipx schon vorhanden, eine eigene Action ist also nicht nötig. In einem Job mit [uv](https://docs.astral.sh/uv/) startet `uvx djlint` statt `pipx run djlint` schneller.
 
+In einem Ordner liest djLint nur `.html`-Dateien. Haben Ihre Templates eine andere [Endung](/de/docs/configuration/#extension), geben Sie diese an, etwa mit `--extension hbs`, und führen Sie djLint für jede Endung einmal aus.
+
 Mit `--no-github-output` erhalten Sie stattdessen die einfache Konsolenausgabe, mit `--github-output` erzwingen Sie Annotationen auch außerhalb von Actions.
 
 Annotationen gehören zu einem einzelnen Pull Request. Um Befunde im Tab „Security“ des Repositorys aufzubewahren, mit einem Verlauf über mehrere Läufe hinweg, schreiben Sie sie als SARIF und laden Sie die Datei hoch:

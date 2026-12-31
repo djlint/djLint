@@ -277,6 +277,8 @@ jobs:
 
 djLint が問題を検出するか、整形が必要なファイルがあると、ジョブは失敗します。djLint で整形していない場合は `--check` を外してください。新しいリリースでジョブが失敗しないようにするには、`pipx run djlint==1.55.6` のようにバージョンを固定します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint` の代わりに `uvx djlint` を使うと起動が速くなります。
 
+フォルダーを指定した場合、djLint が読むのは `.html` ファイルだけです。テンプレートの[拡張子](/ja/docs/configuration/#extension)が異なる場合は `--extension hbs` のように指定し、拡張子ごとに djLint を実行してください。
+
 通常のコンソール出力にするには `--no-github-output` を、Actions の外でもアノテーションを強制するには `--github-output` を使います。
 
 アノテーションは 1 つのプルリクエストにしか属しません。実行をまたいだ履歴とともに検出結果をリポジトリの Security タブに残すには、SARIF として書き出してファイルをアップロードします：
