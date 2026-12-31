@@ -53,11 +53,29 @@ _JUDGED_ON: Final = MappingProxyType({
 _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     rf"(?P<comment>{TEMPLATE_COMMENT}|\{{\#(?:(?!\#\}}).)*+\#\}})|{TEMPLATE_TAG_WHOLE}|\{{", re.S
 )
-# It gives up at the next opening tag, so a run of unclosed ones is read once.
+# A comment block gives up at the next opening tag, so a run of unclosed ones is
+# read once. Any other tag is read whole, so what looks like one in it is none.
 _COMMENT_BLOCK_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*comment\b(?:(?!\{%[-+]?\s*comment\b).)*?\{%[-+]?\s*endcomment\s*[-+]?%\}", re.S
+    r"\{%[-+]?\s*comment\b(?:(?!\{%[-+]?\s*comment\b).)*?\{%[-+]?\s*endcomment\s*[-+]?%\}"
+    rf"|(?P<other>{TEMPLATE_TAG_WHOLE})",
+    re.S,
 )
 _INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
+
+
+def _block_change(config: Config, tag: str) -> int | None:
+    """How many template blocks a tag opens, -1 when it closes one.
+
+    None when it is no part of a block, and so may write anything.
+    """
+    canonical = canonical_template_tag(tag)
+    if config.tag_unindent_line_ix_pattern.match(canonical):
+        return 0
+    if config.template_unindent_ix_pattern.match(canonical):
+        return -1
+    if config.template_indent_ix_pattern.match(canonical):
+        return 1
+    return None
 
 
 def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
@@ -70,16 +88,36 @@ def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
     for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
         if tag["comment"]:
             continue
-        canonical = canonical_template_tag(tag.group())
-        if config.tag_unindent_line_ix_pattern.match(canonical):
-            continue
-        if config.template_unindent_ix_pattern.match(canonical):
-            blocks -= 1
-        elif config.template_indent_ix_pattern.match(canonical):
-            blocks += 1
-        else:
+        change = _block_change(config, tag.group())
+        if change is None:
             return None
+        blocks += change
     return blocks
+
+
+def _open_blocks_after_attribute(config: Config, text: str, blocks: int) -> int | None:
+    """How many template blocks are open after an attribute, given what is not in quotes.
+
+    None when it reaches into another branch or out of the block it is in, as
+    `class=a{% else %}disabled{% endif %}` does: what follows may be an attribute.
+    """
+    if "{" not in text:
+        return blocks
+    opened = 0
+    end = 0
+    for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
+        if opened < 0 and tag.start() != end:
+            return None
+        end = tag.end()
+        change = None if tag["comment"] else _block_change(config, tag.group())
+        if change is None:
+            continue
+        if change == 0 and opened <= 0 and blocks:
+            return None
+        opened += change
+    if opened < 0 and end != len(text):
+        return None
+    return blocks + opened
 
 
 def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | None:
@@ -92,7 +130,9 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
     element = token.name.lower()
     judged = _JUDGED.union(name for name, elements in _JUDGED_ON.items() if element in elements)
     # What is in a comment block is no attribute.
-    area = _COMMENT_BLOCK_PATTERN.sub(" ", html[token.name_end : token.attributes_end])
+    area = _COMMENT_BLOCK_PATTERN.sub(
+        lambda match: match["other"] or "", html[token.name_end : token.attributes_end]
+    )
     found: dict[str, str] = {}
     name = ""
     blocks = 0
@@ -101,8 +141,16 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
         blocks_before = _open_blocks(config, area[previous_end : attribute.start], blocks)
         if blocks_before is None:
             return None
-        blocks = blocks_before
         previous_end = attribute.end
+        quoted = attribute.value_end is not None and attribute.value_end != attribute.end
+        blocks_after = _open_blocks_after_attribute(
+            config,
+            area[attribute.start : attribute.name_end if quoted else attribute.end],
+            blocks_before,
+        )
+        if blocks_after is None:
+            return None
+        blocks = blocks_after
         # A value apart from its name, as in `class{% if a %}="b"{% endif %}`, has none.
         if not attribute.name:
             if name in judged:
@@ -118,14 +166,14 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
         # Of an attribute written twice, the browser keeps the first.
         if name in found or name not in judged:
             continue
-        if blocks:
+        if blocks_before:
             return None
         found[name] = (
             ""
             if attribute.value_start is None
             else area[attribute.value_start : attribute.value_end].strip()
         )
-    if _open_blocks(config, area[previous_end:], blocks) is None:
+    if _open_blocks(config, area[previous_end:], blocks) != 0:
         return None
     return found
 

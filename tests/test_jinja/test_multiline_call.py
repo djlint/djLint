@@ -118,6 +118,21 @@ test_data = [
         "{{ f(a,\n  g(b,\n    c),\n  d,\n  e) }}\n",
         id="argument_after_a_call_closed_after_its_last_argument_goes_back_a_level",
     ),
+    pytest.param(
+        '{% if a %}{{ f(\n  x,\n  y="b<br>c"\n) }}{% endif %}\n<p>d</p>\n',
+        '{% if a %}{{ f(\n  x,\n  y="b<br>c"\n) }}{% endif %}\n<p>d</p>\n',
+        id="markup_in_a_string_stays_there_after_a_block_tag",
+    ),
+    pytest.param(
+        '{% block a %}b{% endblock %}{% call f({\n"c": "<div>d</div>e<hr>"\n}) %}g{% endcall %}\n',
+        '{% block a %}b{% endblock %}{% call f({\n"c": "<div>d</div>e<hr>"\n}) %}g{% endcall %}\n',
+        id="markup_in_a_string_of_a_call_block_stays_there_after_a_block_tag",
+    ),
+    pytest.param(
+        '{% if a %}{{ f(\n  x,\n  y="{% if b %}c{% endif %}"\n) }}{% endif %}\n<p>d</p>\n',
+        '{% if a %}{{ f(\n  x,\n  y="{% if b %}c{% endif %}"\n) }}{% endif %}\n<p>d</p>\n',
+        id="a_block_tag_in_a_string_stays_there_after_a_block_tag",
+    ),
 ]
 
 

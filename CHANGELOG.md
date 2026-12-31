@@ -7,6 +7,7 @@
 ### Bug fixes
 
 - `H047` stays quiet when a template tag decides whether the element takes focus. Before, `<button aria-hidden="true" {% if hidden %}tabindex="-1"{% endif %}>` was reported, and so was a button with `{{ attrs }}` or with a `tabindex` that a template tag writes. An attribute in a condition that has nothing to do with focus, such as a class, still changes nothing.
+- Markup in a string of a template tag written over several lines stays as it is when the tag starts after a block tag on its line. Before, `{% if a %}{{ f(` followed by `x="b<br>c"` and `) }}` had the `<br>` put on a line of its own, which changed the string, and each run added more blank lines to it.
 
 ## [1.55.7] - 2026-12-31
 

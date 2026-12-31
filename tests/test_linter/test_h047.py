@@ -159,6 +159,46 @@ test_data = [
         id="an attribute in a comment block is not there",
     ),
     pytest.param(
+        '<input type="hid{% comment %}note{% endcomment %}den" aria-hidden="true">',
+        False,
+        id="nor does the block leave a space",
+    ),
+    pytest.param(
+        '<button {# {% comment %} #} disabled {# {% endcomment %} #} aria-hidden="true">x</button>',
+        False,
+        id="a comment block in template comments is none",
+    ),
+    pytest.param(
+        '<button class=a{% if b %}c {% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition that starts in a class without quotes",
+    ),
+    pytest.param(
+        '<button {% if a %}class=b{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or ends in it",
+    ),
+    pytest.param(
+        '<button {% if a %}data-b{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or ends in a name",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}class=b{% else %}disabled{% endif %}>x</button>',
+        False,
+        id="an attribute after a class without quotes in another branch",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}data-b{% else %}disabled{% endif %}>x</button>',
+        False,
+        id="or after a name in one",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}class={% else %}{% endif %}disabled>x</button>',
+        False,
+        id="or after the condition ends",
+    ),
+    pytest.param(
         '<button aria-hidden="true" tabindex="0" {% if a %}tabindex="-1"{% endif %}>x</button>',
         True,
         id="a second tabindex counts for nothing in a condition either",
