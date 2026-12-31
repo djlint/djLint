@@ -351,6 +351,18 @@ custom_blocks_test_data = [
         ],
         id="slippers_component_without_children_opens_nothing",
     ),
+    pytest.param(
+        "{% #card %}\n<p>hello</p>\n{% /card %}\n{% /card %}\n",
+        [
+            {
+                "code": "T038",
+                "line": "4:0",
+                "match": "{% /card %}",
+                "message": "End tag has no matching block tag.",
+            }
+        ],
+        id="slippers_component_closed_twice",
+    ),
 ]
 
 

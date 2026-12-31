@@ -121,6 +121,8 @@ def run(
                         _error(rule, open_match, line_ends, rule["message"])
                         for _, open_match in never_closed
                     )
+                    # Reported once, an end tag of theirs that follows is no orphan.
+                    opened_names.update(never_closed_name for never_closed_name, _ in never_closed)
                     open_match = open_tags[index][1]
                     del open_tags[index:]
                     if name == "block":
@@ -142,7 +144,6 @@ def run(
             if open_name is None or _ignored(rule, config, html, match):
                 continue
             open_tags.append((open_name.group(1), match))
-            opened_names.add(open_name.group(1))
 
         else:
             open_name = _OPEN_NAME_PATTERN.match(tag)

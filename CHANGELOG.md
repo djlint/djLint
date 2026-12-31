@@ -8,6 +8,7 @@
 
 - `custom_blocks` and `ignore_blocks` take the components of Slippers: with `custom_blocks = ["#card"]`, what is between `{% #card %}` and `{% /card %}` is indented, and `T038` reports a `{% #card %}` that is never closed. Before, djLint crashed on a name with a `#`: `error: missing ) at position 781`.
 - The lines in a block are indented too when its opening tag is followed on its line by a whole block. Before, in `{% if a %}{% if b %}x{% endif %}` with `<p>text</p>` and `{% endif %}` on the next lines, the `<p>` was not indented.
+- `T038` reports an end tag that is one too many, as the second `{% endif %}` in `{% if a %}x{% endif %}{% endif %}`. Before, it stayed quiet if a block of that name had been opened anywhere before.
 
 ## [1.55.7] - 2026-12-31
 
