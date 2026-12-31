@@ -196,7 +196,8 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     those about template tags have to see them. A project's own rules see the
     file as it is written.
     """
-    html = html.removeprefix("\ufeff")
+    # As reading a file does, or a line that ends in `\r` is not one to the rules.
+    html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     html_for_tags, html_for_markup = hold_text_for_rules(
         blank_highlighted_code(html) if config.profile == "liquid" else html
     )
