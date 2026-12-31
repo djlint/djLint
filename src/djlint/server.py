@@ -136,7 +136,7 @@ _PROFILES: Final = {
 }
 
 _LINE_END: Final = re.compile(r"\r\n|\r|\n")
-_FINDING_LINE_END: Final = re.compile(r"\r?\n")
+_FINDING_LINE_END: Final = re.compile(r"\r\n|\r|\n")
 _LONE_CR: Final = re.compile(r"\r(?!\n)")
 _WINDOWS_DRIVE: Final = re.compile(r"/[A-Za-z]:")
 _RULE_CODE: Final = re.compile(r"[A-Z]\d{3}")
@@ -184,7 +184,7 @@ def _utf16_length(text: str) -> int:
 def _position(document: _Document, line: int, column: int) -> Json:
     """Turn a line of djLint and a column in characters into a position.
 
-    djLint counts lines by line feeds, and the protocol by a lone CR as well.
+    lint_text counts a lone CR as a line ending too, as the protocol does.
     """
     finding_starts = document.finding_starts
     index = max(min(line, len(finding_starts)) - 1, 0)
