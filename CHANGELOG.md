@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.8] - 2026-12-31
+
 ### Bug fixes
 
 - `H047` stays quiet when a template tag decides whether the element takes focus. Before, `<button aria-hidden="true" {% if hidden %}tabindex="-1"{% endif %}>` was reported, and so was a button with `{{ attrs }}` or with a `tabindex` that a template tag writes. An attribute in a condition that has nothing to do with focus, such as a class, still changes nothing.
