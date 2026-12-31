@@ -232,6 +232,19 @@ test_data = [
         ({"format_css": True}),
         id="a template block around a one-line style gets lines of its own",
     ),
+    pytest.param(
+        ("{# the <style> below is inlined #}\n<style>a{color:red}</style>\n"),
+        (
+            "{# the <style> below is inlined #}\n"
+            "<style>\n"
+            "    a {\n"
+            "        color: red\n"
+            "    }\n"
+            "</style>\n"
+        ),
+        ({"format_css": True}),
+        id="a style tag in a template comment opens nothing",
+    ),
 ]
 
 

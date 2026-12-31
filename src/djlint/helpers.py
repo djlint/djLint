@@ -15,6 +15,7 @@ import regex as re
 from djlint.const import (
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
+    TAG_START,
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
     TEMPLATE_EXPRESSION_REST,
@@ -272,6 +273,14 @@ def inside_template_block(config: Config, html: str, match: SpanMatch) -> bool:
     )
 
 
+def inside_verbatim_trans_block(config: Config, html: str, match: SpanMatch) -> bool:
+    """Whether a match is in the text of a trans block that is left as written."""
+    return _inside_non_overlapping_span(
+        _inside_template_block(html, template_blocks=config.ignored_trans_blocks_pattern),
+        *match.span(),
+    )
+
+
 def mask_template_tags(config: Config, html: str) -> tuple[str, list[tuple[str, str]]]:
     """Hide template tags from formatters that parse JS or CSS."""
     if "{%" not in html and "{{" not in html and "{#" not in html:
@@ -482,70 +491,6 @@ def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> 
     return "".join((*parts, rest.lstrip() if parts else rest))
 
 
-# A `{% trans "a" %}` of Django or Twig has no end tag, so a block ends before the
-# next trans tag. Jinja trims the text of a `{% trans trimmed %}` itself.
-_TRANS_BLOCK_TEXT_PATTERN: Final = compile_pattern(
-    rf"""
-      (?P<opening>{{%[-+]?[ ]*trans\b
-        (?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%}}|{{%|\btrimmed\b(?!\s*=)).)*+%}})
-      (?P<text>(?:(?!{{%[-+]?[ ]*(?:end)?trans\b).)++)
-      (?={{%[-+]?[ ]*endtrans[ ]*[-+]?%}})
-    | (?:{TEMPLATE_TAG_WHOLE})(*SKIP)(*FAIL)
-    """,
-    RE_FLAGS_ISX,
-)
-# Characters Unicode sets aside for use inside a program, so no template has them.
-_TRANS_TEXT_START: Final = "\ufdd0"
-_TRANS_TEXT_END: Final = "\ufdd1"
-_TRANS_TEXT_MARKER_PATTERN: Final = compile_pattern(
-    rf"\s*{_TRANS_TEXT_START}(\d+)[\s{_TRANS_TEXT_END}]+"
-)
-_WORD_PATTERN: Final = compile_pattern(r"\S+")
-
-
-def mask_trans_blocks(html: str, config: Config) -> tuple[str, list[str]]:
-    """Hide the text of Jinja's and Twig's trans blocks from the formatter.
-
-    A translation is looked up by that text, so a change to it, indentation
-    included, loses the translation. The marker keeps the length of the words and
-    the whitespace between them, so the block is laid out as one with plain text.
-    With trans in `custom_blocks` the text is formatted.
-    """
-    texts: list[str] = []
-    if (
-        "endtrans" not in html
-        or r"|trans\b" in config.custom_blocks
-        or _TRANS_TEXT_START in html
-        or _TRANS_TEXT_END in html
-    ):
-        return html, texts
-
-    def replace(match: re.Match[str]) -> str:
-        text = match.group("text")
-        marker = f"{_TRANS_TEXT_START}{len(texts)}{_TRANS_TEXT_END}"
-        texts.append(text)
-        first_word = _WORD_PATTERN.search(text)
-
-        def hide(word: re.Match[str]) -> str:
-            is_first = first_word is not None and word.start() == first_word.start()
-            return (marker if is_first else "").ljust(len(word.group()), _TRANS_TEXT_END)
-
-        return match.group("opening") + _WORD_PATTERN.sub(hide, text)
-
-    return _TRANS_BLOCK_TEXT_PATTERN.sub(replace, html), texts
-
-
-def restore_trans_blocks(html: str, texts: list[str]) -> str:
-    """Put the masked text of trans blocks back after formatting.
-
-    The text has its own whitespace at the edges, so what stands around the
-    marker goes.
-    """
-    if not texts:
-        return html
-    return _TRANS_TEXT_MARKER_PATTERN.sub(lambda match: texts[int(match.group(1))], html)
-
-
 # A template tag in the opening tag is read whole, so a ">" in one, as in
 # data-x="{{ "a > b" }}", does not end the tag and start the body.
 _RAW_TEXT_ELEMENT: Final = rf"""
@@ -564,6 +509,34 @@ _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN: Final = compile_pattern(
       (?P<comment><!--.*?-->)
     | {_RAW_TEXT_ELEMENT}
     | <[a-z][-.:\w]*+{TAG_ATTRIBUTES}>(*SKIP)(*FAIL)
+    """,
+    RE_FLAGS_ISX,
+)
+
+# The same with template comments too, for a caller that blanks the comments. It
+# blanks the other opening tags as well, since one can have a comment in it, as
+# in `<div {# no <script> here #}>`. Each comment gives up at the next opener
+# of its kind, which keeps a run of unclosed ones linear. A quote opens a value
+# only after a "=": from a stray one, as in `<a class="b"">`, the tag would run
+# on to a ">" in a string of a later script. So would a tag begun in a string of
+# a template tag, as in `{% trans '<a href="' %}`, so a template tag is stepped
+# over, but for one with a raw text element in it, which is still looked for.
+_RAW_TEXT_ELEMENT_OR_ANY_COMMENT_PATTERN: Final = compile_pattern(
+    rf"""
+      (?P<comment>
+          <!--.*?-->
+        | (?<!\{{)\{{\#(?:(?!\#\}}|\{{\#).)*+\#\}}
+        | \{{%[-+]?\s*+comment\b(?:(?!%\}}|\{{%).)*+%\}}
+          (?:(?!\{{%[-+]?\s*+(?:end)?comment\b).)*+
+          \{{%[-+]?\s*+endcomment\b(?:(?!%\}}|\{{%).)*+%\}}
+        | {TEMPLATE_COMMENT}
+      )
+    | {_RAW_TEXT_ELEMENT}
+    | \{{(?:\{{(?:(?!<(?:script|style|textarea)\b|\}}\}}|\{{\{{).)*+\}}
+        |%(?:(?!<(?:script|style|textarea)\b|%\}}|\{{%).)*+%)\}}(*SKIP)(*FAIL)
+    | <[a-z][-.:\w]*+
+      (?:=\s*+(?:{QUOTED_ATTRIBUTE_VALUE})|{TEMPLATE_TAG_WHOLE}
+        |\{{(?:(?!{TAG_START})[^}}])*+\}}|[^<>{{}}=]++|(?!{TAG_START})[<=])*+>
     """,
     RE_FLAGS_ISX,
 )
@@ -655,12 +628,17 @@ def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
     `{% %}` pair is javascript rather than a template tag. Each body is
     blanked to the same length, keeping offsets and line numbers, so
     positions still index the html that was passed in. `comments` blanks
-    the comments as well.
+    the comments as well, those of the template language included, and the
+    opening tags of the other elements.
     """
     disarmed, renamed = _disarm_unclosed_raw_text(html, closed_by_gt=False)
-    pattern = (
-        _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN if "<!--" in disarmed else _RAW_TEXT_ELEMENT_PATTERN
-    )
+    # Without such an element, there is none for a comment to hide.
+    if comments and _RAW_TEXT_TAG_PATTERN.search(disarmed):
+        pattern = _RAW_TEXT_ELEMENT_OR_ANY_COMMENT_PATTERN
+    elif "<!--" in disarmed:
+        pattern = _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN
+    else:
+        pattern = _RAW_TEXT_ELEMENT_PATTERN
     masked = pattern.sub(partial(_blank_raw_text, comments=comments), disarmed)
     if not renamed:
         return masked

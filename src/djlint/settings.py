@@ -17,6 +17,7 @@ from click import BadParameter, UsageError, echo, style
 from djlint.const import (
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     SKIP_TEMPLATE_TAG,
     TAG_START,
@@ -1306,6 +1307,11 @@ def _filter_block(depth: int) -> str:
 # closed would be read to the end of the file.
 _FILTER_BLOCK: Final = _filter_block(2)
 
+# The text of a trans block is what its translation is looked up by.
+_KEPT_TRANS_OPENING: Final = rf"{{%[-+]?\s*{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_CLOSING: Final = rf"{{%[-+]?\s*end{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_BLOCK: Final = rf"{_KEPT_TRANS_OPENING}.*?{_KEPT_TRANS_CLOSING}"
+
 _IGNORED_INLINE_BLOCKS_TAIL: Final = (
     r"""
       <!--.*?-->
@@ -1325,7 +1331,8 @@ _IGNORED_INLINE_BLOCKS_TAIL: Final = (
       .*?
       {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
     | {%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans(?:late)?[ ]*[-+]?%}
-"""
+    | """
+    + _KEPT_TRANS_BLOCK
 )
 
 
@@ -1386,6 +1393,8 @@ _IGNORED_BLOCKS_TAIL: Final = (
     | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
     | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?(?={%[-+]?[ ]*endcomment[ ]*[-+]?%})
     |"""
+    + _KEPT_TRANS_BLOCK
+    + "|"
     + YAML_FRONT_MATTER
 )
 
@@ -1488,6 +1497,7 @@ _IGNORED_BLOCK_KINDS: Final = (
         r"{%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}",
         r"{%[-+]?[ ]*endblocktrans(?:late)?\b(?:(?!%}).)*?%}",
     ),
+    _ignored_block_kind(_KEPT_TRANS_OPENING, _KEPT_TRANS_CLOSING),
     # liquid/shopify blocks whose bodies are json, css or js
     *(
         _ignored_block_kind(rf"{{%[-+]?[ ]*{tag}[ ]*[-+]?%}}", rf"{{%[-+]?[ ]*end{tag}[ ]*[-+]?%}}")
@@ -1577,7 +1587,8 @@ _IGNORED_TRANS_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
       {%[-+]?[ ]*blocktranslate?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktranslate?[ ]*[-+]?%}
     | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
-    """,
+    |"""
+    + _KEPT_TRANS_BLOCK,
     RE_FLAGS_ISX,
 )
 # The blocks whose contents a filter or a translation gets as they are written.
@@ -1593,8 +1604,9 @@ _TRANS_TRIMMED_BLOCKS_PATTERN: Final = compile_pattern(
 )
 _IGNORED_TRANS_BLOCKS_CLOSING_PATTERN: Final = compile_pattern(
     r"""
-    {%[-+]?[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
-    """,
+      {%[-+]?[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
+    |"""
+    + _KEPT_TRANS_CLOSING,
     RE_FLAGS_IX,
 )
 _SAFE_CLOSING_TAG_PATTERN: Final = compile_pattern(

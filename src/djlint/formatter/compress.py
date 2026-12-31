@@ -11,6 +11,7 @@ from djlint.const import (
     COLLAPSIBLE_WHITESPACE,
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     TEMPLATE_TAG_WHOLE,
 )
@@ -98,7 +99,7 @@ def _tokenizer_source(html: str, config: Config) -> str:
         if "comment" in html:
             html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(_same_length_blank, html)
 
-    if "endblocktrans" in html or "endfilter" in html:
+    if "endblocktrans" in html or "endfilter" in html or KEPT_TRANS in html:
         html = config.verbatim_text_blocks_pattern.sub(_same_length_blank, html)
     return html
 

@@ -118,6 +118,79 @@ kept = [
         id="sorted attributes",
     ),
     pytest.param(
+        "<p title='{% trans %}say \"hi\" now{% endtrans %}'>x</p>\n",
+        "<p title='{% trans %}say \"hi\" now{% endtrans %}'>x</p>\n",
+        {},
+        id="quotes of the other kind in an attribute",
+    ),
+    pytest.param(
+        "<p>{% trans %}a<br/>{% endtrans %}</p>\n<title>a <div> b</title>\n<p>c</p>\n",
+        "<p>{% trans %}a<br/>{% endtrans %}</p>\n<title>a <div> b</title>\n<p>c</p>\n",
+        {},
+        id="a tag in a title after it is still text",
+    ),
+    pytest.param(
+        (
+            "<p>{% trans %}a <!-- djlint:off -->{% endtrans %}</p>\n"
+            "<div   class=x></div>\n<!-- djlint:on -->\n<div   class=y></div>\n"
+        ),
+        (
+            "<p>{% trans %}a <!-- djlint:off -->{% endtrans %}</p>\n"
+            '<div   class=x></div>\n<!-- djlint:on -->\n    <div class="y"></div>\n'
+        ),
+        {},
+        id="djlint:off inside it reaches past its end",
+    ),
+    pytest.param(
+        (
+            "<!-- djlint:off -->\n<div   class=x></div>\n"
+            "<p>{% trans %}a<br/><!-- djlint:on -->{% endtrans %}</p>\n<div   class=y></div>\n"
+        ),
+        (
+            "<!-- djlint:off -->\n<div   class=x></div>\n"
+            "<p>{% trans %}a<br/><!-- djlint:on -->{% endtrans %}</p>\n"
+            '<div class="y"></div>\n'
+        ),
+        {},
+        id="djlint:on inside it ends what came before",
+    ),
+    pytest.param(
+        (
+            "<p>{% trans %}a<br/> <!-- djlint:off -->b<br/><!-- djlint:on --> c<br/>"
+            "{% endtrans %}</p>\n<div   class=y></div>\n"
+        ),
+        (
+            "<p>{% trans %}a<br/> <!-- djlint:off -->b<br/><!-- djlint:on --> c<br/>"
+            '{% endtrans %}</p>\n<div class="y"></div>\n'
+        ),
+        {},
+        id="a djlint:off and its djlint:on inside it",
+    ),
+    pytest.param(
+        "<p>{% trans %}a {# {% endtrans %} #} b<br/>{% endtrans %}</p>\n",
+        "<p>{% trans %}a {# {% endtrans %} #} b<br/>{% endtrans %}</p>\n",
+        {},
+        id="an end tag in a comment does not end it",
+    ),
+    pytest.param(
+        "<p>{% trans trimmed=x, s='trimmed' %}a<br/>{% endtrans %}</p>\n",
+        "<p>{% trans trimmed=x, s='trimmed' %}a<br/>{% endtrans %}</p>\n",
+        {},
+        id="a variable or a string of the name trimmed",
+    ),
+    pytest.param(
+        (
+            "<div>{% trans %}<script>f( )</script>{% endtrans %}"
+            "{% blocktrans %}<script>f( )</script>{% endblocktrans %}</div>\n"
+        ),
+        (
+            "<div>\n    {% trans %}<script>f( )</script>{% endtrans %}"
+            "{% blocktrans %}<script>f( )</script>{% endblocktrans %}\n</div>\n"
+        ),
+        {"format_js": True},
+        id="a script",
+    ),
+    pytest.param(
         "<div>\n{% trans trimmed %}\na<br/>\n{% endtrans %}\n</div>\n",
         "<div>\n    {% trans trimmed %}\n    a\n    <br />\n    {% endtrans %}\n</div>\n",
         {},
