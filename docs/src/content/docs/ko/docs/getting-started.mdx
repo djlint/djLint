@@ -96,6 +96,12 @@ djlint templates --check --profile=django
 djlint templates --reformat --profile=django
 ```
 
+둘을 한 번에 실행합니다. `--reformat`을 쓰면 djLint는 방금 포맷한 파일을 린트하며, `--check`도 `--lint`와 함께 쓸 수 있습니다.
+
+```bash
+djlint templates --reformat --lint --profile=django
+```
+
 모든 프로필은 [`profile`](/ko/docs/configuration/#profile) 옵션에 나와 있습니다. 템플릿 언어마다 별도 페이지도 있으며(예: [Django](/ko/docs/languages/django/), [Jinja](/ko/docs/languages/jinja/), [Handlebars](/ko/docs/languages/handlebars/)), 매번 넘기지 않도록 구성 파일에 프로필을 설정하는 방법도 그곳에 나와 있습니다.
 
 `uv add --dev`로 프로젝트에 추가했다면 djLint는 프로젝트 환경에 있습니다. 명령 앞에 `uv run`을 붙이세요. 예: `uv run djlint templates --lint --profile=django`. `npm i -D`로 추가했다면 대신 `npx`를 붙이세요. 예: `npx djlint templates --lint --profile=django`.

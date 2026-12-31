@@ -257,17 +257,34 @@ Hiçbiri yoksa komut satırında olduğu gibi profilsiz çalışır. Projenin ya
 
 Bir GitHub Actions iş akışında djLint her bulguyu bir ek açıklama (annotation) olarak bildirir; böylece bulgu, pull request'in diff'inde satır içinde görünür. Yapılandırma gerekmez: djLint iş akışını algılar ve çıktıyı otomatik olarak değiştirir.
 
+Bunu kendi dalınız ve [profilinizle](/tr/docs/configuration/#profile) `.github/workflows/djlint.yml` olarak kaydedin:
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+djLint bir sorun bulduğunda ya da bir dosyanın biçimlendirilmesi gerektiğinde iş başarısız olur. djLint ile biçimlendirmiyorsanız `--check` seçeneğini çıkarın. Yeni bir sürümün işi başarısız kılmaması için sürümü sabitleyin, örneğin `pipx run djlint==1.55.6`. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint` yerine `uvx djlint` daha hızlı başlar.
+
+djLint bir klasörde yalnızca `.html` dosyalarını okur. Şablonlarınızın [uzantısı](/tr/docs/configuration/#extension) farklıysa onu belirtin, örneğin `--extension hbs`, ve djLint'i her uzantı için bir kez çalıştırın.
 
 Bunun yerine düz konsol çıktısını almak için `--no-github-output`, Actions dışında ek açıklamaları zorlamak için `--github-output` kullanın.
 
 Ek açıklamalar tek bir pull request'e aittir. Bulguları, çalıştırmalar arası geçmişiyle birlikte deponun Security sekmesinde tutmak için onları SARIF olarak yazın ve dosyayı yükleyin:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ Başka uzantılı şablonlar için yapılandırmanızda `files` değerini, kanca
 
 ### Varsayılan Django örneği
 
+`args: [--lint]` ile biçimlendirme kancası, biçimlendirdiği dosyaları da denetler; böylece ikisi için tek kanca yeter:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### .hbs yerine .html uzantılı Handlebars
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

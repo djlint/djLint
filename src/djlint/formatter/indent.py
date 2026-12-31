@@ -388,6 +388,13 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
         if config.profile == "golang"
         else r"(?!x)x"
     )
+    ignore_blocks_guard = f"(?!{config.ignore_blocks})" if config.ignore_blocks else ""
+    # `{% #card %}` ends with `{% /card %}`, so no `end` and name can pair them.
+    hash_slt = "".join(
+        rf"""|(?:{{%[-+]?[ ]*?{ignore_blocks_guard}\#{name[1:]}(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?{name}(?:(?!%}}).)*?%}})"""
+        for name in config.custom_blocks.split("|")
+        if name.startswith("/")
+    )
     single_line_tag_pattern = compile_pattern(
         rf"""^(?:[^<\s].*?)? # start of a line, optionally with some text
                     (?:
@@ -395,7 +402,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
                         |(?:<(?:{always_self_closing_html})\b(?:[^>"']|"[^"]*"|'[^']*')*?/?>) # <img stuff />
                         |(?:<(?:{TEMPLATE_TAG_NAME})(?:>|(?:[^>"']|"[^"]*"|'[^']*')*?>)(?:.*?)</(?:{TEMPLATE_TAG_NAME})>) # <{{ tag }}>stuff</{{ tag }}>
                         |(?:{{%[-+]?[ ]*?({slt_template})\b(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?end(?:\2)\b(?:(?!%}}).)*?%}}) # >>> match 2
-                        |{golang_slt}
+                        |{golang_slt}{hash_slt}
                         |{config.ignored_inline_blocks}
                     )[ \t]*?
                     (?:
@@ -404,7 +411,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
                         <({slt_html})(?:(?:>|\b[^>]+?>)(?:.*?)(?:</(?:\3)>)|\b(?:[^>"']|"[^"]*"|'[^']*')*?\/>) # <span stuff-or-not>stuff</span> or <img stuff /> >>> match 3
                        |(?:<(?:{always_self_closing_html})\b(?:[^>"']|"[^"]*"|'[^']*')*?/?>) # <img stuff />
                        |(?:{{%[-+]?[ ]*?({slt_template})\b(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?end(?:\4)\b(?:(?!%}}).)*?%}}) # >>> match 4
-                       |{golang_slt}
+                       |{golang_slt}{hash_slt}
                        |{config.ignored_inline_blocks}
                     )[ \t]*?
                     )? # optional of course. Repeated, it would match no more lines,
@@ -933,7 +940,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 and not tag_unindent_line_pattern.match(item.lstrip())
                 and not (
                     template_indent_pattern.match(item.lstrip())
-                    and not template_unindent_pattern.search(item)
+                    and (
+                        not template_unindent_pattern.search(item)
+                        # The block that opens the line goes on after it.
+                        or len(item) - len(item.lstrip()) in opened_blocks
+                    )
                 )
             )
         ):

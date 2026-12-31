@@ -784,8 +784,17 @@ def _as_comma_separated(value: Any) -> Any:
     return value
 
 
+def _block_tag_names(block: str) -> tuple[str, str]:
+    """The names of the opening and the end tag: `#card` ends with `/card`, `card` with `endcard`."""
+    if block.startswith("#"):
+        # The name may hold a dash or a dot, and `#card-footer` is another block.
+        name = re.escape(block[1:])
+        return rf"\#{name}\b(?![-.])", rf"/{name}\b(?![-.])"
+    return rf"{block}\b", rf"end{block}\b"
+
+
 def _build_block_alternation(tags: Iterable[str]) -> str:
-    return "|".join(sorted(chain.from_iterable((rf"{tag}\b", rf"end{tag}\b") for tag in tags)))
+    return "|".join(sorted(chain.from_iterable(map(_block_tag_names, tags))))
 
 
 def build_custom_blocks(custom_blocks: str | None) -> str | None:
@@ -2241,8 +2250,14 @@ class Config:
         # handlebars block close {{/name}}, but not a golang comment
         # {{/* ... */}}, which closes nothing
         handlebars_block_close = r"\{\{~?/(?!\*)[ ]*+"
+        hash_end_tags = "|".join(
+            name for name in self.custom_blocks.split("|") if name.startswith("/")
+        )
+        hash_close = (
+            rf"|\{{%[-+]?[ ]*{ignore_blocks_guard}(?:{hash_end_tags})" if hash_end_tags else ""
+        )
         self.template_end_ix_pattern = compile_pattern(
-            rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}",
+            rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}{hash_close}",
             RE_FLAGS_IX,
         )
         # The end tag of a block djLint does not know, as `{% endtoc %}`, closes
@@ -2260,6 +2275,7 @@ class Config:
             + r"""))\b))
                 | (?:\{{-?[ ]*form_end)
             """
+            + hash_close
             + (_GOLANG_BLOCK_CLOSE if is_golang else "")
             + r"""
               )

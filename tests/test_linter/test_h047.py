@@ -219,6 +219,16 @@ test_data = [
         id="the dashes of a Handlebars comment take none",
     ),
     pytest.param(
+        '<button aria-hidden="true" tabindex="0{{! note -}}">x</button>',
+        True,
+        id="nor does a dash at its end",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="- {{/* note */ -}} 1">x</button>',
+        False,
+        id="but that of a Go comment does",
+    ),
+    pytest.param(
         '<button aria-hidden="true" {% block attrs %}{% endblock %}>x</button>',
         False,
         id="a block another template may fill with any attribute",

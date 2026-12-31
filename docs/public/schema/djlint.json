@@ -39,7 +39,7 @@
       "$ref": "#/definitions/css-beautify"
     },
     "custom_blocks": {
-      "description": "Names of custom template blocks to indent, such as `toc` for `{% toc %}...{% endtoc %}`.",
+      "description": "Names of custom template blocks to indent, such as `toc` for `{% toc %}...{% endtoc %}`.\n\nFor a block written as `{% #card %}...{% /card %}`, give the name with its `#`: `#card`.",
       "$ref": "#/definitions/comma-separated-list"
     },
     "custom_html": {

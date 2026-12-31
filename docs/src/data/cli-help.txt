@@ -3,8 +3,9 @@ Usage: djlint [OPTIONS] SRC ...
   djLint · HTML template linter and formatter.
 
 Modes:
-  --lint                          Lint the files. This is the default when
-                                  neither --reformat nor --check is given.
+  --lint                          Lint the files. Can be combined with
+                                  --reformat or --check, and is the default
+                                  without them.
   --reformat                      Format the files in place.
   --check                         Show what formatting would change, without
                                   changing the files.

@@ -60,7 +60,7 @@ _COMMENT_PATTERN: Final = compile_pattern(
 )
 # With one of these a comment also removes the spaces around it.
 _TRIMMING_COMMENT_PATTERN: Final = compile_pattern(
-    r"\{(?:[%\#]-|\{[-~]).*|.*(?:-[%\#]|\s-\}|~\})\}", re.S
+    r"\{(?:[%\#]-|\{[-~]).*|.*(?:-[%\#]|\*/\s*-\}|~\})\}", re.S
 )
 # A template that extends this one may write anything in it.
 _OVERRIDABLE_BLOCK_PATTERN: Final = compile_pattern(r"\{[{%][-+]?\s*block\b")

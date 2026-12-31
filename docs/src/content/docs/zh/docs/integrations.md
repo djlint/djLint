@@ -257,17 +257,34 @@ djLint 会从以下来源中第一个设置了 `profile` 的来源获取它：
 
 在 GitHub Actions 工作流中，djLint 会把每条检查结果报告为一个注解（annotation），使其以内联方式显示在拉取请求的差异中。无需任何配置：djLint 会检测到工作流并自动切换输出方式。
 
+将以下内容保存为 `.github/workflows/djlint.yml`，并换成你自己的分支和[预设](/zh/docs/configuration/#profile)：
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+djLint 发现问题或有文件需要格式化时，该作业会失败。如果你不用 djLint 格式化，请去掉 `--check`。若不想因新版本导致作业失败，请固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的运行器已自带 pipx，因此无需添加单独的 action。如果作业中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 代替 `pipx run djlint` 启动更快。
+
+对于文件夹，djLint 只读取 `.html` 文件。如果你的模板使用其他[扩展名](/zh/docs/configuration/#extension)，请指定它，例如 `--extension hbs`，并为每个扩展名各运行一次 djLint。
 
 使用 `--no-github-output` 可以改为输出普通的控制台格式，使用 `--github-output` 则可以在 Actions 之外强制输出注解。
 
 注解只属于某一个拉取请求。如果想把检查结果保留在仓库的 Security 选项卡中，并保留各次运行的历史记录，请将其写成 SARIF 格式并上传该文件：
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ djLint 可以用作 [pre-commit](https://pre-commit.com) 钩子，既能做代�
 
 ### 默认 Django 示例
 
+给格式化钩子加上 `args: [--lint]`，它还会检查格式化后的文件，这样一个钩子就能完成两项工作：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### 使用 .html 而非 .hbs 扩展名的 Handlebars
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```
