@@ -91,8 +91,9 @@ def lint_text(config: Config, text: str, filename: str = "-") -> list[Finding]:
     """
     if _is_turned_off(config, text):
         return []
-    # As reading a file does, or a rule on blank lines misses `\r\n`.
-    text = text.replace("\r\n", "\n")
+    # As reading a file does, or a rule on blank lines misses `\r\n`,
+    # and a lone `\r` is a line ending too.
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     errors = linter(config, text, filename, Path(filename).as_posix())[filename]
     # The linter counts columns from after a byte order mark, which is still
     # a character of the text here.
