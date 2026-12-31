@@ -128,6 +128,11 @@ test_data = [
         ('{{- "{{-\n/* a */" -}}\n{{-\n    $x := 1 -}}\n'),
         id="a_string_and_a_statement_on_the_next_line_stay",
     ),
+    pytest.param(
+        ("<!-- {% raw %} -->\n{{-\n/* note */ -}}\n"),
+        ("<!-- {% raw %} -->\n{{- /* note */ -}}\n"),
+        id="a_raw_tag_that_nothing_closes_hides_no_comment_after_it",
+    ),
 ]
 
 

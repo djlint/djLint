@@ -56,10 +56,12 @@ _LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
 )
 
 
-# What is in a raw block is text, so one is read whole. One left open goes on to
-# the end, so a run of them is read once.
+# What is in a raw block is text, so one is read whole. An opener that nothing
+# closes is text itself, as in an html comment: each gives up at the next of
+# its name, which keeps a run of them linear.
 _RAW_BLOCK_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b.*?(?:\{%[-+]?\s*end(?P=raw)\b|\Z)"
+    r"\{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b(?:(?!\{%[-+]?\s*(?P=raw)\b).)*?"
+    r"\{%[-+]?\s*end(?P=raw)\b"
     rf"|{TEMPLATE_TAG_WHOLE}",
     RE_FLAGS_IS,
 )
