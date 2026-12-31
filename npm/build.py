@@ -97,7 +97,7 @@ PLATFORMS: Final = {
     "linux-x64-gnu": Platform("x86_64-unknown-linux-gnu", "manylinux_2_17_x86_64"),
     "linux-x64-musl": Platform("x86_64-unknown-linux-musl", "musllinux_1_2_x86_64"),
     "win32-arm64": Platform("aarch64-pc-windows-msvc", "win_arm64"),
-    "win32-ia32": Platform("i686-pc-windows-msvc", "win32", libyaml=False),
+    "win32-ia32": Platform("i686-pc-windows-msvc", "win32", mypyc=False, libyaml=False),
     "win32-x64": Platform("x86_64-pc-windows-msvc", "win_amd64"),
 }
 # Where PyYAML without its C extension comes from: its Python is the same in
