@@ -66,9 +66,9 @@ _TAG_START_PATTERN: Final = compile_pattern(
     re.M,
 )
 _CLOSING_DELIMITERS: Final = {"{{": "}}", "{%": "%}", "{#": "#}"}
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?\s*#?|\{\{~?[#^][*>]?\s*)([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*(#?[\w.-]+)")
 _END_NAME_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*end([\w.-]*)|(?:\{%[-+]?\s*|\{\{~?)/\s*([\w.-]+)"
+    r"\{%[-+]?\s*(?:end([\w.-]*)|/([\w.-]+))|\{\{~?/\s*([\w.-]+)"
 )
 # whitespace written between a delimiter and the tag name, which every
 # template language allows and the shared patterns spell as a space
@@ -158,7 +158,10 @@ def _configured_role(config: Config, tag: str) -> tuple[str, str] | None:
         end_name = _END_NAME_PATTERN.match(canonical)
         if end_name is None:
             return "close", ""
-        return "close", end_name.group(1) or end_name.group(2) or ""
+        # `{% #card %}` ends with `{% /card %}`.
+        if component := end_name.group(2):
+            return "close", f"#{component}"
+        return "close", end_name.group(1) or end_name.group(3) or ""
     if config.template_indent_ix_pattern.match(canonical):
         open_name = _OPEN_NAME_PATTERN.match(canonical)
         return "open", open_name.group(1) if open_name else ""

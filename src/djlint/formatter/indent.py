@@ -940,7 +940,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 and not tag_unindent_line_pattern.match(item.lstrip())
                 and not (
                     template_indent_pattern.match(item.lstrip())
-                    and not template_unindent_pattern.search(item)
+                    and (
+                        not template_unindent_pattern.search(item)
+                        # The block that opens the line goes on after it.
+                        or len(item) - len(item.lstrip()) in opened_blocks
+                    )
                 )
             )
         ):

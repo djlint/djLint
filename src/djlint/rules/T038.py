@@ -35,9 +35,9 @@ _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
 )
 _HANDLEBARS_BLOCK_OPEN_PATTERN: Final = compile_pattern(r"\{\{~?[#^]")
 _HANDLEBARS_BLOCK_CLOSE_PATTERN: Final = compile_pattern(r"\{\{~?/(?!\*)")
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?\s*#?|\{\{~?[#^][*>]?\s*)([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*(#?[\w.-]+)")
 _END_NAME_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*end([\w.-]*)|(?:\{%[-+]?\s*|\{\{~?)/\s*([\w.-]+)"
+    r"\{%[-+]?\s*(?:end([\w.-]*)|/([\w.-]+))|\{\{~?/\s*([\w.-]+)"
 )
 _BLOCK_LABEL_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end)?block\s+([^\s%+-](?:[^\s%]*[^\s%+-])?)"
@@ -105,7 +105,9 @@ def run(
                 continue
             if _ignored(rule, config, html, match):
                 continue
-            name = end_name.group(1) or end_name.group(2)
+            # `{% #card %}` ends with `{% /card %}`.
+            component = end_name.group(2)
+            name = f"#{component}" if component else end_name.group(1) or end_name.group(3)
             if not name:
                 if open_tags:
                     open_tags.pop()

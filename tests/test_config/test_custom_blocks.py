@@ -171,7 +171,7 @@ test_data = [
     ),
     pytest.param(
         '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n<p>text</p>\n{% /card %}\n',
-        '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n<p>text</p>\n{% /card %}\n',
+        '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n    <p>text</p>\n{% /card %}\n',
         ({"custom_blocks": "#card", "profile": "django"}),
         id="slippers_component_on_the_line_of_another",
     ),
