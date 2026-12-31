@@ -15,6 +15,7 @@ import regex as re
 from djlint.const import (
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
+    TAG_START,
     TEMPLATE_COMMENT,
     TEMPLATE_EXPRESSION,
     TEMPLATE_EXPRESSION_REST,
@@ -504,6 +505,34 @@ _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN: Final = compile_pattern(
     RE_FLAGS_ISX,
 )
 
+# The same with template comments too, for a caller that blanks the comments. It
+# blanks the other opening tags as well, since one can have a comment in it, as
+# in `<div {# no <script> here #}>`. Each comment gives up at the next opener
+# of its kind, which keeps a run of unclosed ones linear. A quote opens a value
+# only after a "=": from a stray one, as in `<a class="b"">`, the tag would run
+# on to a ">" in a string of a later script. So would a tag begun in a string of
+# a template tag, as in `{% trans '<a href="' %}`, so a template tag is stepped
+# over, but for one with a raw text element in it, which is still looked for.
+_RAW_TEXT_ELEMENT_OR_ANY_COMMENT_PATTERN: Final = compile_pattern(
+    rf"""
+      (?P<comment>
+          <!--.*?-->
+        | (?<!\{{)\{{\#(?:(?!\#\}}|\{{\#).)*+\#\}}
+        | \{{%[-+]?\s*+comment\b(?:(?!%\}}|\{{%).)*+%\}}
+          (?:(?!\{{%[-+]?\s*+(?:end)?comment\b).)*+
+          \{{%[-+]?\s*+endcomment\b(?:(?!%\}}|\{{%).)*+%\}}
+        | {TEMPLATE_COMMENT}
+      )
+    | {_RAW_TEXT_ELEMENT}
+    | \{{(?:\{{(?:(?!<(?:script|style|textarea)\b|\}}\}}|\{{\{{).)*+\}}
+        |%(?:(?!<(?:script|style|textarea)\b|%\}}|\{{%).)*+%)\}}(*SKIP)(*FAIL)
+    | <[a-z][-.:\w]*+
+      (?:=\s*+(?:{QUOTED_ATTRIBUTE_VALUE})|{TEMPLATE_TAG_WHOLE}
+        |\{{(?:(?!{TAG_START})[^}}])*+\}}|[^<>{{}}=]++|(?!{TAG_START})[<=])*+>
+    """,
+    RE_FLAGS_ISX,
+)
+
 
 _NON_NEWLINE_PATTERN: Final = compile_pattern(r"[^\n]")
 
@@ -591,12 +620,17 @@ def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
     `{% %}` pair is javascript rather than a template tag. Each body is
     blanked to the same length, keeping offsets and line numbers, so
     positions still index the html that was passed in. `comments` blanks
-    the comments as well.
+    the comments as well, those of the template language included, and the
+    opening tags of the other elements.
     """
     disarmed, renamed = _disarm_unclosed_raw_text(html, closed_by_gt=False)
-    pattern = (
-        _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN if "<!--" in disarmed else _RAW_TEXT_ELEMENT_PATTERN
-    )
+    # Without such an element, there is none for a comment to hide.
+    if comments and _RAW_TEXT_TAG_PATTERN.search(disarmed):
+        pattern = _RAW_TEXT_ELEMENT_OR_ANY_COMMENT_PATTERN
+    elif "<!--" in disarmed:
+        pattern = _RAW_TEXT_ELEMENT_OR_COMMENT_PATTERN
+    else:
+        pattern = _RAW_TEXT_ELEMENT_PATTERN
     masked = pattern.sub(partial(_blank_raw_text, comments=comments), disarmed)
     if not renamed:
         return masked

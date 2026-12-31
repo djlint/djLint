@@ -96,6 +96,14 @@ def test_lint_text_gives_positions_as_numbers_in_document_order(tmp_path: Path) 
     ]
 
 
+def test_lint_text_reads_carriage_returns_as_line_endings(tmp_path: Path) -> None:
+    config = load_config(tmp_path)
+    for ending in ("\r", "\r\n", "\n"):
+        source = f'<p>text</p>{ending}<img src="x">{ending}'
+        findings = [x for x in lint_text(config, source) if x.code == "H013"]
+        assert [(x.line, x.column) for x in findings] == [(2, 0)]
+
+
 def test_lint_text_matches_per_file_ignores_against_the_filename(tmp_path: Path) -> None:
     (tmp_path / "djlint.toml").write_text(
         '[per-file-ignores]\n"emails/.*" = "H013"\n', encoding="utf-8"

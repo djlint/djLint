@@ -341,6 +341,107 @@ test_data = [
         ({"format_js": True}),
         id="a number a template tag ends",
     ),
+    pytest.param(
+        ("{# keep this <script> last #}\n<div>x</div>\n<script>f()</script>\n"),
+        ("{# keep this <script> last #}\n<div>x</div>\n<script>\n    f()\n</script>\n"),
+        ({"format_js": True}),
+        id="a script tag in a template comment opens nothing",
+    ),
+    pytest.param(
+        ("{# <script>f( )</script> #}\n<script>g()</script>\n"),
+        ("{# <script>f( )</script> #}\n<script>\n    g()\n</script>\n"),
+        ({"format_js": True, "profile": "django"}),
+        id="a script in a template comment left as written",
+    ),
+    pytest.param(
+        (
+            '{% comment "note" %}\nthe <script> tag\n{% endcomment %}\n'
+            "<p>x</p>\n<script>f()</script>\n"
+        ),
+        (
+            '{% comment "note" %}\nthe <script> tag\n{% endcomment %}\n'
+            "<p>x</p>\n<script>\n    f()\n</script>\n"
+        ),
+        ({"format_js": True}),
+        id="a script tag in a comment block opens nothing",
+    ),
+    pytest.param(
+        ("{{!-- a <script> --}}\n{{! a <script> }}\n{{/* a <script> */}}\n<script>f()</script>\n"),
+        (
+            "{{!-- a <script> --}}\n{{! a <script> }}\n{{/* a <script> */}}\n"
+            "<script>\n    f()\n</script>\n"
+        ),
+        ({"format_js": True}),
+        id="a script tag in a handlebars or go comment opens nothing",
+    ),
+    pytest.param(
+        ('<div {# no <script> here #} id="a">x</div>\n<script>f()</script>\n'),
+        ('<div {# no <script> here #} id="a">x</div>\n<script>\n    f()\n</script>\n'),
+        ({"format_js": True}),
+        id="a script tag in a template comment in a tag opens nothing",
+    ),
+    pytest.param(
+        ("<script-x>f( )</script-x>\n<script>f()</script>\n"),
+        ("<script-x>\n    f( )\n</script-x>\n<script>\n    f()\n</script>\n"),
+        ({"format_js": True}),
+        id="a custom element named after a script holds no javascript",
+    ),
+    pytest.param(
+        ('<b title="<script>f( )</script>">x</b>\n<script>f()</script>\n'),
+        ('<b title="<script>f( )</script>">x</b>\n<script>\n    f()\n</script>\n'),
+        ({"format_js": True}),
+        id="a script in an attribute value left as written",
+    ),
+    pytest.param(
+        ('<script>f("{#");</script>\n<script>g("#}");</script>\n'),
+        ('<script>\n    f("{#");\n</script>\n<script>\n    g("#}");\n</script>\n'),
+        ({"format_js": True, "profile": "html"}),
+        id="a template comment opener in a script opens no comment",
+    ),
+    pytest.param(
+        ('<a class="b"">x</a>\n<script>f("a>b");g("<style>")</script>\n<style>a{b:c}</style>\n'),
+        (
+            '<a class="b"">x</a>\n<script>\n    f("a>b");\n    g("<style>")\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a stray quote in a tag hides no script",
+    ),
+    pytest.param(
+        (
+            '<a class={% if a %}"b"{% endif %} title="<!--">x</a>\n<script>f( )</script>\n<!-- c -->\n'
+        ),
+        (
+            '<a class={% if a %}"b"{% endif %} title="<!--">x</a>\n'
+            "<script>\n    f()\n</script>\n<!-- c -->\n"
+        ),
+        ({"format_js": True}),
+        id="a comment opener in a tag with a stray quote hides no script",
+    ),
+    pytest.param(
+        (
+            "{% trans '<a href=\"' %}{{ u }}{% trans '\">x</a>' %}\n"
+            '<script>f("a>b");g("<style>")</script>\n<style>a{b:c}</style>\n'
+        ),
+        (
+            "{% trans '<a href=\"' %}{{ u }}{% trans '\">x</a>' %}\n"
+            '<script>\n    f("a>b");\n    g("<style>")\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a tag begun in a string of a template tag hides no script",
+    ),
+    pytest.param(
+        (
+            '<p>Type {{ to start</p>\n<script>g("<style>", {a: {}})</script>\n<style>a{b:c}</style>\n'
+        ),
+        (
+            '<p>Type {{ to start</p>\n<script>\n    g("<style>", {\n        a: {}\n    })\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a brace pair in the text hides no script",
+    ),
 ]
 
 
