@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.const import KEPT_TRANS, TAG_ATTRIBUTES
+from djlint.const import KEPT_LINE_BREAK, KEPT_TRANS, TAG_ATTRIBUTES
 from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quoted_attribute_values
 from djlint.patterns import compile_pattern
 
@@ -51,12 +51,12 @@ _HELD_TAG_START: Final = "\u29d8"
 # What stands for a quote: noncharacters, which HTML does not allow in a page.
 _HOLD_QUOTES: Final = str.maketrans("\"'", "\ufdd0\ufdd1")
 _RESTORE: Final = str.maketrans(
-    f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}", "{}<\"'t"
+    f"\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}{KEPT_LINE_BREAK}", "{}<\"'t\n"
 )
 # One of them in the template, also as an escape or a character reference,
 # would come back as what it stands for.
 _HELD_CHARACTER_PATTERN: Final = compile_pattern(
-    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}]"
+    rf"[\u29fc\u29fd{_HELD_TAG_START}\ufdd0\ufdd1{KEPT_TRANS[0]}{KEPT_LINE_BREAK}]"
     r"|(?:\\[ux]?\{?|&#x)0*29(?:d8|f[cd])|&#0*107(?:12|4[89])",
     re.IGNORECASE,
 )
@@ -102,8 +102,9 @@ _TEMPLATE_TAG_PATTERN: Final = compile_pattern(_TEMPLATE_TAG, RE_FLAGS_ISX)
 _TRANS_TAG_PATTERN: Final = compile_pattern(
     r"\{%[-+~]?\s*(?P<end>end)?(?P<name>trans)\b(?P<arguments>.*)", re.DOTALL
 )
-# Jinja trims the text itself. `trimmed=x` is a variable of that name.
-_TRIMMED_PATTERN: Final = compile_pattern(r"\btrimmed\b(?!\s*=)")
+# Jinja trims the text itself. `trimmed=x` is a variable of that name, and `a=trimmed`
+# the value of one.
+_TRIMMED_PATTERN: Final = compile_pattern(r"(?:^|,)\s*trimmed\b(?!\s*=)")
 
 _NAME_END: Final = r"(?![-.:\w])"
 _VERBATIM_ELEMENT: Final = rf"(?:pre|script|style|textarea|title){_NAME_END}"
@@ -330,7 +331,7 @@ def _hold_tag(
 
 
 def _keep_trans_blocks(html: str, trans_tags: list[re.Match[str]]) -> str:
-    """Swap the names of the trans tags that open and end a block to leave as written."""
+    """Mark the trans tags that open and end a block to leave as written."""
     parts: list[str] = []
     position = 0
     opening: re.Match[str] | None = None
@@ -339,9 +340,14 @@ def _keep_trans_blocks(html: str, trans_tags: list[re.Match[str]]) -> str:
             is_trimmed = _TRIMMED_PATTERN.search(_STRING_PATTERN.sub("", tag["arguments"]))
             opening = None if is_trimmed else tag
         elif opening is not None:
-            for start, end in (opening.span("name"), tag.span("name")):
-                parts += html[position:start], KEPT_TRANS
-                position = end
+            end_tag = tag.string[tag.start() : tag.end()].replace("trans", KEPT_TRANS, 1)
+            parts += (
+                html[position : opening.start("name")],
+                KEPT_TRANS,
+                html[opening.end("name") : tag.start()],
+                end_tag.replace("\n", KEPT_LINE_BREAK),
+            )
+            position = tag.end()
             opening = None
     return "".join((*parts, html[position:]))
 

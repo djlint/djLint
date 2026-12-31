@@ -17,6 +17,7 @@ from click import BadParameter, UsageError, echo, style
 from djlint.const import (
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
+    KEPT_LINE_BREAK,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     SKIP_TEMPLATE_TAG,
@@ -1308,8 +1309,8 @@ def _filter_block(depth: int) -> str:
 _FILTER_BLOCK: Final = _filter_block(2)
 
 # The text of a trans block is what its translation is looked up by.
-_KEPT_TRANS_OPENING: Final = rf"{{%[-+]?\s*{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
-_KEPT_TRANS_CLOSING: Final = rf"{{%[-+]?\s*end{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_OPENING: Final = rf"{{%[-+~]?\s*{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_CLOSING: Final = rf"{{%[-+~]?[\s{KEPT_LINE_BREAK}]*end{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
 _KEPT_TRANS_BLOCK: Final = rf"{_KEPT_TRANS_OPENING}.*?{_KEPT_TRANS_CLOSING}"
 
 _IGNORED_INLINE_BLOCKS_TAIL: Final = (

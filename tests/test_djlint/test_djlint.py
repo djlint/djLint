@@ -163,13 +163,14 @@ def test_stdin(runner: CliRunner) -> None:
     assert "No files to check!" in result.stderr
 
 
-def test_stdin_lints_crlf_as_a_file_would(runner: CliRunner) -> None:
+@pytest.mark.parametrize("line_ending", ["\r", "\r\n"])
+def test_stdin_lints_line_endings_as_in_a_file(runner: CliRunner, line_ending: str) -> None:
     text = "<div></div>\n\n\n\n\n<div></div>\n"
     args = ("-", "--lint", "--profile", "html")
     found = runner.invoke(djlint, args, input=text).output
-    crlf = text.replace("\n", "\r\n").encode()
     assert "H014" in found
-    assert runner.invoke(djlint, args, input=crlf).output == found
+    source = text.replace("\n", line_ending).encode()
+    assert runner.invoke(djlint, args, input=source).output == found
 
 
 def test_stdin_filename_option(runner: CliRunner) -> None:

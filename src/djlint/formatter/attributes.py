@@ -11,6 +11,7 @@ import regex as re
 from djlint.const import (
     COLLAPSIBLE_WHITESPACE,
     HTML_LOWERCASE_ATTRIBUTE_NAMES,
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
 )
 from djlint.formatter.beautifier import MAX_SETTLING_RUNS, beautify_indented
@@ -123,8 +124,11 @@ def _laid_out_list_value(lowered_name: str, value: str, join_space: str) -> str:
     """Write a style, srcset or sizes value one part per line, as spreading does.
 
     Each part is stripped and the empty ones dropped, so `a: 1;` loses its
-    trailing ";" and `a 1x,   b 2x` its padding.
+    trailing ";" and `a 1x,   b 2x` its padding. A value with a trans block
+    whose text has to stay is not laid out.
     """
+    if KEPT_TRANS in value:
+        return value
 
     def joined(parts: list[str], separator: str) -> str:
         return f"{separator}{join_space}".join(
@@ -659,6 +663,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             config.format_attribute_js_json
             and attrib_name
             and attrib_value
+            and KEPT_TRANS not in attrib_value
             and config.format_attribute_js_json_pattern.match(attrib_name)
         ):
             attrib_value = _laid_out_code_value(
@@ -670,6 +675,7 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
         if config.format_attribute_template_tags:
             if (
                 attrib_value
+                and KEPT_TRANS not in attrib_value
                 and attrib_name
                 and lowered_name in _COLLAPSIBLE_VALUE_ATTRIBUTE_NAMES
                 and attrib_name not in config.ignored_attributes

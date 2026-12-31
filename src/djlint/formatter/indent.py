@@ -827,6 +827,10 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         closed_a_template_block = False
         block_takes_level = False
 
+        # Where the text ends of a block that a tag written across lines opens, if it
+        # ends on the same line.
+        text_end = 0
+
         is_raw_first_line = opening is not None and not ignored_block and not is_block_raw
         if is_raw_first_line:
             is_block_raw = True
@@ -835,7 +839,9 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
             item = item.lstrip()
             if kind := ignored_block_tag_lines[line_index]:
                 end, depth, in_comment = kind.end(line, markup_start)
-                if end < 0:
+                if end >= 0:
+                    text_end = end
+                else:
                     # What comes after the tag is in the block, and stays as written.
                     opening = IgnoredBlockOpening(markup_start, kind, depth, in_comment)
                     ignored_block = line[markup_start:]
@@ -1205,7 +1211,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 tmp = format_ignored_block_opening(tmp, len(tmp) - len(tmp.lstrip()))
         elif not is_block_raw and not in_template_text:
             # What a line holds before the end of the block is still its text.
-            layout_start = len(tmp) - len(markup) - 1 if was_block_raw else 0
+            layout_start = 0
+            if was_block_raw:
+                layout_start = len(tmp) - len(markup) - 1
+            elif text_end:
+                layout_start = len(tmp) - (len(line) - text_end) - 1
             tmp = format_html_attributes(tmp[layout_start:], tmp[:layout_start])
 
         if was_block_raw and block_end >= 0:

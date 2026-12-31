@@ -191,6 +191,56 @@ kept = [
         id="a script",
     ),
     pytest.param(
+        "<div>\n{%~ trans %}\n   a\n     b\n{%~ endtrans %}\n</div>\n",
+        "<div>\n    {%~ trans %}\n   a\n     b\n{%~ endtrans %}\n</div>\n",
+        {"profile": "html"},
+        id="whitespace control of Twig",
+    ),
+    pytest.param(
+        "<div>\n{% trans %}a<br/>\n   b{% endtrans\n%}\n<p>c</p>\n</div>\n",
+        "<div>\n    {% trans %}a<br/>\n   b{% endtrans\n%}\n    <p>c</p>\n</div>\n",
+        {},
+        id="end tag over two lines",
+    ),
+    pytest.param(
+        "<p>{% trans n=trimmed, m=x.trimmed %}a<br/>{% endtrans %}</p>\n",
+        "<p>{% trans n=trimmed, m=x.trimmed %}a<br/>{% endtrans %}</p>\n",
+        {},
+        id="trimmed as the value of a variable",
+    ),
+    pytest.param(
+        (
+            '<p class="{% trans %}a   b\n c{% endtrans %}"'
+            ' style="{% trans %}a: b;  c: d;{% endtrans %}">x</p>\n'
+        ),
+        (
+            '<p class="{% trans %}a   b\n c{% endtrans %}"\n'
+            '   style="{% trans %}a: b;  c: d;{% endtrans %}">x</p>\n'
+        ),
+        {},
+        id="class and style",
+    ),
+    pytest.param(
+        """<p onclick="f('{% trans %}a &quot;b&quot;  c{% endtrans %}' )">x</p>\n""",
+        """<p onclick="f('{% trans %}a &quot;b&quot;  c{% endtrans %}' )">x</p>\n""",
+        {"format_attribute_js_json": True},
+        id="script in an attribute",
+    ),
+    pytest.param(
+        (
+            "<div>\n{% trans\n n=n %}<b  id=z>{{n}}</b>{% endtrans %}<b  id=z>u</b>\n"
+            "{% blocktrans\n n=n %}<b  id=z>{{n}}</b>{% endblocktrans %}\n<p>c</p>\n</div>\n"
+        ),
+        (
+            "<div>\n    {% trans\n        n=n %}<b  id=z>{{n}}</b>{% endtrans %}"
+            '<b id="z">u</b>\n'
+            "    {% blocktrans\n        n=n %}<b  id=z>{{n}}</b>{% endblocktrans %}\n"
+            "    <p>c</p>\n</div>\n"
+        ),
+        {"max_attribute_length": 3},
+        id="markup after an opening tag over several lines",
+    ),
+    pytest.param(
         "<div>\n{% trans trimmed %}\na<br/>\n{% endtrans %}\n</div>\n",
         "<div>\n    {% trans trimmed %}\n    a\n    <br />\n    {% endtrans %}\n</div>\n",
         {},

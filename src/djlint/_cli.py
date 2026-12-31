@@ -1015,9 +1015,8 @@ def process_stdin(config: Config, stdin_text: str) -> tuple[ProcessResult, str |
     if config.lint:
         from djlint.lint import linter  # noqa: PLC0415
 
-        # As reading a file does, or a rule on blank lines misses `\r\n`.
         output["lint_message"] = linter(
-            config, html.replace("\r\n", "\n"), stdin_filename, Path(stdin_filename).as_posix()
+            config, html, stdin_filename, Path(stdin_filename).as_posix()
         )
 
     return output, formatted_code
