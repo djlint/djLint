@@ -328,6 +328,7 @@ custom_blocks_test_data = [
     ),
     pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_hash_block"),
     pytest.param("{% /card-footer %}{% /card.footer %}", [], id="hash_block_of_a_longer_name"),
+    pytest.param("{% /navXitem %}", [], id="dot_in_the_name_of_a_hash_block"),
     pytest.param(
         "{% #card %}\n<p>hello</p>\n",
         [
@@ -369,7 +370,9 @@ custom_blocks_test_data = [
 
 @pytest.mark.parametrize(("source", "expected"), custom_blocks_test_data)
 def test_custom_blocks(source: str, expected: list[LintError]) -> None:
-    config = Config("dummy/source.html", profile="django", custom_blocks="component,#card")
+    config = Config(
+        "dummy/source.html", profile="django", custom_blocks="component,#card,#nav.item"
+    )
     filename = "test.html"
     output = linter(config, source, filename, filename)
 
