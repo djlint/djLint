@@ -176,6 +176,12 @@ test_data = [
         id="hash_block_on_the_line_of_another",
     ),
     pytest.param(
+        "{% #card %}\n{% #card-footer %}\n<p>text</p>\n{% /card-footer %}\n{% /card %}\n",
+        "{% #card %}\n    {% #card-footer %}\n    <p>text</p>\n    {% /card-footer %}\n{% /card %}\n",
+        ({"custom_blocks": "#card", "profile": "django"}),
+        id="hash_block_of_a_longer_name",
+    ),
+    pytest.param(
         "{% #card %}\n<p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
         "{% #card %}\n    <p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
         ({"custom_blocks": "#card", "profile": "django"}),

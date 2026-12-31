@@ -788,7 +788,8 @@ def _block_tag_names(block: str) -> tuple[str, str]:
     """The names of the opening and the end tag: `#card` ends with `/card`, `card` with `endcard`."""
     if block.startswith("#"):
         # The patterns are verbose, where a bare # starts a comment.
-        return rf"\{block}\b", rf"/{block[1:]}\b"
+        # Its name may hold a dash or a dot, and `#card-footer` is another block.
+        return rf"\{block}\b(?![-.])", rf"/{block[1:]}\b(?![-.])"
     return rf"{block}\b", rf"end{block}\b"
 
 

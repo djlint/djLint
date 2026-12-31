@@ -327,6 +327,7 @@ custom_blocks_test_data = [
         id="closed_custom_block",
     ),
     pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_hash_block"),
+    pytest.param("{% /card-footer %}{% /card.footer %}", [], id="hash_block_of_a_longer_name"),
     pytest.param(
         "{% #card %}\n<p>hello</p>\n",
         [
