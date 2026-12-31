@@ -400,7 +400,11 @@ def hold_text(html: str, config: Config | None = None) -> tuple[str, bool]:
     # Each swap is one character for one, so a body stays where it is found.
     raw_bodies: list[tuple[int, int]] | None = None if config is None else []
     trans_tags: list[re.Match[str]] | None = None
-    if config is not None and "endtrans" in html and r"|trans\b" not in config.custom_blocks:
+    if (
+        config is not None
+        and "endtrans" in html
+        and r"|trans\b" not in config.custom_blocks.lower()
+    ):
         trans_tags = []
     held = _hold_tags_in_text(
         _TEMPLATE_TAG_PATTERN.sub(partial(_hold_tag, raw_bodies, trans_tags), html)

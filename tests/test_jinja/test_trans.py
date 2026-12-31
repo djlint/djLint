@@ -273,6 +273,12 @@ kept = [
         {"custom_blocks": "trans"},
         id="custom block is laid out",
     ),
+    pytest.param(
+        "<div>\n{% trans %}\na\n{% endtrans %}\n</div>\n",
+        "<div>\n    {% trans %}\n        a\n    {% endtrans %}\n</div>\n",
+        {"custom_blocks": "TRANS"},
+        id="custom block in another case is laid out",
+    ),
 ]
 
 
