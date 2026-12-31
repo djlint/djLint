@@ -316,13 +316,15 @@ Dla szablonów z innymi rozszerzeniami nadpisz w swojej konfiguracji `files`, a 
 
 ### Domyślny przykład dla Django
 
+Z `args: [--lint]` hook formatujący także lintuje sformatowane pliki, więc jeden hook robi obie rzeczy:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars z rozszerzeniem .html zamiast .hbs
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

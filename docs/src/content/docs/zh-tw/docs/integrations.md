@@ -316,13 +316,15 @@ djLint 可以作為 [pre-commit](https://pre-commit.com) hook 使用，同時擔
 
 ### 預設的 Django 範例
 
+在格式化用的 hook 加上 `args: [--lint]`，它也會對格式化後的檔案執行 lint，一個 hook 就能完成兩件事：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### 使用 .html 副檔名而非 .hbs 的 Handlebars
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

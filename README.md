@@ -123,13 +123,19 @@ Format the files in place:
 djlint . --reformat
 ```
 
+Do both in one run, linting the files as formatted:
+
+```bash
+djlint . --reformat --lint
+```
+
 Set a `--profile` for the rules and formatting of your template language:
 
 ```bash
 djlint . --reformat --profile=django
 ```
 
-Or run it with [pre-commit](https://djlint.com/docs/integrations/#pre-commit), formatting first and then linting:
+Or run it with [pre-commit](https://djlint.com/docs/integrations/#pre-commit), formatting and linting with one hook:
 
 ```yaml
 repos:
@@ -137,7 +143,7 @@ repos:
     rev: v1.55.7 # use the latest version instead
     hooks:
       - id: djlint-reformat
-      - id: djlint
+        args: [--lint]
 ```
 
 ## 🧩 Integrations

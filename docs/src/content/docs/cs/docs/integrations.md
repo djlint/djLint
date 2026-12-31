@@ -316,13 +316,15 @@ Pro šablony s jinými příponami přepište ve své konfiguraci `files`, a p
 
 ### Výchozí příklad pro Django
 
+Formátovací hook s `args: [--lint]` naformátované soubory i lintuje, takže na obojí stačí jeden hook:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars s příponou .html místo .hbs
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

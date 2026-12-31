@@ -316,13 +316,15 @@ djLint は [pre-commit](https://pre-commit.com) フックとして、リンタ�
 
 ### デフォルトの Django の例
 
+フォーマット用のフックに `args: [--lint]` を付けると、フォーマットしたファイルのリントも行うので、フック 1 つで両方できます：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### .hbs ではなく .html 拡張子を使う Handlebars
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

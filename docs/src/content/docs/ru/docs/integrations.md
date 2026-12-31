@@ -316,13 +316,15 @@ djLint можно использовать как хук [pre-commit](https://pr
 
 ### Стандартный пример для Django
 
+С `args: [--lint]` хук для форматирования ещё и проверяет отформатированные файлы, так что хватает одного хука:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars с расширением .html вместо .hbs
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

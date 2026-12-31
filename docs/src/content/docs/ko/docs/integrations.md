@@ -316,13 +316,15 @@ djLint는 [pre-commit](https://pre-commit.com) 훅으로 린터와 포맷터 모
 
 ### 기본 Django 예시
 
+포맷용 훅에 `args: [--lint]`를 넣으면 포맷한 파일을 린트까지 하므로, 훅 하나로 둘 다 할 수 있습니다.
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### .hbs 대신 .html 확장자를 쓰는 Handlebars
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

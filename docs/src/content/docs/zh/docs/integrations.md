@@ -316,13 +316,15 @@ djLint 可以用作 [pre-commit](https://pre-commit.com) 钩子，既能做代�
 
 ### 默认 Django 示例
 
+给格式化钩子加上 `args: [--lint]`，它还会检查格式化后的文件，这样一个钩子就能完成两项工作：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### 使用 .html 而非 .hbs 扩展名的 Handlebars
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

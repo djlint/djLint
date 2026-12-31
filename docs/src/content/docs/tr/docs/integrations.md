@@ -316,13 +316,15 @@ Başka uzantılı şablonlar için yapılandırmanızda `files` değerini, kanca
 
 ### Varsayılan Django örneği
 
+`args: [--lint]` ile biçimlendirme kancası, biçimlendirdiği dosyaları da denetler; böylece ikisi için tek kanca yeter:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### .hbs yerine .html uzantılı Handlebars
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

@@ -316,13 +316,15 @@ Für Templates mit anderen Dateiendungen überschreiben Sie `files` in Ihrer Kon
 
 ### Standardbeispiel für Django
 
+Mit `args: [--lint]` lintet der Hook zum Formatieren die formatierten Dateien auch, sodass ein Hook für beides genügt:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars mit der Endung .html statt .hbs
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

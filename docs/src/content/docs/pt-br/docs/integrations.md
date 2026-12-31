@@ -316,13 +316,15 @@ Para templates com outras extensões, sobrescreva `files` na sua configuração,
 
 ### Exemplo padrão para Django
 
+Com `args: [--lint]`, o hook que formata também faz o lint dos arquivos formatados, então um só hook faz as duas coisas:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars com extensão .html em vez de .hbs
@@ -333,9 +335,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```
