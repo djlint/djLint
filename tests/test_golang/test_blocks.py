@@ -156,3 +156,13 @@ def test_text_that_looks_like_a_comment_stays_in_a_raw_block(profile: str, block
 
     printer(source, source, output)
     assert source == output
+
+
+def test_a_raw_block_goes_on_to_its_first_closing_tag() -> None:
+    source = (
+        '<div title="{% raw %}{{-\n/* note */ -}}<!--\n{% raw %}\n-->{% endraw %}">\n    </div>\n'
+    )
+    output = formatter(config_builder({"profile": "jinja"}), source)
+
+    printer(source, source, output)
+    assert source == output
