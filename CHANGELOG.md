@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- `format_js` and `format_css` no longer read a `<script>` or `<style>` written in a template comment, such as `{# keep this <script> last #}`, as the start of a block. Before, everything from it to the next closing tag was formatted as JavaScript or CSS, which broke the comment and the markup after it. A commented-out `{# <script>f()</script> #}` was spread over lines, where Django no longer reads it as a comment, so the script ran. A custom element such as `<script-x>` is no longer read as the start of a script either.
 - The linter counts a lone `\r` as a line ending on stdin and in `djlint.api.lint_text`, as it does in a file. Before, a text with only such line endings was one long line: every finding was on line 1, and `H014` missed its extra blank lines.
 
 ## [1.55.6] - 2026-12-30
