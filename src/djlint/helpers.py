@@ -801,6 +801,25 @@ def ignored_block_spans(config: Config, html: str) -> list[tuple[int, int]]:
     return spans
 
 
+def unbreakable_spans(config: Config, html: str) -> list[tuple[int, int]]:
+    """Where the ignored blocks and the insides of the template tags start and end.
+
+    Those that overlap are one. A template tag's own delimiters are left out:
+    they tell whether what the tag stands against is rendered.
+    """
+    template_tags = _inside_template_block(html, template_blocks=config.template_blocks_pattern)
+    spans: list[tuple[int, int]] = []
+    for start, end in sorted((
+        *ignored_block_spans(config, html),
+        *((start + 2, end - 2) for start, end in template_tags),
+    )):
+        if spans and start < spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], end))
+        else:
+            spans.append((start, end))
+    return spans
+
+
 def inside_ignored_block_span(config: Config, html: str, start: int, end: int) -> bool:
     """Whether a span of the html lies inside an ignored block."""
     starts, reach = _ignored_block_reach(
