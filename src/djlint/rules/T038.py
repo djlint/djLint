@@ -35,8 +35,10 @@ _TEMPLATE_TAG_PATTERN: Final = compile_pattern(
 )
 _HANDLEBARS_BLOCK_OPEN_PATTERN: Final = compile_pattern(r"\{\{~?[#^]")
 _HANDLEBARS_BLOCK_CLOSE_PATTERN: Final = compile_pattern(r"\{\{~?/(?!\*)")
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*(#?[\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*(?:end([\w.-]*)|/([\w.-]+))|\{\{~?/\s*([\w.-]+)"
+)
 _BLOCK_LABEL_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*(?:end)?block\s+([^\s%+-](?:[^\s%]*[^\s%+-])?)"
 )
@@ -103,7 +105,9 @@ def run(
                 continue
             if _ignored(rule, config, html, match):
                 continue
-            name = end_name.group(1) or end_name.group(2)
+            # `{% #card %}` ends with `{% /card %}`.
+            hash_name = end_name.group(2)
+            name = f"#{hash_name}" if hash_name else end_name.group(1) or end_name.group(3)
             if not name:
                 if open_tags:
                     open_tags.pop()
@@ -117,6 +121,8 @@ def run(
                         _error(rule, open_match, line_ends, rule["message"])
                         for _, open_match in never_closed
                     )
+                    # Reported once, an end tag of theirs that follows is no orphan.
+                    opened_names.update(never_closed_name for never_closed_name, _ in never_closed)
                     open_match = open_tags[index][1]
                     del open_tags[index:]
                     if name == "block":
@@ -138,7 +144,6 @@ def run(
             if open_name is None or _ignored(rule, config, html, match):
                 continue
             open_tags.append((open_name.group(1), match))
-            opened_names.add(open_name.group(1))
 
         else:
             open_name = _OPEN_NAME_PATTERN.match(tag)

@@ -141,6 +141,52 @@ test_data = [
         ({"custom_blocks": "component, ,slot,"}),
         id="blank_entries_are_dropped",
     ),
+    pytest.param(
+        (
+            "<div>\n"
+            '{% #Card title="x" %}\n'
+            "{% Button %}\n"
+            '{% #Button type="a" %}Go{% /Button %}\n'
+            "{%- #Button -%}\n"
+            "<p>text</p>\n"
+            "{%- /Button -%}\n"
+            "{% /Card %}\n"
+            "<p>after</p>\n"
+            "</div>\n"
+        ),
+        (
+            "<div>\n"
+            '    {% #Card title="x" %}\n'
+            "        {% Button %}\n"
+            '        {% #Button type="a" %}Go{% /Button %}\n'
+            "        {%- #Button -%}\n"
+            "            <p>text</p>\n"
+            "        {%- /Button -%}\n"
+            "    {% /Card %}\n"
+            "    <p>after</p>\n"
+            "</div>\n"
+        ),
+        ({"custom_blocks": "#Card,#Button", "profile": "django"}),
+        id="hash_blocks",
+    ),
+    pytest.param(
+        '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n<p>text</p>\n{% /card %}\n',
+        '{% #card %}<a class="{% #card %}y{% /card %}">c</a>\n    <p>text</p>\n{% /card %}\n',
+        ({"custom_blocks": "#card", "profile": "django"}),
+        id="hash_block_on_the_line_of_another",
+    ),
+    pytest.param(
+        "{% #card %}\n{% #card-footer %}\n<p>text</p>\n{% /card-footer %}\n{% /card %}\n",
+        "{% #card %}\n    {% #card-footer %}\n    <p>text</p>\n    {% /card-footer %}\n{% /card %}\n",
+        ({"custom_blocks": "#card", "profile": "django"}),
+        id="hash_block_of_a_longer_name",
+    ),
+    pytest.param(
+        "{% #card %}\n<p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
+        "{% #card %}\n    <p>text</p>\n{% /card %}\n{% /nav %}\n<p>after</p>\n",
+        ({"custom_blocks": "#card", "profile": "django"}),
+        id="hash_block_not_in_the_option",
+    ),
 ]
 
 
