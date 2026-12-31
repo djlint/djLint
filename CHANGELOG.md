@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `format_js` and `format_css` no longer read a `<script>` or `<style>` written in a template comment, such as `{# keep this <script> last #}`, as the start of a block. Before, everything from it to the next closing tag was formatted as JavaScript or CSS, which broke the comment and the markup after it. A commented-out `{# <script>f()</script> #}` was spread over lines, where Django no longer reads it as a comment, so the script ran. A custom element such as `<script-x>` is no longer read as the start of a script either.
+
 ## [1.55.6] - 2026-12-30
 
 ### Bug fixes
