@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-Když djLint něco najde, job selže. S `--check` selže i kvůli souborům, které je potřeba zformátovat. Aby job nezačal selhávat kvůli nové verzi, uveďte konkrétní verzi, například `pipx run djlint==1.55.6`. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint` místo `pipx run djlint`.
+Job selže, když djLint najde problém nebo když je potřeba nějaký soubor zformátovat. Pokud djLintem neformátujete, `--check` vynechte. Aby job nezačal selhávat kvůli nové verzi, uveďte konkrétní verzi, například `pipx run djlint==1.55.6`. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint` místo `pipx run djlint`.
 
 Pomocí `--no-github-output` získáte místo toho běžný výstup do konzole, pomocí `--github-output` vynutíte anotace i mimo Actions.
 

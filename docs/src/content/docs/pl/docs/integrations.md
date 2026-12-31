@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-Zadanie kończy się błędem, gdy djLint coś znajdzie. Dodaj `--check`, aby kończyło się błędem także przy plikach wymagających formatowania. Aby nowe wydanie nie powodowało błędów, przypnij wersję, na przykład `pipx run djlint==1.55.6`. Runnery GitHuba mają już pipx, więc nie trzeba dodawać osobnej akcji. W zadaniu, które ma [uv](https://docs.astral.sh/uv/), szybciej uruchomi się `uvx djlint` zamiast `pipx run djlint`.
+Zadanie kończy się błędem, gdy djLint znajdzie problem lub jakiś plik wymaga formatowania. Pomiń `--check`, jeśli nie formatujesz za pomocą djLint. Aby nowe wydanie nie powodowało błędów, przypnij wersję, na przykład `pipx run djlint==1.55.6`. Runnery GitHuba mają już pipx, więc nie trzeba dodawać osobnej akcji. W zadaniu, które ma [uv](https://docs.astral.sh/uv/), szybciej uruchomi się `uvx djlint` zamiast `pipx run djlint`.
 
 Użyj `--no-github-output`, aby zamiast tego otrzymać zwykłe wyjście konsoli, lub `--github-output`, aby wymusić adnotacje poza Actions.
 

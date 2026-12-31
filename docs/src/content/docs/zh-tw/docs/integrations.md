@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-djLint 發現問題時，該工作會失敗。加上 `--check`，有檔案需要格式化時也會失敗。若不想因新版本導致工作失敗，請固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 取代 `pipx run djlint` 啟動更快。
+djLint 發現問題或有檔案需要格式化時，該工作會失敗。如果你不用 djLint 格式化，請拿掉 `--check`。若不想因新版本導致工作失敗，請固定版本，例如 `pipx run djlint==1.55.6`。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint` 取代 `pipx run djlint` 啟動更快。
 
 使用 `--no-github-output` 可改為取得一般的主控台輸出，或使用 `--github-output` 在 Actions 以外的環境強制輸出註記。
 

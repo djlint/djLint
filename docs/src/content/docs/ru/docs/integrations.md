@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-Если djLint что-то найдёт, задание завершится с ошибкой. С `--check` оно завершится с ошибкой и из-за файлов, которые нужно отформатировать. Чтобы новая версия не сломала задание, закрепите текущую, например `pipx run djlint==1.55.6`. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint` вместо `pipx run djlint`.
+Задание завершится с ошибкой, если djLint найдёт проблему или файл нужно отформатировать. Уберите `--check`, если не форматируете с помощью djLint. Чтобы новая версия не сломала задание, закрепите текущую, например `pipx run djlint==1.55.6`. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint` вместо `pipx run djlint`.
 
 Чтобы вместо этого получить обычный консольный вывод, используйте `--no-github-output`, а чтобы принудительно выводить аннотации вне Actions — `--github-output`.
 

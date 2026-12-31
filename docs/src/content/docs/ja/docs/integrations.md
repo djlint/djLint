@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-djLint が何かを検出すると、ジョブは失敗します。`--check` を加えると、整形が必要なファイルがある場合にも失敗します。新しいリリースでジョブが失敗しないようにするには、`pipx run djlint==1.55.6` のようにバージョンを固定します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint` の代わりに `uvx djlint` を使うと起動が速くなります。
+djLint が問題を検出するか、整形が必要なファイルがあると、ジョブは失敗します。djLint で整形していない場合は `--check` を外してください。新しいリリースでジョブが失敗しないようにするには、`pipx run djlint==1.55.6` のようにバージョンを固定します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint` の代わりに `uvx djlint` を使うと起動が速くなります。
 
 通常のコンソール出力にするには `--no-github-output` を、Actions の外でもアノテーションを強制するには `--github-output` を使います。
 

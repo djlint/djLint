@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-Le job échoue quand djLint trouve quelque chose. Ajoutez `--check` pour qu'il échoue aussi sur les fichiers à formater. Pour qu'une nouvelle version ne le fasse pas échouer, fixez la version, par exemple `pipx run djlint==1.55.6`. Les runners de GitHub ont déjà pipx, il n'y a donc pas d'action séparée à ajouter. Dans un job qui a [uv](https://docs.astral.sh/uv/), `uvx djlint` à la place de `pipx run djlint` démarre plus vite.
+Le job échoue quand djLint trouve un problème ou qu'un fichier doit être formaté. Retirez `--check` si vous ne formatez pas avec djLint. Pour qu'une nouvelle version ne le fasse pas échouer, fixez la version, par exemple `pipx run djlint==1.55.6`. Les runners de GitHub ont déjà pipx, il n'y a donc pas d'action séparée à ajouter. Dans un job qui a [uv](https://docs.astral.sh/uv/), `uvx djlint` à la place de `pipx run djlint` démarre plus vite.
 
 Utilisez `--no-github-output` pour obtenir à la place la sortie console classique, ou `--github-output` pour forcer les annotations en dehors d'Actions.
 

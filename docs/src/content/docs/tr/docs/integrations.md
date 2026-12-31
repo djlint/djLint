@@ -272,10 +272,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run djlint . --lint --profile django
+      - run: pipx run djlint . --check --lint --profile django
 ```
 
-djLint bir şey bulduğunda iş başarısız olur. Biçimlendirilmesi gereken dosyalarda da başarısız olması için `--check` ekleyin. Yeni bir sürümün işi başarısız kılmaması için sürümü sabitleyin, örneğin `pipx run djlint==1.55.6`. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint` yerine `uvx djlint` daha hızlı başlar.
+djLint bir sorun bulduğunda ya da bir dosyanın biçimlendirilmesi gerektiğinde iş başarısız olur. djLint ile biçimlendirmiyorsanız `--check` seçeneğini çıkarın. Yeni bir sürümün işi başarısız kılmaması için sürümü sabitleyin, örneğin `pipx run djlint==1.55.6`. GitHub'ın çalıştırıcılarında pipx zaten vardır, bu yüzden ayrı bir action eklemeniz gerekmez. [uv](https://docs.astral.sh/uv/) bulunan bir işte `pipx run djlint` yerine `uvx djlint` daha hızlı başlar.
 
 Bunun yerine düz konsol çıktısını almak için `--no-github-output`, Actions dışında ek açıklamaları zorlamak için `--github-output` kullanın.
 
