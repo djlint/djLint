@@ -1226,7 +1226,7 @@ Faça:
 
 `aria-hidden="true"` tira um elemento da árvore de acessibilidade, mas o deixa na ordem de tabulação, então quem usa o teclado ainda chega até ele e não ouve nada ser anunciado. Esconder um ícone decorativo é o uso comum do atributo e não é relatado; só é relatado um elemento que recebe foco por si só.
 
-Um elemento é considerado focalizável quando é um `button`, `select`, `textarea`, `iframe` ou `summary`, um `a` ou `area` com `href`, um `input` que não seja hidden, um `audio` ou `video` com `controls`, ou qualquer elemento com `contenteditable` (vazio, `true` ou `plaintext-only`) ou com um `tabindex` de `0` ou mais. Um controle `disabled`, ou com `tabindex="-1"`, já está fora da ordem de tabulação e é ignorado. Um elemento com `hidden` (exceto `hidden="until-found"`) ou `inert` também não pode receber foco, e um `input` cujo tipo é escrito por uma tag de template pode estar oculto, então nenhum dos dois é relatado.
+Um elemento é considerado focalizável quando é um `button`, `select`, `textarea`, `iframe` ou `summary`, um `a` ou `area` com `href`, um `input` que não seja hidden, um `audio` ou `video` com `controls`, ou qualquer elemento com `contenteditable` (vazio, `true` ou `plaintext-only`) ou com um `tabindex` de `0` ou mais. Um controle `disabled`, ou com `tabindex="-1"`, já está fora da ordem de tabulação e é ignorado. Um elemento com `hidden` (exceto `hidden="until-found"`) ou `inert` também não pode receber foco, e um `input` cujo tipo é escrito por uma tag de template pode estar oculto, então nenhum dos dois é relatado. O mesmo vale para qualquer elemento cujo foco é decidido por uma tag de template, como `{{ attrs }}`, `{% if a %}disabled{% endif %}` ou um `tabindex` escrito por uma tag.
 
 Não faça:
 

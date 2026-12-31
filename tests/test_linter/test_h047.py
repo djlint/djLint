@@ -114,6 +114,159 @@ test_data = [
         id="the first of two tabindexes counts",
     ),
     pytest.param(
+        '<button aria-hidden="true" tabindex="{% if a %}0{% else %}-1{% endif %}">x</button>',
+        False,
+        id="a tabindex a template tag writes could be negative",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}disabled{% endif %}>x</button>',
+        False,
+        id="an attribute in a condition may be there",
+    ),
+    pytest.param(
+        '<input aria-hidden="true" {% if a %}type="{% if b %}hidden{% else %}text{% endif %}"{% endif %}>',
+        False,
+        id="and so may a type in one",
+    ),
+    pytest.param(
+        '<button {% if a %}class="b"{% else %}class="c"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition that writes only a class changes nothing",
+    ),
+    pytest.param(
+        '<button {% if a %}type="submit"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="and neither does the type of a button",
+    ),
+    pytest.param(
+        '<button class{% if a %}="b"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or a condition around the value of a class",
+    ),
+    pytest.param(
+        '<button tabindex{% if a %}="-1"{% endif %} aria-hidden="true">x</button>',
+        False,
+        id="around the value of a tabindex it does",
+    ),
+    pytest.param(
+        '<button {%\n  if a %}class="b"{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition whose name is on the next line",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% comment %}disabled{% endcomment %}>x</button>',
+        True,
+        id="an attribute in a comment block is not there",
+    ),
+    pytest.param(
+        '<input type="hid{% comment %}note{% endcomment %}den" aria-hidden="true">',
+        False,
+        id="nor does the block leave a space",
+    ),
+    pytest.param(
+        '<button {# {% comment %} #} disabled {# {% endcomment %} #} aria-hidden="true">x</button>',
+        False,
+        id="a comment block in template comments is none",
+    ),
+    pytest.param(
+        '<button class=a{% if b %}c {% endif %} aria-hidden="true">x</button>',
+        True,
+        id="a condition that starts in a class without quotes",
+    ),
+    pytest.param(
+        '<button {% if a %}class=b{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or ends in it",
+    ),
+    pytest.param(
+        '<button {% if a %}data-b{% endif %} aria-hidden="true">x</button>',
+        True,
+        id="or ends in a name",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}class=b{% else %}disabled{% endif %}>x</button>',
+        False,
+        id="an attribute after a class without quotes in another branch",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}data-b{% else %}disabled{% endif %}>x</button>',
+        False,
+        id="or after a name in one",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% if a %}class={% else %}{% endif %}disabled>x</button>',
+        False,
+        id="or after the condition ends",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0{# note #}">x</button>',
+        True,
+        id="a comment in a value writes nothing",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex{% if a %} class="b"{% else %}c{% endif %} tabindex="-1">x</button>',
+        False,
+        id="a name that a condition may go on with",
+    ),
+    pytest.param(
+        '<input type="hid {#- note -#}den" aria-hidden="true">',
+        False,
+        id="a comment that takes the space before it",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0{{!-- note --}}">x</button>',
+        True,
+        id="the dashes of a Handlebars comment take none",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0{{! note -}}">x</button>',
+        True,
+        id="nor does a dash at its end",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="- {{/* note */ -}} 1">x</button>',
+        False,
+        id="but that of a Go comment does",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {% block attrs %}{% endblock %}>x</button>',
+        False,
+        id="a block another template may fill with any attribute",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {%- block attrs %}class="b"{% endblock %}>x</button>',
+        False,
+        id="also when it has a class by default",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex="0" {% if a %}tabindex="-1"{% endif %}>x</button>',
+        True,
+        id="a second tabindex counts for nothing in a condition either",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" {{ attrs }}>x</button>',
+        False,
+        id="a template tag may write any attribute",
+    ),
+    pytest.param(
+        '<button {# note #} aria-hidden="true">x</button>', True, id="but a comment writes none"
+    ),
+    pytest.param(
+        '<button aria-hidden="true" data-{{ key }}="x">x</button>',
+        True,
+        id="and neither does a name that starts otherwise",
+    ),
+    pytest.param(
+        '<button aria-{{ key }}="true" aria-hidden="true">x</button>',
+        False,
+        id="a name a template tag ends could be one the rule reads",
+    ),
+    pytest.param(
+        """<a title="{# " href #}" aria-hidden="true">x</a>""",
+        False,
+        id="a name in a comment in a value is not an attribute",
+    ),
+    pytest.param(
         ('<div contenteditable="inherit" aria-hidden="true">x</div>'),
         (False),
         id="contenteditable with another value does not make it editable",

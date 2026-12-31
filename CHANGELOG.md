@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- `H047` stays quiet when a template tag decides whether the element takes focus. Before, `<button aria-hidden="true" {% if hidden %}tabindex="-1"{% endif %}>` was reported, and so was a button with `{{ attrs }}` or with a `tabindex` that a template tag writes. An attribute in a condition that has nothing to do with focus, such as a class, still changes nothing.
 - `custom_blocks` and `ignore_blocks` take a name with a `#`, for blocks written as `{% #card %}...{% /card %}`: with `custom_blocks = ["#card"]`, what is in the block is indented, and `T038` reports a `{% #card %}` that is never closed. Before, djLint crashed on a name with a `#`: `error: missing ) at position 781`.
 - The lines in a block are indented too when its opening tag is followed on its line by a whole block. Before, in `{% if a %}{% if b %}x{% endif %}` with `<p>text</p>` and `{% endif %}` on the next lines, the `<p>` was not indented.
 - `T038` reports an end tag that is one too many, as the second `{% endif %}` in `{% if a %}x{% endif %}{% endif %}`. Before, it stayed quiet if a block of that name had been opened anywhere before.
