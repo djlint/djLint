@@ -257,17 +257,32 @@ djLint 會從下列來源中，取第一個有指定 `profile` 的來源：
 
 在 GitHub Actions 工作流程中，djLint 會將每個檢查結果回報為註記（annotation），讓它直接顯示在 pull request 的 diff 中。不需要任何設定：djLint 會偵測到工作流程並自動切換輸出方式。
 
+將以下內容儲存為 `.github/workflows/djlint.yml`，並換成你自己的分支和[profile](/zh-tw/docs/configuration/#profile)：
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+djLint 發現問題時，該工作會失敗。加上 `--check`，有檔案需要格式化時也會失敗。GitHub 的執行器已內建 pipx，因此不需要另外加入 action。如果工作中有 [uv](https://docs.astral.sh/uv/)，用 `uvx djlint@{{ djlint_version }}` 取代 `pipx run djlint=={{ djlint_version }}` 啟動更快。
 
 使用 `--no-github-output` 可改為取得一般的主控台輸出，或使用 `--github-output` 在 Actions 以外的環境強制輸出註記。
 
 註記只屬於單一個 pull request。若要將檢查結果保留在儲存庫的 Security 分頁中，並保有跨多次執行的歷史記錄，請將結果寫成 SARIF 並上傳該檔案：
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

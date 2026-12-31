@@ -257,17 +257,32 @@ djLint は、次のうち `profile` を持つ最初のものから `profile` を
 
 GitHub Actions のワークフローでは、djLint は各検出結果をアノテーションとして報告するため、プルリクエストの差分上にインラインで表示されます。設定は必要ありません。djLint はワークフローを検出して、自動的に出力を切り替えます。
 
+次の内容を `.github/workflows/djlint.yml` として保存し、ブランチと[プロファイル](/ja/docs/configuration/#profile)を自分のものに変えてください。
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+djLint が何かを検出すると、ジョブは失敗します。`--check` を加えると、整形が必要なファイルがある場合にも失敗します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint=={{ djlint_version }}` の代わりに `uvx djlint@{{ djlint_version }}` を使うと起動が速くなります。
 
 通常のコンソール出力にするには `--no-github-output` を、Actions の外でもアノテーションを強制するには `--github-output` を使います。
 
 アノテーションは 1 つのプルリクエストにしか属しません。実行をまたいだ履歴とともに検出結果をリポジトリの Security タブに残すには、SARIF として書き出してファイルをアップロードします：
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

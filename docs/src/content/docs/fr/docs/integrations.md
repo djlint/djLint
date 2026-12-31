@@ -257,17 +257,32 @@ Si aucune n'en définit, il s'exécute sans profil, comme en ligne de commande. 
 
 Dans un workflow GitHub Actions, djLint remonte chaque signalement sous forme d'annotation, qui apparaît donc directement dans le diff d'une pull request. Aucune configuration n'est nécessaire : djLint détecte le workflow et change de format de sortie automatiquement.
 
+Enregistrez ceci dans `.github/workflows/djlint.yml`, avec votre branche et votre [profil](/fr/docs/configuration/#profile) :
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+Le job échoue quand djLint trouve quelque chose. Ajoutez `--check` pour qu'il échoue aussi sur les fichiers à formater. Les runners de GitHub ont déjà pipx, il n'y a donc pas d'action séparée à ajouter. Dans un job qui a [uv](https://docs.astral.sh/uv/), `uvx djlint@{{ djlint_version }}` à la place de `pipx run djlint=={{ djlint_version }}` démarre plus vite.
 
 Utilisez `--no-github-output` pour obtenir à la place la sortie console classique, ou `--github-output` pour forcer les annotations en dehors d'Actions.
 
 Les annotations sont liées à une seule pull request. Pour conserver les signalements dans l'onglet Security du dépôt, avec leur historique d'une exécution à l'autre, écrivez-les au format SARIF et envoyez le fichier :
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

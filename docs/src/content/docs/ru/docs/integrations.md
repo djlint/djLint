@@ -257,17 +257,32 @@ djLint берёт `profile` из первого источника, где он 
 
 В рабочем процессе GitHub Actions djLint выводит каждое замечание как аннотацию, поэтому оно отображается прямо среди изменений пул-реквеста. Настраивать ничего не нужно: djLint сам распознаёт рабочий процесс и переключает формат вывода.
 
+Сохраните это в `.github/workflows/djlint.yml`, указав свою ветку и [профиль](/ru/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+Если djLint что-то найдёт, задание завершится с ошибкой. С `--check` оно завершится с ошибкой и из-за файлов, которые нужно отформатировать. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint@{{ djlint_version }}` вместо `pipx run djlint=={{ djlint_version }}`.
 
 Чтобы вместо этого получить обычный консольный вывод, используйте `--no-github-output`, а чтобы принудительно выводить аннотации вне Actions — `--github-output`.
 
 Аннотации относятся к одному пул-реквесту. Чтобы хранить замечания на вкладке Security репозитория, с историей по всем запускам, запишите их в формате SARIF и загрузите файл:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

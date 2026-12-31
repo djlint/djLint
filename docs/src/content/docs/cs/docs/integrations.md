@@ -257,17 +257,32 @@ Pokud žádná z nich profil nemá, spustí se bez profilu, stejně jako na př
 
 Ve workflow GitHub Actions hlásí djLint každý nález jako anotaci, takže se zobrazí přímo v diffu pull requestu. Není potřeba nic konfigurovat: djLint workflow rozpozná a výstup přepne automaticky.
 
+Uložte tohle jako `.github/workflows/djlint.yml` se svou větví a [profilem](/cs/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+Když djLint něco najde, job selže. S `--check` selže i kvůli souborům, které je potřeba zformátovat. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint@{{ djlint_version }}` místo `pipx run djlint=={{ djlint_version }}`.
 
 Pomocí `--no-github-output` získáte místo toho běžný výstup do konzole, pomocí `--github-output` vynutíte anotace i mimo Actions.
 
 Anotace patří k jednomu pull requestu. Chcete-li mít nálezy na kartě Security repozitáře, s historií napříč spuštěními, zapište je jako SARIF a soubor nahrajte:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:

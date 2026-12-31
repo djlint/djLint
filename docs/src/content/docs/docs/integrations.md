@@ -257,17 +257,32 @@ With none of them, it runs with no profile, as on the command line. A `profile` 
 
 In a GitHub Actions workflow djLint reports each finding as an annotation, so it shows up inline on the diff of a pull request. No configuration is needed: djLint detects the workflow and switches output automatically.
 
+Save this as `.github/workflows/djlint.yml`, with your own branch and [profile](/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint=={{ djlint_version }} . --lint --profile django
 ```
+
+The job fails when djLint finds something. Add `--check` to also fail on files that need formatting. GitHub's runners already have pipx, so there's no separate action to add. In a job that has [uv](https://docs.astral.sh/uv/), `uvx djlint@{{ djlint_version }}` in place of `pipx run djlint=={{ djlint_version }}` starts faster.
 
 Use `--no-github-output` to get the plain console output instead, or `--github-output` to force annotations outside of Actions.
 
 Annotations belong to one pull request. To keep findings in the repository's Security tab, with history across runs, write them as SARIF and upload the file:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint=={{ djlint_version }} . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
