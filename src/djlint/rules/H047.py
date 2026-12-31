@@ -50,14 +50,12 @@ _JUDGED_ON: Final = MappingProxyType({
     "href": _FOCUSABLE_WITH_HREF,
     "type": frozenset(("input",)),
 })
-_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
-    rf"(?P<comment>{TEMPLATE_COMMENT}|\{{\#(?:(?!\#\}}).)*+\#\}})|{TEMPLATE_TAG_WHOLE}|\{{", re.S
-)
-# A comment block gives up at the next opening tag, so a run of unclosed ones is
-# read once. Any other tag is read whole, so what looks like one in it is none.
-_COMMENT_BLOCK_PATTERN: Final = compile_pattern(
+_TEMPLATE_TAG_PATTERN: Final = compile_pattern(rf"{TEMPLATE_TAG_WHOLE}|\{{", re.S)
+# A comment gives up at the next opening tag, so a run of unclosed ones is read
+# once. Any other tag is read whole, so what looks like a comment in it is none.
+_COMMENT_PATTERN: Final = compile_pattern(
     r"\{%[-+]?\s*comment\b(?:(?!\{%[-+]?\s*comment\b).)*?\{%[-+]?\s*endcomment\s*[-+]?%\}"
-    rf"|(?P<other>{TEMPLATE_TAG_WHOLE})",
+    rf"|{TEMPLATE_COMMENT}|(?<!\{{)\{{\#(?:(?!\#\}}|\{{\#).)*+\#\}}|(?P<other>{TEMPLATE_TAG_WHOLE})",
     re.S,
 )
 _INTEGER_PATTERN: Final = compile_pattern(r"[+-]?[0-9]+")
@@ -86,8 +84,6 @@ def _open_blocks(config: Config, text: str, blocks: int) -> int | None:
     if "{" not in text:
         return blocks
     for tag in _TEMPLATE_TAG_PATTERN.finditer(text):
-        if tag["comment"]:
-            continue
         change = _block_change(config, tag.group())
         if change is None:
             return None
@@ -109,7 +105,7 @@ def _open_blocks_after_attribute(config: Config, text: str, blocks: int) -> int 
         if opened < 0 and tag.start() != end:
             return None
         end = tag.end()
-        change = None if tag["comment"] else _block_change(config, tag.group())
+        change = _block_change(config, tag.group())
         if change is None:
             continue
         if change == 0 and opened <= 0 and blocks:
@@ -129,8 +125,8 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
     """
     element = token.name.lower()
     judged = _JUDGED.union(name for name, elements in _JUDGED_ON.items() if element in elements)
-    # What is in a comment block is no attribute.
-    area = _COMMENT_BLOCK_PATTERN.sub(
+    # A comment writes nothing, so what it splits is one.
+    area = _COMMENT_PATTERN.sub(
         lambda match: match["other"] or "", html[token.name_end : token.attributes_end]
     )
     found: dict[str, str] = {}
@@ -157,9 +153,10 @@ def _attributes(config: Config, html: str, token: TagToken) -> dict[str, str] | 
                 return None
             continue
         name = attribute.name.lower()
-        # A name such as `data-{{ key }}` can only be one that starts the same.
+        # A name such as `data-{{ key }}` can only be one that starts the same, and
+        # so can `data{% if a %} class="b"{% else %}-c{% endif %}`.
         written, template, _ = name.partition("{")
-        if template:
+        if template or (attribute.value_start is None and area.startswith("{", attribute.end)):
             if any(other.startswith(written.removesuffix("$")) for other in judged):
                 return None
             continue

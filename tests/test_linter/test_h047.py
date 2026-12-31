@@ -199,6 +199,16 @@ test_data = [
         id="or after the condition ends",
     ),
     pytest.param(
+        '<button aria-hidden="true" tabindex="0{# note #}">x</button>',
+        True,
+        id="a comment in a value writes nothing",
+    ),
+    pytest.param(
+        '<button aria-hidden="true" tabindex{% if a %} class="b"{% else %}c{% endif %} tabindex="-1">x</button>',
+        False,
+        id="a name that a condition may go on with",
+    ),
+    pytest.param(
         '<button aria-hidden="true" tabindex="0" {% if a %}tabindex="-1"{% endif %}>x</button>',
         True,
         id="a second tabindex counts for nothing in a condition either",
