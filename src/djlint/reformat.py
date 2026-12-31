@@ -24,8 +24,10 @@ from djlint.formatter.mako import mask_mako, restore_mako
 from djlint.formatter.template_strings import hold_text, restore_text
 from djlint.helpers import (
     mask_highlighted_code,
+    mask_trans_blocks,
     mask_unformatted_blocks,
     restore_highlighted_code,
+    restore_trans_blocks,
     restore_unformatted_blocks,
 )
 from djlint.patterns import compile_pattern
@@ -78,6 +80,7 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     highlighted_code: list[tuple[str, str]] = []
     if config.profile == "liquid":
         normalized_code, highlighted_code = mask_highlighted_code(normalized_code)
+    normalized_code, trans_texts = mask_trans_blocks(normalized_code, config)
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
     normalized_code, holds_text = hold_text(normalized_code, config)
 
@@ -118,6 +121,8 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         beautified_code = restore_text(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
+
+    beautified_code = restore_trans_blocks(beautified_code, trans_texts)
 
     restored = restore_mako(beautified_code, mako_masked)
     if restored is not None:

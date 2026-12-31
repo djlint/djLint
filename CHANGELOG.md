@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The formatter leaves the text of a Jinja or Twig `{% trans %}` block as written, unless the tag says `trimmed` or `trans` is in `custom_blocks`. Translations are looked up by that text. Before, `{% trans %}a<br/>b &copy;{% endtrans %}` became `{% trans %}a<br />b ©{% endtrans %}`, and text on lines of its own was indented again, so the page showed it untranslated.
+
 ## [1.55.6] - 2026-12-30
 
 ### Bug fixes

@@ -482,6 +482,70 @@ def restore_highlighted_code(html: str, replacements: list[tuple[str, str]]) -> 
     return "".join((*parts, rest.lstrip() if parts else rest))
 
 
+# A `{% trans "a" %}` of Django or Twig has no end tag, so a block ends before the
+# next trans tag. Jinja trims the text of a `{% trans trimmed %}` itself.
+_TRANS_BLOCK_TEXT_PATTERN: Final = compile_pattern(
+    rf"""
+      (?P<opening>{{%[-+]?[ ]*trans\b
+        (?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?!%}}|{{%|\btrimmed\b(?!\s*=)).)*+%}})
+      (?P<text>(?:(?!{{%[-+]?[ ]*(?:end)?trans\b).)++)
+      (?={{%[-+]?[ ]*endtrans[ ]*[-+]?%}})
+    | (?:{TEMPLATE_TAG_WHOLE})(*SKIP)(*FAIL)
+    """,
+    RE_FLAGS_ISX,
+)
+# Characters Unicode sets aside for use inside a program, so no template has them.
+_TRANS_TEXT_START: Final = "\ufdd0"
+_TRANS_TEXT_END: Final = "\ufdd1"
+_TRANS_TEXT_MARKER_PATTERN: Final = compile_pattern(
+    rf"\s*{_TRANS_TEXT_START}(\d+)[\s{_TRANS_TEXT_END}]+"
+)
+_WORD_PATTERN: Final = compile_pattern(r"\S+")
+
+
+def mask_trans_blocks(html: str, config: Config) -> tuple[str, list[str]]:
+    """Hide the text of Jinja's and Twig's trans blocks from the formatter.
+
+    A translation is looked up by that text, so a change to it, indentation
+    included, loses the translation. The marker keeps the length of the words and
+    the whitespace between them, so the block is laid out as one with plain text.
+    With trans in `custom_blocks` the text is formatted.
+    """
+    texts: list[str] = []
+    if (
+        "endtrans" not in html
+        or r"|trans\b" in config.custom_blocks
+        or _TRANS_TEXT_START in html
+        or _TRANS_TEXT_END in html
+    ):
+        return html, texts
+
+    def replace(match: re.Match[str]) -> str:
+        text = match.group("text")
+        marker = f"{_TRANS_TEXT_START}{len(texts)}{_TRANS_TEXT_END}"
+        texts.append(text)
+        first_word = _WORD_PATTERN.search(text)
+
+        def hide(word: re.Match[str]) -> str:
+            is_first = first_word is not None and word.start() == first_word.start()
+            return (marker if is_first else "").ljust(len(word.group()), _TRANS_TEXT_END)
+
+        return match.group("opening") + _WORD_PATTERN.sub(hide, text)
+
+    return _TRANS_BLOCK_TEXT_PATTERN.sub(replace, html), texts
+
+
+def restore_trans_blocks(html: str, texts: list[str]) -> str:
+    """Put the masked text of trans blocks back after formatting.
+
+    The text has its own whitespace at the edges, so what stands around the
+    marker goes.
+    """
+    if not texts:
+        return html
+    return _TRANS_TEXT_MARKER_PATTERN.sub(lambda match: texts[int(match.group(1))], html)
+
+
 # A template tag in the opening tag is read whole, so a ">" in one, as in
 # data-x="{{ "a > b" }}", does not end the tag and start the body.
 _RAW_TEXT_ELEMENT: Final = rf"""

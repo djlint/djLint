@@ -148,10 +148,10 @@ test_data = [
 <div>
     {% if a %}
         {% trans count=b %}
-        c
-        {% pluralize %}
-        d
-        {% endtrans %}
+c
+{% pluralize %}
+d
+{% endtrans %}
     {% endif %}
 </div>
 """,
