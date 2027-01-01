@@ -69,9 +69,12 @@ def _holds_code(opening_tag: str, source: str) -> bool:
     token = next(tokenize_tags(opening_tag), None)
     if token is None:
         return False
+    name = ""
     for attribute in tokenize_attributes(opening_tag, token.name_end, token.attributes_end):
-        # A value apart from its name, as in `type{% if a %}="b"{% endif %}`, has none.
-        if attribute.name.lower() not in {"", "type"} or attribute.value_start is None:
+        # A value apart from its name, as in `type{% if a %}="b"{% endif %}`, comes
+        # right after it with none.
+        name = attribute.name.lower() or name
+        if name != "type" or attribute.value_start is None:
             continue
         script_type = opening_tag[attribute.value_start : attribute.value_end].strip().lower()
         if "{" in script_type or not (script_type in _CODE_TYPES or script_type.endswith("+json")):

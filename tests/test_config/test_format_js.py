@@ -475,6 +475,12 @@ test_data = [
         id="a conditional value of the type leaves the script as written",
     ),
     pytest.param(
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>var x=1;</script>'),
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>\n    var x = 1;\n</script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of another attribute is no type",
+    ),
+    pytest.param(
         ('<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>var x=1;</script>'),
         (
             '<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>\n'
