@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING
 
 from djlint.formatter.beautifier import format_blocks, raw_text_block_pattern
-from djlint.formatter.tokenizer import tokenize_tags
+from djlint.formatter.tokenizer import tokenize_attributes, tokenize_tags
 
 if TYPE_CHECKING:
     from typing import Final
@@ -57,11 +56,13 @@ def has_unicode_line_break(source: str) -> bool:
     return "\u2028" in source or "\u2029" in source
 
 
-def _holds_code(config: Config, opening_tag: str, source: str) -> bool:
+def _holds_code(opening_tag: str, source: str) -> bool:
     """Whether the script and its type are ones the beautifier can read.
 
-    A browser reads the first type written. One a template tag writes may
-    be anything, so the script is left alone.
+    Every type attribute in the opening tag is checked, so a conditional such
+    as `{% if a %}type="text/javascript"{% else %}type="text/html"{% endif %}`
+    leaves the script alone. A type a template tag writes may be anything, so
+    the script is left alone too.
     """
     if has_unicode_line_break(source):
         return False
@@ -69,15 +70,17 @@ def _holds_code(config: Config, opening_tag: str, source: str) -> bool:
     token = next(tokenize_tags(opening_tag), None)
     if token is None:
         return False
-    for attribute in config.attribute_pattern.finditer(
-        opening_tag, token.name_end, token.attributes_end
-    ):
-        name, value = attribute.group(1, 2)
-        if name and name.lower() == "type":
-            script_type = (value or "").strip("\"'").strip().lower()
-            return "{" not in script_type and (
-                script_type in _CODE_TYPES or script_type.endswith("+json")
+    for attribute in tokenize_attributes(opening_tag, token.name_end, token.attributes_end):
+        if attribute.name.lower() == "type":
+            script_type = (
+                ""
+                if attribute.value_start is None or attribute.value_end is None
+                else opening_tag[attribute.value_start : attribute.value_end].strip().lower()
             )
+            if "{" in script_type or (
+                script_type not in _CODE_TYPES and not script_type.endswith("+json")
+            ):
+                return False
     return True
 
 
@@ -91,5 +94,5 @@ def format_js(html: str, config: Config) -> tuple[str, bool]:
         pattern=_SCRIPT_BLOCK_PATTERN,
         beautify=jsbeautifier.beautify,
         beautifier_config=config.js_config,
-        holds_code=partial(_holds_code, config),
+        holds_code=_holds_code,
     )

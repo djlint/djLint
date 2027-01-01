@@ -7,6 +7,7 @@
 ### Bug fixes
 
 - The escapes in the strings of `{% set %}` tags and function calls stay as written. Before, `{{ f("\u00e9") }}` became `{{ f("é") }}`, and on `{{ f("\ud83d\ude00") }}` djLint crashed with `UnicodeEncodeError: surrogates not allowed` and left the file empty.
+- `format_js` leaves a `<script>` as written when a conditional template tag writes a non-code `type`, such as `<script {% if x %}type="text/x-template"{% endif %}>` or `<script {% if x %}type="text/javascript"{% else %}type="text/html"{% endif %}>`. Before, the `type` attribute inside the template tag was missed or only the first branch was checked, so the HTML inside the script was rewritten as JavaScript (for example, `<div>hi</div>` became `< div > hi < /div>`) and changed again on the next run.
 
 ## [1.55.8] - 2026-12-31
 
