@@ -114,6 +114,12 @@ def test_block_tags_in_cdata_about_what_is_around_it(contents: str, last_block: 
     assert "{% endblock b %}" in output
 
 
+def test_set_in_cdata_with_a_set_block_elsewhere(jinja_config: Config) -> None:
+    source = "<![CDATA[  {% set a = 1 %}  <p>  ]]>\n{% set b %}x{% endset %}\n"
+
+    assert formatter(jinja_config, source) == source
+
+
 @pytest.mark.parametrize(
     ("profile", "name"),
     [("django", "blocktrans"), ("django", "blocktranslate"), ("jinja", "trans")],
