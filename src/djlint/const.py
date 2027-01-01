@@ -533,6 +533,8 @@ KEPT_TRANS: Final = "\ufdd2rans"
 # What stands for a line break in the end tag of such a block, or the lines after it
 # would seem to be in the block.
 KEPT_LINE_BREAK: Final = "\ufdd3"
+# What stands for each character in a CDATA section while the formatter works.
+KEPT_CDATA: Final = "\ufdd4"
 
 TEMPLATE_TAGS_WITH_QUOTED_ARGUMENTS: Final = r"trans(?:late)?|with|extends|include|now"
 
