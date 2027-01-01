@@ -95,14 +95,31 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
 
 
 @pytest.mark.parametrize(
-    ("contents", "last_block"), [("{% block b %}", "a"), ("{% endblock %}{% block b %}", "b")]
+    ("contents", "last_block"),
+    [
+        ("{% block b %}", "a"),
+        ("{% endblock %}{% block b %}", "b"),
+        ("{% block b %}{# {% endblock %} #}", "a"),
+        ("{% block b %}{% comment %}{% endblock %}{% endcomment %}", "a"),
+    ],
 )
 def test_block_tags_in_cdata_about_what_is_around_it(contents: str, last_block: str) -> None:
     config = Config("dummy/source.html", profile="django", name_endblocks=True)
-    inner_end = "" if "endblock" in contents else "    {% endblock %}\n"
+    inner_end = "    {% endblock %}\n" if last_block == "a" else ""
     source = f"{{% block a %}}\n    <![CDATA[{contents}]]>\n    text\n{inner_end}{{% endblock %}}\n"
 
     output = formatter(config, source)
 
     assert output.endswith(f"{{% endblock {last_block} %}}\n")
     assert "{% endblock b %}" in output
+
+
+@pytest.mark.parametrize(
+    ("profile", "name"),
+    [("django", "blocktrans"), ("django", "blocktranslate"), ("jinja", "trans")],
+)
+def test_translated_text_that_cdata_opens_is_kept(profile: str, name: str) -> None:
+    config = Config("dummy/source.html", profile=profile)
+    source = f"<![CDATA[{{% {name} %}}]]>   \ntext   \n{{% end{name} %}}\n"
+
+    assert formatter(config, source) == source

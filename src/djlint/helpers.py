@@ -694,21 +694,33 @@ _CDATA_PATTERN: Final = compile_pattern(
     RE_FLAGS_ISX,
 )
 _KEPT_CDATA_PATTERN: Final = compile_pattern(rf"<!\[CDATA\[\K{KEPT_CDATA}+")
-_BLOCK_TAG_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*+(end)?block\b", re.I)
+# The template tags in one. What is in a comment or a raw block is no tag, and one
+# that nothing closes ends at the next opener of its kind.
+_CDATA_TAG_PATTERN: Final = compile_pattern(
+    r"\{%[-+~]?\s*+(?P<raw>comment|raw|verbatim)\b(?:(?!\{%[-+~]?\s*+(?:end)?(?P=raw)\b).)*+"
+    rf"\{{%[-+~]?\s*+end(?P=raw)\b(?:(?!%\}}).)*+%\}}|{TEMPLATE_TAG_WHOLE}",
+    RE_FLAGS_IS,
+)
+_TAG_NAME_PATTERN: Final = compile_pattern(r"\{%[-+~]?\s*+(?P<end>end)?(?P<name>\w+)", re.I)
+_END_TAG_NAME_PATTERN: Final = compile_pattern(r"\{%[-+~]?\s*+end(\w+)", re.I)
 
 
-def _reaches_past_cdata(contents: str) -> bool:
-    """Whether a djlint:off or a block tag in a CDATA section is about what follows it."""
-    # Only a block left open gets to the character after the contents.
-    blocks = _UNFORMATTED_BLOCK_PATTERN.finditer(f"{contents}]")
-    if any(block.end() > len(contents) for block in blocks):
+def _reaches_past_cdata(contents: str, block_names: set[str]) -> bool:
+    """Whether a CDATA section holds only a part of a djlint:off or a template block."""
+    # Only a djlint:off left open gets to the character after the contents.
+    unformatted = _UNFORMATTED_BLOCK_PATTERN.finditer(f"{contents}]")
+    if any(block.end() > len(contents) for block in unformatted):
         return True
-    depth = 0
-    for end in _BLOCK_TAG_PATTERN.findall(contents):
-        depth += -1 if end else 1
-        if depth < 0:
+    opened: dict[str, int] = {}
+    for tag in _CDATA_TAG_PATTERN.finditer(contents):
+        name = None if tag["raw"] else _TAG_NAME_PATTERN.match(tag.group())
+        if name is None or name["name"].lower() not in block_names:
+            continue
+        block = name["name"].lower()
+        opened[block] = opened.get(block, 0) + (-1 if name["end"] else 1)
+        if opened[block] < 0:
             return True
-    return depth > 0
+    return any(opened.values())
 
 
 def mask_cdata(html: str) -> tuple[str, list[str]]:
@@ -721,12 +733,13 @@ def mask_cdata(html: str) -> tuple[str, list[str]]:
     if "<![CDATA[" not in html or KEPT_CDATA in html:
         return html, contents
 
+    block_names = {name.lower() for name in _END_TAG_NAME_PATTERN.findall(html)}
     parts: list[str] = []
     position = 0
     for match in _CDATA_PATTERN.finditer(_disarm_unclosed_raw_text(html, closed_by_gt=True)[0]):
         start, end = match.span("cdata")
         text = html[start:end] if match["unclosed"] is None else ""
-        if text and not _reaches_past_cdata(text):
+        if text and not _reaches_past_cdata(text, block_names):
             contents.append(text)
             parts += html[position:start], KEPT_CDATA * len(text)
             position = end
