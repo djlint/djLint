@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.55.10] - 2027-01-01
+
 ### Bug fixes
 
 - Attributes on lines of their own line up in the first run when a function call, a `{% set %}` or an `{% endblock %}` in front of the tag changes its width. Before, in `{{ url( x ) }} <a class="..." href="...">` with long attributes, the `href` was lined up before the spaces in the call were removed, so it was two columns off and `--check` failed right after `--reformat`.
