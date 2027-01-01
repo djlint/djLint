@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Attributes on lines of their own line up in the first run when an element in front of the tag is put on one line. Before, in `<span {% if a %}id="x"{% endif %}>`, `x` and `</span><a class="..." href="...">` on three lines, with long attributes on the link, the `href` was lined up before the `<span>` was joined, so it was under the wrong column and `--check` failed right after `--reformat`.
+
 ## [1.55.10] - 2027-01-01
 
 ### Bug fixes
