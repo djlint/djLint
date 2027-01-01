@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- The formatter keeps the content of a CDATA section as written, template tags included. Before, `<div><![CDATA[  <p>  ]]></div>` lost its spaces, was split over several lines and changed again on the next run.
 - The escapes in the strings of `{% set %}` tags and function calls stay as written. Before, `{{ f("\u00e9") }}` became `{{ f("é") }}`, and on `{{ f("\ud83d\ude00") }}` djLint crashed with `UnicodeEncodeError: surrogates not allowed` and left the file empty.
 
 ## [1.55.8] - 2026-12-31

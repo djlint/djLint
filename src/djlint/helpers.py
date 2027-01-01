@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    KEPT_CDATA,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
@@ -673,6 +674,87 @@ def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
     for position in renamed:
         characters[position] = html[position]
     return "".join(characters)
+
+
+# A CDATA section, and what can hold text that only looks like one. One that
+# nothing closes is read to the end, so a run of them is read once.
+_CDATA_PATTERN: Final = compile_pattern(
+    rf"""
+      <!\[(?-i:CDATA)\[(?P<cdata>.*?)(?:\]\]>|(?P<unclosed>\Z))
+    | {_UNFORMATTED_BLOCK_PATTERN.pattern}
+    | <!--.*?-->
+    | <\?.*?(?:\?>|\Z)
+    | <%(?!\w).*?(?:%>|\Z)
+    | \{{%[-+]?\s*+comment\b.*?(?:\{{%[-+]?\s*+endcomment\b|\Z)
+    | {TEMPLATE_TAG_WHOLE}
+    | <(?P<name>pre|script|style|textarea)(?![-.:\w]){TAG_ATTRIBUTES}>
+      .*?</(?P=name)>
+    | <[a-z][-.:\w]*+{TAG_ATTRIBUTES}>
+    """,
+    RE_FLAGS_ISX,
+)
+_KEPT_CDATA_PATTERN: Final = compile_pattern(rf"<!\[CDATA\[\K{KEPT_CDATA}+")
+# The template tags in one. What is in a comment or a raw block is no tag, and one
+# that nothing closes ends at the next opener of its kind.
+_CDATA_TAG_PATTERN: Final = compile_pattern(
+    r"\{%[-+~]?\s*+(?P<raw>comment|raw|verbatim)\b(?:(?!\{%[-+~]?\s*+(?:end)?(?P=raw)\b).)*+"
+    rf"\{{%[-+~]?\s*+end(?P=raw)\b(?:(?!%\}}).)*+%\}}|{TEMPLATE_TAG_WHOLE}",
+    RE_FLAGS_IS,
+)
+_TAG_NAME_PATTERN: Final = compile_pattern(r"\{%[-+~]?\s*+(?P<end>end)?(?P<name>\w+)", re.I)
+_END_TAG_NAME_PATTERN: Final = compile_pattern(r"\{%[-+~]?\s*+end(\w+)", re.I)
+
+
+def _reaches_past_cdata(contents: str, block_names: set[str]) -> bool:
+    """Whether a CDATA section holds only a part of a djlint:off or a template block."""
+    # Only a djlint:off left open gets to the character after the contents.
+    unformatted = _UNFORMATTED_BLOCK_PATTERN.finditer(f"{contents}]")
+    if any(block.end() > len(contents) for block in unformatted):
+        return True
+    opened: dict[str, int] = {}
+    for tag in _CDATA_TAG_PATTERN.finditer(contents):
+        name = None if tag["raw"] else _TAG_NAME_PATTERN.match(tag.group())
+        if name is None or name["name"].lower() not in block_names:
+            continue
+        block = name["name"].lower()
+        # `{% set a = 1 %}` opens nothing, `{% set a %}` does.
+        if block == "set" and "=" in tag.group():
+            continue
+        opened[block] = opened.get(block, 0) + (-1 if name["end"] else 1)
+        if opened[block] < 0:
+            return True
+    return any(opened.values())
+
+
+def mask_cdata(html: str) -> tuple[str, list[str]]:
+    """Hide what is in the CDATA sections from the formatter pipeline.
+
+    It is text, so its whitespace and its tags have to stay. One character stands
+    for each of its own, so a line is as long as before.
+    """
+    contents: list[str] = []
+    if "<![CDATA[" not in html or KEPT_CDATA in html:
+        return html, contents
+
+    block_names = {name.lower() for name in _END_TAG_NAME_PATTERN.findall(html)}
+    parts: list[str] = []
+    position = 0
+    for match in _CDATA_PATTERN.finditer(_disarm_unclosed_raw_text(html, closed_by_gt=True)[0]):
+        start, end = match.span("cdata")
+        text = html[start:end] if match["unclosed"] is None else ""
+        if text and not _reaches_past_cdata(text, block_names):
+            contents.append(text)
+            parts += html[position:start], KEPT_CDATA * len(text)
+            position = end
+    return "".join((*parts, html[position:])), contents
+
+
+def restore_cdata(html: str, contents: list[str]) -> str:
+    """Put what is in the CDATA sections back after formatting."""
+    if not contents:
+        return html
+    remaining = iter(contents)
+    return _KEPT_CDATA_PATTERN.sub(lambda _match: next(remaining), html)
 
 
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
