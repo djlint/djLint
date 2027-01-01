@@ -245,12 +245,81 @@ test_data = [
         ({"format_css": True}),
         id="a style tag in a template comment opens nothing",
     ),
+    pytest.param(
+        ("<style><![CDATA[ .a > b { color: red } ]]></style>"),
+        ("<style><![CDATA[ .a > b { color: red } ]]></style>\n"),
+        ({"format_css": True, "profile": "jinja"}),
+        id="a style holding a cdata section is left as written",
+    ),
+    pytest.param(
+        ("<div><style><![CDATA[ .a > b { color: red } ]]></style></div>"),
+        ("<div>\n    <style><![CDATA[ .a > b { color: red } ]]></style>\n</div>\n"),
+        ({"format_css": True}),
+        id="a style holding a cdata section inside an element is left as written",
+    ),
+    pytest.param(
+        ("<style><!--<![CDATA[\n.a>b{color:red}\n]]>--></style>"),
+        ("<style><!--<![CDATA[\n.a>b{color:red}\n]]>-->\n</style>\n"),
+        ({"format_css": True}),
+        id="a style holding an html-comment-prefixed cdata section is left as written",
+    ),
+    pytest.param(
+        ("<style>\n/*<![CDATA[*/\n.a>b{color:red}\n]]>\n</style>\n"),
+        (
+            "<style>\n"
+            "    /*<![CDATA[*/\n"
+            "    .a>b {\n"
+            "        color: red\n"
+            "    }\n"
+            "\n"
+            "    ]]>\n"
+            "</style>\n"
+        ),
+        ({"format_css": True}),
+        id="a cdata section with a bare closing delimiter in a style is formatted",
+    ),
+    pytest.param(
+        ("<style>\n<!--\n.a{color:red}\n-->\n</style>\n"),
+        ("<style>\n<!--\n.a{color:red}\n-->\n</style>\n"),
+        ({"format_css": True}),
+        id="a style in an html comment is left as written",
+    ),
+    pytest.param(
+        ("<style>\n/*<![CDATA[*/\n.a>b{color:red}\n/*]]>*/\n</style>\n"),
+        (
+            "<style>\n"
+            "    /*<![CDATA[*/\n"
+            "    .a>b {\n"
+            "        color: red\n"
+            "    }\n"
+            "\n"
+            "    /*]]>*/\n"
+            "</style>\n"
+        ),
+        ({"format_css": True}),
+        id="a block-commented cdata section in a style is formatted",
+    ),
+    pytest.param(
+        ('<style>{# <![CDATA[ #}\n.a::before{content:"<![CDATA[x]]>"}</style>'),
+        (
+            "<style>\n"
+            "    {# <![CDATA[ #}\n"
+            "    .a::before {\n"
+            '        content: "<![CDATA[x]]>"\n'
+            "    }\n"
+            "</style>\n"
+        ),
+        ({"format_css": True, "profile": "jinja"}),
+        id="a cdata marker in a string or template comment does not hide css",
+    ),
 ]
 
 
 @pytest.mark.parametrize(("source", "expected", "args"), test_data)
 def test_base(source: str, expected: str, args: dict[str, Any]) -> None:
-    output = formatter(config_builder(args), source)
+    config = config_builder(args)
+    output = formatter(config, source)
 
     printer(expected, source, output)
     assert expected == output
+    assert expected == formatter(config, output)
