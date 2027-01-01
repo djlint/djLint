@@ -118,7 +118,7 @@ dependencies = [
   "click==8.5.1",
   "cssbeautifier==2.0.3",
   "jsbeautifier==2.0.3",
-  "json5==0.17.3",
+  "json5==0.18.0",
   "mypy==2.5.0",
   "types-pyyaml==6.0.12.20261226",
   "types-regex==2026.12.28.20261227",
@@ -135,6 +135,6 @@ constraint-dependencies = [
   "click==8.5.1",
   "cssbeautifier==2.0.3",
   "jsbeautifier==2.0.3",
-  "json5==0.17.3",
+  "json5==0.18.0",
 ]
 exclude-newer = "3 days"
