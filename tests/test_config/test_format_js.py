@@ -563,22 +563,34 @@ test_data = [
         id="a cdata marker in a string or template comment does not hide javascript",
     ),
     pytest.param(
-        ('<script>var s="<![CDATA[";var x=a[b[0]]>1;</script>'),
-        ('<script>\n    var s = "<![CDATA[";\n    var x = a[b[0]] > 1;\n</script>\n'),
-        ({"format_js": True}),
-        id="a cdata marker in a string with nested brackets is formatted",
-    ),
-    pytest.param(
         ("<script>const s = `a ${`<![CDATA[`}`;var a=1;</script>"),
         ("<script>\n    const s = `a ${`<![CDATA[`}`;\n    var a = 1;\n</script>\n"),
         ({"format_js": True}),
         id="a cdata marker in a nested template literal is formatted",
     ),
     pytest.param(
-        ("<script>const s = `a ${<![CDATA[}`;var a=1;</script>"),
-        ("<script>const s = `a ${<![CDATA[}`;var a=1;</script>\n"),
+        ('<script>//<![CDATA[\nvar re=/"/;var a=1;]]></script>'),
+        ('<script>//<![CDATA[\nvar re=/"/;var a=1;]]>\n</script>\n'),
         ({"format_js": True}),
-        id="a bare cdata marker inside a template interpolation is left as written",
+        id="a quote in a regex does not hide the end of a cdata section",
+    ),
+    pytest.param(
+        ("<script>var a=b[c[0]]>1;while(a-->0){}</script>"),
+        ("<script>\n    var a = b[c[0]] > 1;\n    while (a-- > 0) {}\n</script>\n"),
+        ({"format_js": True}),
+        id="operators that look like closing delimiters are formatted",
+    ),
+    pytest.param(
+        ("<script>\n<!--\nvar a=1;\n//-->\n</script>\n"),
+        ("<script>\n    <!--\n    var a = 1;\n    //-->\n</script>\n"),
+        ({"format_js": True}),
+        id="a script in an html comment is formatted",
+    ),
+    pytest.param(
+        ("<script>\nvar a=1;\n<!-- old\nvar b=2;\n</script>\n"),
+        ("<script>\nvar a=1;\n<!-- old\nvar b=2;\n</script>\n"),
+        ({"format_js": True}),
+        id="a script with an html comment further down is left as written",
     ),
 ]
 

@@ -265,9 +265,24 @@ test_data = [
     ),
     pytest.param(
         ("<style>\n/*<![CDATA[*/\n.a>b{color:red}\n]]>\n</style>\n"),
-        ("<style>\n/*<![CDATA[*/\n.a>b{color:red}\n]]>\n</style>\n"),
+        (
+            "<style>\n"
+            "    /*<![CDATA[*/\n"
+            "    .a>b {\n"
+            "        color: red\n"
+            "    }\n"
+            "\n"
+            "    ]]>\n"
+            "</style>\n"
+        ),
         ({"format_css": True}),
-        id="a cdata section with a bare closing delimiter in a style is left as written",
+        id="a cdata section with a bare closing delimiter in a style is formatted",
+    ),
+    pytest.param(
+        ("<style>\n<!--\n.a{color:red}\n-->\n</style>\n"),
+        ("<style>\n<!--\n.a{color:red}\n-->\n</style>\n"),
+        ({"format_css": True}),
+        id="a style in an html comment is left as written",
     ),
     pytest.param(
         ("<style>\n/*<![CDATA[*/\n.a>b{color:red}\n/*]]>*/\n</style>\n"),

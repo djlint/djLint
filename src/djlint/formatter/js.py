@@ -93,5 +93,4 @@ def format_js(html: str, config: Config) -> tuple[str, bool]:
         beautify=jsbeautifier.beautify,
         beautifier_config=config.js_config,
         holds_code=_holds_code,
-        js=True,
     )
