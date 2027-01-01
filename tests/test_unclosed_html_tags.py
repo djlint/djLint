@@ -38,6 +38,9 @@ sources = [
     pytest.param('</p x="a\n' * 20000, id="closing tags each opening a value"),
     pytest.param("</p {\n" * 20000 + "<div>", id="closing tags each opening a brace"),
     pytest.param('<a title="x\n' * 10000 + '">', id="one value across many lines"),
+    pytest.param(
+        "---\na: b\n---" + "\u00a0 " * 120000 + "x\n", id="front matter closed by a line of spaces"
+    ),
 ]
 
 
