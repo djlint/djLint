@@ -496,6 +496,78 @@ test_data = [
         ({"format_js": True, "profile": "django"}),
         id="a type in a template comment does not hide javascript",
     ),
+    pytest.param(
+        ("<script><![CDATA[ var a = 1; ]]></script>"),
+        ("<script><![CDATA[ var a = 1; ]]></script>\n"),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a script holding a cdata section is left as written",
+    ),
+    pytest.param(
+        ("<div><script><![CDATA[ var a = 1; ]]></script></div>"),
+        ("<div>\n    <script><![CDATA[ var a = 1; ]]></script>\n</div>\n"),
+        ({"format_js": True}),
+        id="a script holding a cdata section inside an element is left as written",
+    ),
+    pytest.param(
+        ("<script><![CDATA[ var a = 1;</script>"),
+        ("<script><![CDATA[ var a = 1;</script>\n"),
+        ({"format_js": True}),
+        id="an unclosed cdata section in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>\n//<![CDATA[\nvar a=1;\n]]>\n</script>\n"),
+        ("<script>\n//<![CDATA[\nvar a=1;\n]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a cdata section with a bare closing delimiter in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>{% if x %}<![CDATA[ var a = 1; ]]>{% endif %}</script>"),
+        ("<script>{% if x %}<![CDATA[ var a = 1; ]]>{% endif %}</script>\n"),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a cdata section inside a template block in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>\n//<![CDATA[\nvar a=1;\n//]]>\n</script>\n"),
+        ("<script>\n    //<![CDATA[\n    var a = 1;\n    //]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\n/*<![CDATA[*/\nvar a=1;\n/*]]>*/\n</script>\n"),
+        ("<script>\n    /*<![CDATA[*/\n    var a = 1;\n    /*]]>*/\n</script>\n"),
+        ({"format_js": True}),
+        id="a block-commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\n<!--//--><![CDATA[//><!--\nvar a=1;\n//--><!]]>\n</script>\n"),
+        ("<script>\n    <!--//--><![CDATA[//><!--\n    var a = 1;\n    //--><!]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="an html-commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\nvar a=1;\n<!--<![CDATA[\nvar b=2;\n//]]>\n</script>\n"),
+        ("<script>\nvar a=1;\n<!--<![CDATA[\nvar b=2;\n//]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a non-leading html-commented cdata section in a script is left as written",
+    ),
+    pytest.param(
+        ('<script>{# <![CDATA[ #}\nvar s="<![CDATA[a]]>";var a=1;</script>'),
+        (
+            "<script>\n"
+            "    {# <![CDATA[ #}\n"
+            '    var s = "<![CDATA[a]]>";\n'
+            "    var a = 1;\n"
+            "</script>\n"
+        ),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a cdata marker in a string or template comment does not hide javascript",
+    ),
+    pytest.param(
+        ('<script>var s="<![CDATA[";var x=a[b[0]]>1;</script>'),
+        ('<script>\n    var s = "<![CDATA[";\n    var x = a[b[0]] > 1;\n</script>\n'),
+        ({"format_js": True}),
+        id="a cdata marker in a string with nested brackets is formatted",
+    ),
 ]
 
 

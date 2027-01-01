@@ -42,6 +42,60 @@ def raw_text_block_pattern(tag: str) -> re.Pattern[str]:
 # How many more runs a beautifier gets to settle on a layout of its own.
 MAX_SETTLING_RUNS: Final = 3
 
+# Comments, quoted strings and CDATA delimiters in CSS or JavaScript.
+_CSS_CDATA_PATTERN: Final = compile_pattern(
+    r"""
+      (?P<comment>/\*.*?(?:\*/|\Z))
+    | "(?:[^"\\\n]++|\\[\s\S])*+"
+    | '(?:[^'\\\n]++|\\[\s\S])*+'
+    | (?P<open><!\[CDATA\[)
+    | (?P<close>\]\]>)
+    """,
+    re.S | re.X,
+)
+_JS_CDATA_PATTERN: Final = compile_pattern(
+    r"""
+      (?P<comment>
+          /\*.*?(?:\*/|\Z)
+        | //[^\n]*+
+        | \A\s*+<!--[^\n]*+
+      )
+    | "(?:[^"\\\n]++|\\[\s\S])*+"
+    | '(?:[^'\\\n]++|\\[\s\S])*+'
+    | `(?:[^`\\]++|\\[\s\S])*+`
+    | (?P<open><!\[CDATA\[)
+    | (?P<close>\]\]>)
+    """,
+    re.S | re.X,
+)
+
+
+def _has_bare_cdata(source: str, *, js: bool) -> bool:
+    """Whether the source holds a CDATA delimiter outside comments and strings.
+
+    A beautifier reads a bare `<![CDATA[` or `]]>` as operators, breaking the
+    section and changing it again on the next run. One written in a comment, as
+    in `//<![CDATA[` or `/*<![CDATA[*/`, or in a string literal stays intact.
+    """
+    if "<![CDATA[" not in source:
+        return False
+
+    pattern = _JS_CDATA_PATTERN if js else _CSS_CDATA_PATTERN
+    in_commented_cdata = False
+    for token in pattern.finditer(source):
+        if (comment := token.group("comment")) is not None:
+            open_pos = comment.rfind("<![CDATA[")
+            close_pos = comment.rfind("]]>")
+            if open_pos > close_pos:
+                in_commented_cdata = True
+            elif close_pos >= 0:
+                in_commented_cdata = False
+        elif token.group("open") is not None or (
+            token.group("close") is not None and in_commented_cdata
+        ):
+            return True
+    return False
+
 
 def beautify_indented(
     source: str,
@@ -101,6 +155,7 @@ def format_blocks(
     beautify: Callable[[str, dict[str, Any]], str],
     beautifier_config: Mapping[str, Any],
     holds_code: Callable[[str, str], bool] = lambda _opening_tag, _source: True,
+    js: bool = False,
 ) -> tuple[str, bool]:
     """Beautify the contents of every block, and tell if one amid a line was spread over several.
 
@@ -127,20 +182,23 @@ def format_blocks(
         ):
             return html[match.start() : match.end()]
 
+        masked, replacements = mask_template_tags(config, source)
+        if _has_bare_cdata(masked, js=js):
+            return html[match.start() : match.end()]
+
         # The contents go below the line the tag is on, also when the tag
         # follows other markup there, as in `<span>a</span><script>`.
         line_start = html.rfind("\n", 0, match.start()) + 1
         before_tag = html[line_start : match.start()]
         indent = " " * (len(before_tag) - len(before_tag.lstrip(" ")))
-        if not spread and "\n" not in source:
-            closing_tag_end = html.index(">", match.end()) + 1
-            line_end = html.find("\n", closing_tag_end)
-            spread = bool(before_tag.strip() or html[closing_tag_end:line_end].strip())
-        masked, replacements = mask_template_tags(config, source)
         beautified = beautify_indented(masked, beautify, beautifier_config, indent, level=1)
         # In `1{{ zeros }}` the marker is taken apart as the end of a number.
         if beautified is None or any(marker not in beautified for marker, _ in replacements):
             return html[match.start() : match.end()]
+        if not spread and "\n" not in source:
+            closing_tag_end = html.index(">", match.end()) + 1
+            line_end = html.find("\n", closing_tag_end)
+            spread = bool(before_tag.strip() or html[closing_tag_end:line_end].strip())
         beautified = f"\n{beautified}"
 
         for marker, _ in replacements:

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- `format_js` and `format_css` leave a `<script>` or `<style>` whose body holds an uncommented CDATA section as written, while still formatting blocks where `<![CDATA[` is inside comments or strings. Before, `<script><![CDATA[ var a = 1; ]]></script>` became `< ![CDATA[var a = 1;]] >` and changed again on the next run, and `<style><![CDATA[ .a > b { color: red } ]]></style>` broke `<![CDATA[` in the same way.
+
 ## [1.55.9] - 2027-01-01
 
 ### Bug fixes
