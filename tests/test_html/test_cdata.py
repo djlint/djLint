@@ -120,6 +120,15 @@ def test_set_in_cdata_with_a_set_block_elsewhere(jinja_config: Config) -> None:
     assert formatter(jinja_config, source) == source
 
 
+def test_set_block_with_a_filter_that_cdata_opens(jinja_config: Config) -> None:
+    source = "<![CDATA[{% set a | f(b=1) %}<p>]]>{% endset %}\n"
+    no_cdata = source.replace("CDATA", "cdata")
+
+    output = formatter(jinja_config, source)
+
+    assert output == formatter(jinja_config, no_cdata).replace("cdata", "CDATA")
+
+
 @pytest.mark.parametrize(
     ("profile", "name"),
     [("django", "blocktrans"), ("django", "blocktranslate"), ("jinja", "trans")],
