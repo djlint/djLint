@@ -62,6 +62,11 @@ test_data = [
         "<pre>\n<![CDATA[ a ]]>   \n</pre>\n",
         id="spaces_after_cdata_in_pre_are_kept",
     ),
+    pytest.param(
+        "<![cdata[ a ]]><![CDATA[ b ]]>\n",
+        "<![cdata[ a ]]><![CDATA[ b ]]>\n",
+        id="lowercase_cdata_is_no_cdata",
+    ),
     *(
         pytest.param(
             f"{opening}<div><p>a</p></div>{closing}\n",
@@ -89,11 +94,15 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
     assert formatter(basic_config, output) == output
 
 
-def test_block_that_cdata_leaves_open_keeps_its_name() -> None:
+@pytest.mark.parametrize(
+    ("contents", "last_block"), [("{% block b %}", "a"), ("{% endblock %}{% block b %}", "b")]
+)
+def test_block_tags_in_cdata_about_what_is_around_it(contents: str, last_block: str) -> None:
     config = Config("dummy/source.html", profile="django", name_endblocks=True)
-    source = "{% block a %}\n    <![CDATA[{% block b %}]]>\n    {% endblock %}\n{% endblock %}\n"
+    inner_end = "" if "endblock" in contents else "    {% endblock %}\n"
+    source = f"{{% block a %}}\n    <![CDATA[{contents}]]>\n    text\n{inner_end}{{% endblock %}}\n"
 
     output = formatter(config, source)
 
+    assert output.endswith(f"{{% endblock {last_block} %}}\n")
     assert "{% endblock b %}" in output
-    assert output.endswith("{% endblock a %}\n")

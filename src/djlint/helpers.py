@@ -680,7 +680,7 @@ def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
 # nothing closes is read to the end, so a run of them is read once.
 _CDATA_PATTERN: Final = compile_pattern(
     rf"""
-      <!\[CDATA\[(?P<cdata>.*?)(?:\]\]>|(?P<unclosed>\Z))
+      <!\[(?-i:CDATA)\[(?P<cdata>.*?)(?:\]\]>|(?P<unclosed>\Z))
     | {_UNFORMATTED_BLOCK_PATTERN.pattern}
     | <!--.*?-->
     | <\?.*?(?:\?>|\Z)
@@ -703,8 +703,12 @@ def _reaches_past_cdata(contents: str) -> bool:
     blocks = _UNFORMATTED_BLOCK_PATTERN.finditer(f"{contents}]")
     if any(block.end() > len(contents) for block in blocks):
         return True
-    ends = _BLOCK_TAG_PATTERN.findall(contents)
-    return bool(ends) and ends.count("") * 2 != len(ends)
+    depth = 0
+    for end in _BLOCK_TAG_PATTERN.findall(contents):
+        depth += -1 if end else 1
+        if depth < 0:
+            return True
+    return depth > 0
 
 
 def mask_cdata(html: str) -> tuple[str, list[str]]:
