@@ -693,7 +693,7 @@ _CDATA_PATTERN: Final = compile_pattern(
     """,
     RE_FLAGS_ISX,
 )
-_KEPT_CDATA_PATTERN: Final = compile_pattern(f"{KEPT_CDATA}+")
+_KEPT_CDATA_PATTERN: Final = compile_pattern(rf"<!\[CDATA\[\K{KEPT_CDATA}+")
 _BLOCK_TAG_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*+(end)?block\b", re.I)
 
 
