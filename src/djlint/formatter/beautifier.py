@@ -46,8 +46,8 @@ MAX_SETTLING_RUNS: Final = 3
 _CSS_CDATA_PATTERN: Final = compile_pattern(
     r"""
       (?P<comment>/\*.*?(?:\*/|\Z))
-    | "(?:[^"\\\n]++|\\[\s\S])*+"
-    | '(?:[^'\\\n]++|\\[\s\S])*+'
+    | "(?:[^"\\\n]++|\\[\s\S])*+(?:"|(?=\n)|\Z)
+    | '(?:[^'\\\n]++|\\[\s\S])*+(?:'|(?=\n)|\Z)
     | (?P<open><!\[CDATA\[)
     | (?P<close>\]\]>)
     """,
@@ -60,13 +60,18 @@ _JS_CDATA_PATTERN: Final = compile_pattern(
         | //[^\n]*+
         | \A\s*+<!--[^\n]*+
       )
-    | "(?:[^"\\\n]++|\\[\s\S])*+"
-    | '(?:[^'\\\n]++|\\[\s\S])*+'
-    | `(?:[^`\\]++|\\[\s\S])*+`
+    | "(?:[^"\\\n]++|\\[\s\S])*+(?:"|(?=\n)|\Z)
+    | '(?:[^'\\\n]++|\\[\s\S])*+(?:'|(?=\n)|\Z)
+    | (?P<bt>`)
+    | (?P<lbrace>\{)
+    | (?P<rbrace>\})
     | (?P<open><!\[CDATA\[)
     | (?P<close>\]\]>)
     """,
     re.S | re.X,
+)
+_JS_TEMPLATE_PATTERN: Final = compile_pattern(
+    r"(?:[^`\\$]++|\\[\s\S]|\$(?!\{))*+(?P<end>`|\$\{|\Z)", re.S
 )
 
 
@@ -82,7 +87,32 @@ def _has_bare_cdata(source: str, *, js: bool) -> bool:
 
     pattern = _JS_CDATA_PATTERN if js else _CSS_CDATA_PATTERN
     in_commented_cdata = False
-    for token in pattern.finditer(source):
+    in_template = False
+    template_braces: list[int] = []
+    pos = 0
+    end = len(source)
+
+    while pos < end:
+        if in_template:
+            tpl_match = _JS_TEMPLATE_PATTERN.match(source, pos)
+            if tpl_match is None:
+                break
+            pos = tpl_match.end()
+            marker = tpl_match.group("end")
+            if marker == "`":
+                in_template = False
+            elif marker == "${":
+                in_template = False
+                template_braces.append(0)
+            else:
+                break
+            continue
+
+        token = pattern.search(source, pos)
+        if token is None:
+            break
+        pos = token.end()
+
         if (comment := token.group("comment")) is not None:
             open_pos = comment.rfind("<![CDATA[")
             close_pos = comment.rfind("]]>")
@@ -90,6 +120,18 @@ def _has_bare_cdata(source: str, *, js: bool) -> bool:
                 in_commented_cdata = True
             elif close_pos >= 0:
                 in_commented_cdata = False
+        elif js and token.group("bt") is not None:
+            in_template = True
+        elif js and token.group("lbrace") is not None:
+            if template_braces:
+                template_braces[-1] += 1
+        elif js and token.group("rbrace") is not None:
+            if template_braces:
+                if template_braces[-1] == 0:
+                    template_braces.pop()
+                    in_template = True
+                else:
+                    template_braces[-1] -= 1
         elif token.group("open") is not None or (
             token.group("close") is not None and in_commented_cdata
         ):

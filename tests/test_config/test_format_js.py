@@ -568,6 +568,18 @@ test_data = [
         ({"format_js": True}),
         id="a cdata marker in a string with nested brackets is formatted",
     ),
+    pytest.param(
+        ("<script>const s = `a ${`<![CDATA[`}`;var a=1;</script>"),
+        ("<script>\n    const s = `a ${`<![CDATA[`}`;\n    var a = 1;\n</script>\n"),
+        ({"format_js": True}),
+        id="a cdata marker in a nested template literal is formatted",
+    ),
+    pytest.param(
+        ("<script>const s = `a ${<![CDATA[}`;var a=1;</script>"),
+        ("<script>const s = `a ${<![CDATA[}`;var a=1;</script>\n"),
+        ({"format_js": True}),
+        id="a bare cdata marker inside a template interpolation is left as written",
+    ),
 ]
 
 
