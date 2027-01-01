@@ -61,8 +61,9 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     """Format, and tell if what is amid a line got another shape.
 
     A tag, a script or a style may be spread over several lines, and a tag
-    written over several may be joined, or get another width. What is around
-    it is laid out before it, for the shape it had until then.
+    written over several may be joined, or get another width, as an endblock
+    does with a name. What is around it is laid out before it, for the shape
+    it had until then.
     """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
@@ -98,7 +99,8 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
 
     beautified_code = condense_html(indented_code, config, authored_html=compressed)
 
-    beautified_code = name_endblocks(beautified_code, config)
+    beautified_code, moved = name_endblocks(beautified_code, config)
+    spread = spread or moved
 
     if config.format_css:
         from djlint.formatter.css import format_css  # noqa: PLC0415

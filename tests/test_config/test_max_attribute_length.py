@@ -227,6 +227,14 @@ test_data = [
         ({"max_attribute_length": 20, "profile": "jinja"}),
         id="and when a comment before it does",
     ),
+    pytest.param(
+        ('{% block b %}\nx\n{% endblock %}<a class="one" href="/a/b/c">z</a>\n'),
+        (
+            '{% block b %}\n    x\n{% endblock b %}<a class="one"\n                   href="/a/b/c">z</a>\n'
+        ),
+        ({"max_attribute_length": 20, "name_endblocks": True, "profile": "django"}),
+        id="and after an endblock that gets a name",
+    ),
 ]
 
 
