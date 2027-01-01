@@ -6,7 +6,7 @@
 
 ### Bug fixes
 
-- The formatter keeps the content of a CDATA section as written. Before, `<div><![CDATA[  <p>  ]]></div>` lost its spaces, was split over several lines and changed again on the next run.
+- The formatter keeps the content of a CDATA section as written, template tags included. Before, `<div><![CDATA[  <p>  ]]></div>` lost its spaces, was split over several lines and changed again on the next run.
 
 ## [1.55.8] - 2026-12-31
 

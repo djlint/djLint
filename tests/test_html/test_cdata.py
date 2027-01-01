@@ -5,15 +5,11 @@ uv run pytest tests/test_html/test_cdata.py
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import pytest
 
 from djlint.reformat import formatter
+from djlint.settings import Config
 from tests.conftest import printer
-
-if TYPE_CHECKING:
-    from djlint.settings import Config
 
 test_data = [
     pytest.param(
@@ -41,6 +37,46 @@ test_data = [
         "<![CDATA[\n  <p>a</p>\n     x\n]]>\n",
         id="multiline_cdata_is_kept",
     ),
+    pytest.param(
+        "<title><![CDATA[{{a}} {%if b%}\n  <b>{%endif%}]]></title>\n",
+        "<title><![CDATA[{{a}} {%if b%}\n  <b>{%endif%}]]></title>\n",
+        id="template_tags_in_cdata_are_kept",
+    ),
+    pytest.param(
+        "<![CDATA[  <p> {# djlint:off #}  <p>  {# djlint:on #}  <p>  ]]><div><p>a</p></div>\n",
+        (
+            "<![CDATA[  <p> {# djlint:off #}  <p>  {# djlint:on #}  <p>  ]]>\n"
+            "<div>\n"
+            "    <p>a</p>\n"
+            "</div>\n"
+        ),
+        id="djlint_off_and_on_in_cdata",
+    ),
+    pytest.param(
+        "<![CDATA[ {# djlint:off #} ]]><div><p>a</p></div>\n",
+        "<![CDATA[ {# djlint:off #} ]]><div><p>a</p></div>\n",
+        id="djlint_off_that_cdata_leaves_open",
+    ),
+    pytest.param(
+        "<pre>\n<![CDATA[ a ]]>   \n</pre>\n",
+        "<pre>\n<![CDATA[ a ]]>   \n</pre>\n",
+        id="spaces_after_cdata_in_pre_are_kept",
+    ),
+    *(
+        pytest.param(
+            f"{opening}<div><p>a</p></div>{closing}\n",
+            f"{opening}\n<div>\n    <p>a</p>\n</div>\n{closing}\n",
+            id=f"no_cdata_in_{name}",
+        )
+        for name, opening, closing in (
+            ("template_comment", "{# <![CDATA[ #}", "{# ]]> #}"),
+            ("html_comment", "<!-- <![CDATA[ -->", "<!-- ]]> -->"),
+            ("string", '{{ "<![CDATA[" }}', '{{ "]]>" }}'),
+            ("attribute", '<br title="<![CDATA[">', '<br title="]]>">'),
+            ("textarea", "<textarea><![CDATA[</textarea>", "<textarea>]]></textarea>"),
+            ("unclosed_cdata", "<![CDATA[", "<br>"),
+        )
+    ),
 ]
 
 
@@ -50,3 +86,14 @@ def test_base(source: str, expected: str, basic_config: Config) -> None:
 
     printer(expected, source, output)
     assert expected == output
+    assert formatter(basic_config, output) == output
+
+
+def test_block_that_cdata_leaves_open_keeps_its_name() -> None:
+    config = Config("dummy/source.html", profile="django", name_endblocks=True)
+    source = "{% block a %}\n    <![CDATA[{% block b %}]]>\n    {% endblock %}\n{% endblock %}\n"
+
+    output = formatter(config, source)
+
+    assert "{% endblock b %}" in output
+    assert output.endswith("{% endblock a %}\n")

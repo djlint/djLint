@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    KEPT_CDATA,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     TAG_ATTRIBUTES,
@@ -352,17 +353,6 @@ _UNFORMATTED_BLOCK_PATTERN: Final = compile_pattern(
     """,
     RE_FLAGS_IMSX,
 )
-# A CDATA section, and what can only look like it opens one.
-_CDATA_PATTERN: Final = compile_pattern(
-    r"""
-          (?P<cdata><!\[CDATA\[(?:(?!<!\[CDATA\[).)*?\]\]>)
-        | <!--(?:(?!<!--).)*?-->
-        | \{\{(?:(?!\{\{).)*?\}\}
-        | \{%(?:(?!\{%).)*?%\}
-        | <(script|style)(?![-.:\w])(?:(?!<(?:script|style)).)*?</\2\s*>
-    """,
-    RE_FLAGS_IMSX,
-)
 # A line with nothing before the comment that ends a djlint:off block.
 _DJLINT_ON_LINE_PATTERN: Final = compile_pattern(
     r"[ \t]*(?:<!--|\{\#|\{%\s*comment\s*%\}|\{\{!--|\{\{-?\s*/\*)\s*djlint\:on\b"
@@ -372,8 +362,8 @@ _RULE_SEPARATOR_PATTERN: Final = compile_pattern(r"\s|,")
 
 
 def mask_unformatted_blocks(html: str) -> tuple[str, list[tuple[str, str]]]:
-    """Hide djlint:off blocks and CDATA sections from the formatter pipeline."""
-    if "djlint:" not in html and "<![CDATA[" not in html:
+    """Hide djlint:off blocks from the formatter pipeline."""
+    if "djlint:" not in html:
         return html, []
 
     replacements: list[tuple[str, str]] = []
@@ -400,14 +390,7 @@ def mask_unformatted_blocks(html: str) -> tuple[str, list[tuple[str, str]]]:
         replacements.append((marker, replacement))
         return marker
 
-    html = _UNFORMATTED_BLOCK_PATTERN.sub(replace, html)
-
-    def replace_cdata(match: re.Match[str]) -> str:
-        if not match.group("cdata") or inside_opening_tag(match.start()):
-            return match.group()
-        return replace(match)
-
-    return (_CDATA_PATTERN.sub(replace_cdata, html), replacements)
+    return (_UNFORMATTED_BLOCK_PATTERN.sub(replace, html), replacements)
 
 
 def _restore_unformatted_block(html: str, marker: str, replacement: str) -> str:
@@ -691,6 +674,67 @@ def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
     for position in renamed:
         characters[position] = html[position]
     return "".join(characters)
+
+
+# A CDATA section, and what can hold text that only looks like one. One that
+# nothing closes is read to the end, so a run of them is read once.
+_CDATA_PATTERN: Final = compile_pattern(
+    rf"""
+      <!\[CDATA\[(?P<cdata>.*?)(?:\]\]>|(?P<unclosed>\Z))
+    | {_UNFORMATTED_BLOCK_PATTERN.pattern}
+    | <!--.*?-->
+    | <\?.*?(?:\?>|\Z)
+    | <%(?!\w).*?(?:%>|\Z)
+    | \{{%[-+]?\s*+comment\b.*?(?:\{{%[-+]?\s*+endcomment\b|\Z)
+    | {TEMPLATE_TAG_WHOLE}
+    | <(?P<name>pre|script|style|textarea)(?![-.:\w]){TAG_ATTRIBUTES}>
+      .*?</(?P=name)>
+    | <[a-z][-.:\w]*+{TAG_ATTRIBUTES}>
+    """,
+    RE_FLAGS_ISX,
+)
+_KEPT_CDATA_PATTERN: Final = compile_pattern(f"{KEPT_CDATA}+")
+_BLOCK_TAG_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*+(end)?block\b", re.I)
+
+
+def _reaches_past_cdata(contents: str) -> bool:
+    """Whether a djlint:off or a block tag in a CDATA section is about what follows it."""
+    # Only a block left open gets to the character after the contents.
+    blocks = _UNFORMATTED_BLOCK_PATTERN.finditer(f"{contents}]")
+    if any(block.end() > len(contents) for block in blocks):
+        return True
+    ends = _BLOCK_TAG_PATTERN.findall(contents)
+    return bool(ends) and ends.count("") * 2 != len(ends)
+
+
+def mask_cdata(html: str) -> tuple[str, list[str]]:
+    """Hide what is in the CDATA sections from the formatter pipeline.
+
+    It is text, so its whitespace and its tags have to stay. One character stands
+    for each of its own, so a line is as long as before.
+    """
+    contents: list[str] = []
+    if "<![CDATA[" not in html or KEPT_CDATA in html:
+        return html, contents
+
+    parts: list[str] = []
+    position = 0
+    for match in _CDATA_PATTERN.finditer(_disarm_unclosed_raw_text(html, closed_by_gt=True)[0]):
+        start, end = match.span("cdata")
+        text = html[start:end] if match["unclosed"] is None else ""
+        if text and not _reaches_past_cdata(text):
+            contents.append(text)
+            parts += html[position:start], KEPT_CDATA * len(text)
+            position = end
+    return "".join((*parts, html[position:])), contents
+
+
+def restore_cdata(html: str, contents: list[str]) -> str:
+    """Put what is in the CDATA sections back after formatting."""
+    if not contents:
+        return html
+    remaining = iter(contents)
+    return _KEPT_CDATA_PATTERN.sub(lambda _match: next(remaining), html)
 
 
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
