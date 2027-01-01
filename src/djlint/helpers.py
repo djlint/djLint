@@ -717,8 +717,8 @@ def _reaches_past_cdata(contents: str, block_names: set[str]) -> bool:
         if name is None or name["name"].lower() not in block_names:
             continue
         block = name["name"].lower()
-        # `{% set a = 1 %}` opens nothing, `{% set a %}` does.
-        if block == "set" and "=" in tag.group():
+        # `{% set a = 1 %}` opens nothing, `{% set a | f(b=1) %}` does.
+        if block == "set" and "=" in tag.group().partition("|")[0]:
             continue
         opened[block] = opened.get(block, 0) + (-1 if name["end"] else 1)
         if opened[block] < 0:
