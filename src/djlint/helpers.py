@@ -63,7 +63,7 @@ YAML_FRONT_MATTER: Final = r"""
     # so a block tag in it means "---" is a yaml document separator instead
     # spaces and tabs at the end of its closing line stay outside, so they are
     # trimmed like on any other line; other whitespace there is content
-    \A\s*---(?:(?!\{%)[\s\S])*?^---(?>[^\S\n]*[^\S\n \t])?(?=[ \t]*$)
+    \A[ \t\r\n]*---(?:(?!\{%)[\s\S])*?^---(?>[^\S\n]*[^\S\n \t])?(?=[ \t]*$)
 """
 
 

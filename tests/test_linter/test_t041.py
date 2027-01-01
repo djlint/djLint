@@ -232,6 +232,11 @@ test_data = [
         id="front matter after a blank line",
     ),
     pytest.param(
+        ('\u00a0\n---\ntitle: x\n---\n{% extends "base.html" %}'),
+        (True),
+        id="no front matter after a no-break space",
+    ),
+    pytest.param(
         (
             "{% comment %}djlint:off H025{% endcomment %}{% load x %}"
             "{% comment %}djlint:on{% endcomment %}"

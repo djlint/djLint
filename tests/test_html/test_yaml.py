@@ -159,6 +159,12 @@ test_data = [
         id="only_at_the_start_of_the_file",
     ),
     pytest.param(
+        ("\u00a0\n---\nlayout: <b>foo</b><br>bar\n---\n"),
+        ("\u00a0\n---\nlayout: <b>foo</b>\n<br>\nbar\n---\n"),
+        ({}),
+        id="a_no_break_space_before_it_is_content",
+    ),
+    pytest.param(
         ("---\nlayout: foo\n--- trailing\n<div></div>\n"),
         ("---\nlayout: foo\n--- trailing\n<div></div>\n"),
         ({}),
