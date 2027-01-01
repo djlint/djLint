@@ -6,7 +6,7 @@
 
 ### Bug fixes
 
-- Spaces and tabs after the closing `---` of front matter are removed in the first run. Before, with the content on the next line the first run added the blank line and left them for a second run. With `preserve_blank_lines` or `no_line_after_yaml` they could stay.
+- Spaces and tabs after the closing `---` of front matter are removed in the first run. Before, with `--- ` as the closing line and `<div></div>` on the next line, the first run added the blank line and kept the space for a second run. With `preserve_blank_lines` or `no_line_after_yaml` the space stayed.
 
 ## [1.55.10] - 2027-01-01
 
