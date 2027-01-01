@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- The escapes in the strings of `{% set %}` tags and function calls stay as written. Before, `{{ f("\u00e9") }}` became `{{ f("é") }}`, and on `{{ f("\ud83d\ude00") }}` djLint crashed with `UnicodeEncodeError: surrogates not allowed` and left the file empty.
+
 ## [1.55.8] - 2026-12-31
 
 ### Bug fixes

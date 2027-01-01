@@ -61,17 +61,14 @@ if TYPE_CHECKING:
 _QUOTE_STYLES: Final = {"double": QuoteStyle.PREFER_DOUBLE, "single": QuoteStyle.PREFER_SINGLE}
 _QUOTE_CHARACTERS: Final = {"double": '"', "single": "'"}
 _ESCAPE: Final = "\\"
-# A backslash JSON5 and Python do not read alike, as in "\d" or "\1", is held
-# behind this character while its string is laid out: JSON5 drops the one of
-# "\d", Python warns about it, and jinja keeps it. The character is one that
-# neither json.dumps() nor repr() escapes.
+# A backslash before anything but a quote, another backslash or a line break is
+# held behind this character while its string is laid out, so its escape stays as
+# written: what "\d", "\v" or "\u00e9" stands for depends on the template language.
+# The character is one that neither json.dumps() nor repr() escapes.
 _HELD_BACKSLASH: Final = "\u29f7"
-# The escape of the character itself is held too, so that it stays an escape.
 _BARE_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+[^\W\d]\w*+\s*+:")
 _BARE_CONSTANT_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+(?:None|True|False)\s*+:")
-_UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
-    r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux]|u29[fF]7)"""
-)
+_KEPT_ESCAPE_PATTERN: Final = compile_pattern(r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\n])""")
 # The raw text elements whose bodies --format-js and --format-css lay out.
 _RAW_TEXT_OPENINGS_SPREAD: Final = frozenset(("script", "style"))
 
@@ -261,8 +258,8 @@ def _load_json(config: Config, source: str) -> object:
 
 
 def _hold_backslashes(contents: str) -> str:
-    """Hold the backslashes of unknown escapes."""
-    return _UNKNOWN_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
+    """Hold the backslashes of the escapes that stay as written."""
+    return _KEPT_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
 
 
 def _restore_backslashes(contents: str) -> str:
