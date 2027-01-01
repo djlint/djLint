@@ -59,10 +59,9 @@ def has_unicode_line_break(source: str) -> bool:
 def _holds_code(opening_tag: str, source: str) -> bool:
     """Whether the script and its type are ones the beautifier can read.
 
-    Every type attribute in the opening tag is checked, so a conditional such
-    as `{% if a %}type="text/javascript"{% else %}type="text/html"{% endif %}`
-    leaves the script alone. A type a template tag writes may be anything, so
-    the script is left alone too.
+    A condition may write any of the types in its branches, so each of them has
+    to be one. A type a template tag writes may be anything, so the script is
+    left alone.
     """
     if has_unicode_line_break(source):
         return False
@@ -71,16 +70,12 @@ def _holds_code(opening_tag: str, source: str) -> bool:
     if token is None:
         return False
     for attribute in tokenize_attributes(opening_tag, token.name_end, token.attributes_end):
-        if attribute.name.lower() == "type":
-            script_type = (
-                ""
-                if attribute.value_start is None or attribute.value_end is None
-                else opening_tag[attribute.value_start : attribute.value_end].strip().lower()
-            )
-            if "{" in script_type or (
-                script_type not in _CODE_TYPES and not script_type.endswith("+json")
-            ):
-                return False
+        # A value apart from its name, as in `type{% if a %}="b"{% endif %}`, has none.
+        if attribute.name.lower() not in {"", "type"} or attribute.value_start is None:
+            continue
+        script_type = opening_tag[attribute.value_start : attribute.value_end].strip().lower()
+        if "{" in script_type or not (script_type in _CODE_TYPES or script_type.endswith("+json")):
+            return False
     return True
 
 

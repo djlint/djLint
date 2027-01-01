@@ -469,6 +469,22 @@ test_data = [
         id="a conditional unquoted non-code type leaves the script as written",
     ),
     pytest.param(
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>'),
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of the type leaves the script as written",
+    ),
+    pytest.param(
+        ('<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>var x=1;</script>'),
+        (
+            '<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>\n'
+            "    var x = 1;\n"
+            "</script>\n"
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a script that is code in every branch is formatted",
+    ),
+    pytest.param(
         ('<script {# type="text/html" #}>var x=1;</script>'),
         ('<script {# type="text/html" #}>\n    var x = 1;\n</script>\n'),
         ({"format_js": True, "profile": "django"}),
