@@ -213,6 +213,20 @@ test_data = [
         ({"max_attribute_length": 20, "profile": "django"}),
         id="and when the first value goes on after the line",
     ),
+    pytest.param(
+        ('{{ f( "<a " ) }} <a class="one" href="/a/b/c">z</a>\n'),
+        ('{{ f("<a ") }} <a class="one"\n                  href="/a/b/c">z</a>\n'),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and when a string in the call looks like a tag",
+    ),
+    pytest.param(
+        ('<!-- <a " --> {{ f( x ) }} <a class="one" href="/a/b/c">z</a>\n'),
+        (
+            '<!-- <a " --> {{ f(x) }} <a class="one"\n                            href="/a/b/c">z</a>\n'
+        ),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and when a comment before it does",
+    ),
 ]
 
 

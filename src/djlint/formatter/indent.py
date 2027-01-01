@@ -165,16 +165,16 @@ _FUNCTION_CONTENT_PATTERN: Final = compile_pattern(
     RE_FLAGS_IMSX,
 )
 
+# A template tag, a comment, or a tag of the markup, with the group set if its
+# line ends in it. Another opener ends the search for the end of a template tag, so a run of
+# them that are never closed is read once.
+_TEMPLATE_TAG_ON_LINE: Final = r"\{\{(?:(?!\}\}|\{\{)[^\n])*+\}\}|\{%(?:(?!%\}|\{%)[^\n])*+%\}|\{\#(?:(?!\#\}|\{\#)[^\n])*+\#\}"
 _TAG_ON_LINE_PATTERN: Final = compile_pattern(
-    r"""
-    <[a-z]
-    (?:
-        # Another opener ends the search for the end of a template tag, so a run
-        # of them that are never closed is read once.
-        \{\{(?:(?!\}\}|\{\{)[^\n])*+\}\}
-        |\{%(?:(?!%\}|\{%)[^\n])*+%\}
-        |"[^"\n]*"|'[^'\n]*'|[^<>"'\n]
-    )*+
+    rf"""
+    {_TEMPLATE_TAG_ON_LINE}
+    |<!--(?:(?!-->|<!--)[^\n])*+-->
+    |<[a-z]
+    (?:{_TEMPLATE_TAG_ON_LINE}|"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*+
     (?:["'][^\n]*+)?      # a value that goes on after the line
     (?P<left_open>$)?
     """,
