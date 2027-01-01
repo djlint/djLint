@@ -257,7 +257,7 @@ kept = [
     ),
     pytest.param(
         '<p>{{ f("\\ufdd2\\ufdd3") }}</p>\n',
-        '<p>{{ f("\ufdd2\ufdd3") }}</p>\n',
+        '<p>{{ f("\\ufdd2\\ufdd3") }}</p>\n',
         {},
         id="escapes of what stands for a letter of the tags",
     ),

@@ -161,7 +161,7 @@ def reformat_file(config: Config, this_file: Path) -> dict[str, tuple[str, ...]]
     format_message, beautified_code = reformat_string(config, rawcode, str(this_file))
 
     if config.check is not True and beautified_code != rawcode:
-        with this_file.open("w", encoding="utf-8", newline="") as f:
-            f.write(beautified_code)
+        # Encoded first: if that fails, the file is still whole.
+        this_file.write_bytes(beautified_code.encode("utf-8"))
 
     return format_message

@@ -229,6 +229,16 @@ test_data = [
         '{% set x = "\\\t" %}\n',
         id="a_backslash_before_a_tab_does_not_escape_the_escape_of_the_tab",
     ),
+    pytest.param(
+        r"{% set x = ['\ud83d\ude00', '\u00e9\x41', '\b\f\v\0'] %}",
+        '{% set x = ["\\ud83d\\ude00", "\\u00e9\\x41", "\\b\\f\\v\\0"] %}\n',
+        id="escapes_of_characters_are_kept",
+    ),
+    pytest.param(
+        r"{{ field('\ud83d\ude00 \u00e9') }}",
+        '{{ field("\\ud83d\\ude00 \\u00e9") }}\n',
+        id="escapes_of_characters_in_a_call_are_kept",
+    ),
     pytest.param("{% set x = () %}", "{% set x = () %}\n", id="issue_3294_empty_tuple"),
     pytest.param("{% set x = (1,2) %}", "{% set x = (1, 2) %}\n", id="tuple"),
     pytest.param("{% set x = 1,2 %}", "{% set x = 1, 2 %}\n", id="tuple_without_parentheses"),
