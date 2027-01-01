@@ -135,6 +135,12 @@ test_data = [
         id="a_tab_before_a_no_break_space_after_the_closing_delimiter_stays",
     ),
     pytest.param(
+        ("---\nlayout: foo\n---\u00a0 \t\n<div></div>\n"),
+        ("---\nlayout: foo\n---\u00a0\n\n<div></div>\n"),
+        ({}),
+        id="spaces_after_a_no_break_space_after_the_closing_delimiter",
+    ),
+    pytest.param(
         ("<div></div>\n---\nlayout: foo\n---\n"),
         ("<div></div>\n---\nlayout: foo\n---\n"),
         ({}),
