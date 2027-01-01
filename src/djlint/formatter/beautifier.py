@@ -93,6 +93,15 @@ def beautify_indented(
     )
 
 
+def _takes_delimiter_apart(source: str, beautified: str) -> bool:
+    """Whether the beautifier read an HTML comment or a CDATA delimiter as operators.
+
+    Without a section, a "]]>" is code, as in `a[b[0]]>1`.
+    """
+    delimiters = ("<!--", "<![CDATA[", "]]>") if "<![CDATA[" in source else ("<!--",)
+    return any(source.count(delimiter) != beautified.count(delimiter) for delimiter in delimiters)
+
+
 def format_blocks(
     html: str,
     config: Config,
@@ -139,7 +148,11 @@ def format_blocks(
         masked, replacements = mask_template_tags(config, source)
         beautified = beautify_indented(masked, beautify, beautifier_config, indent, level=1)
         # In `1{{ zeros }}` the marker is taken apart as the end of a number.
-        if beautified is None or any(marker not in beautified for marker, _ in replacements):
+        if (
+            beautified is None
+            or any(marker not in beautified for marker, _ in replacements)
+            or _takes_delimiter_apart(masked, beautified)
+        ):
             return html[match.start() : match.end()]
         beautified = f"\n{beautified}"
 
