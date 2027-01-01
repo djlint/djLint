@@ -183,6 +183,36 @@ test_data = [
         ({"max_attribute_length": 20, "profile": "django"}),
         id="and so may a complete template block",
     ),
+    pytest.param(
+        ('{{ f( x ) }} <a class="one" href="/a/b/c">z</a>\n'),
+        ('{{ f(x) }} <a class="one"\n              href="/a/b/c">z</a>\n'),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="attributes line up after a call on the same line that gets shorter",
+    ),
+    pytest.param(
+        ('<p>{% set x = [1,2] %}<a class="one" href="/a/b/c">z</a></p>\n'),
+        (
+            '<p>{% set x = [1, 2] %}<a class="one"\n                          href="/a/b/c">z</a></p>\n'
+        ),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and after a set that gets longer",
+    ),
+    pytest.param(
+        (
+            '{{ f( x ) }} <b>{{ f( x ) }}</b> <a {% if a > 1 %}class="one"{% endif %} title="a > b" href="/a/b/c">z</a>\n'
+        ),
+        (
+            '{{ f(x) }} <b>{{ f(x) }}</b> <a {% if a > 1 %}class="one"{% endif %}\n                                title="a > b"\n                                href="/a/b/c">z</a>\n'
+        ),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and with a tag between them and a greater-than sign in the attributes",
+    ),
+    pytest.param(
+        ('{{ f( x ) }} <a title="one\n two" href="/a/b/c">z</a>\n'),
+        ('{{ f(x) }} <a title="one\n two"\n              href="/a/b/c">z</a>\n'),
+        ({"max_attribute_length": 20, "profile": "django"}),
+        id="and when the first value goes on after the line",
+    ),
 ]
 
 

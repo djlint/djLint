@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Attributes on lines of their own line up in the first run when a function call or a `{% set %}` before the tag on its line is laid out anew. Before, in `{{ url( x ) }} <a class="..." href="...">` with long attributes, the `href` was aligned with where the tag stood before the spaces in the call were removed, so it was two columns off and `--check` failed right after `--reformat`.
+
 ## [1.55.9] - 2027-01-01
 
 ### Bug fixes

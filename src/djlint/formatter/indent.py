@@ -165,6 +165,16 @@ _FUNCTION_CONTENT_PATTERN: Final = compile_pattern(
     RE_FLAGS_IMSX,
 )
 
+_TAG_ON_LINE_PATTERN: Final = compile_pattern(
+    r"""
+    <[a-z]
+    (?:\{\{(?:(?!\}\})[^\n])*+\}\}|\{%(?:(?!%\})[^\n])*+%\}|"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*+
+    (?:["'][^\n]*+)?      # a value that goes on after the line
+    (?P<left_open>$)?
+    """,
+    RE_FLAGS_IMX,
+)
+
 
 def _blank_quotes(match: re.Match[str]) -> str:
     return match.group().replace('"', "_").replace("'", "_")
@@ -1343,14 +1353,34 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
 
     spread = False
 
+    @cache
+    def open_tag_start(html: str, line_start: int) -> int:
+        """Where the tag starts that goes on after its line, or -1."""
+        line_end = html.find("\n", line_start)
+        for tag in _TAG_ON_LINE_PATTERN.finditer(html, line_start, line_end):
+            if tag["left_open"] is not None:
+                return tag.start()
+        return -1
+
     def note_spread(html: str, match: re.Match[str], laid_out: str) -> str:
+        """Note a change that what is around the match was not laid out for.
+
+        That is a line break the match got or lost, or another width in front
+        of a tag whose attributes are aligned on the lines after it.
+        """
         nonlocal spread
-        if not spread and ("\n" in laid_out) != ("\n" in match.group()):
-            line_start = html.rfind("\n", 0, match.start()) + 1
+        written = match.group()
+        if spread or laid_out == written:
+            return laid_out
+        line_start = html.rfind("\n", 0, match.start()) + 1
+        if ("\n" in laid_out) != ("\n" in written):
             line_end = html.find("\n", match.end())
             spread = bool(
                 html[line_start : match.start()].strip() or html[match.end() : line_end].strip()
             )
+        elif len(laid_out.rpartition("\n")[2]) != len(written.rpartition("\n")[2]):
+            last_line_start = html.rfind("\n", 0, match.end()) + 1
+            spread = open_tag_start(html, last_line_start) >= match.end()
         return laid_out
 
     def format_set(config: Config, html: str, match: re.Match[str]) -> str:
