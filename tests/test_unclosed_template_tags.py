@@ -53,6 +53,8 @@ sources = [
     pytest.param("<b " + "{%a%}" * 8000 + ">x", id="an inline tag of tags never closed"),
     pytest.param("<img " + "{%a%}" * 8000 + ">x", id="an img tag of tags"),
     pytest.param("<html " + "{%a%}" * 8000 + ">x", id="an html tag of tags"),
+    pytest.param("{{ f( x ) }} <a " + "{{ " * 8000, id="variables in a tag after a call"),
+    pytest.param("{% set x = [1,2] %} <a " + "{% " * 8000, id="blocks in a tag after a set"),
 ]
 
 

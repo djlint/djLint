@@ -168,7 +168,13 @@ _FUNCTION_CONTENT_PATTERN: Final = compile_pattern(
 _TAG_ON_LINE_PATTERN: Final = compile_pattern(
     r"""
     <[a-z]
-    (?:\{\{(?:(?!\}\})[^\n])*+\}\}|\{%(?:(?!%\})[^\n])*+%\}|"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*+
+    (?:
+        # Another opener ends the search for the end of a template tag, so a run
+        # of them that are never closed is read once.
+        \{\{(?:(?!\}\}|\{\{)[^\n])*+\}\}
+        |\{%(?:(?!%\}|\{%)[^\n])*+%\}
+        |"[^"\n]*"|'[^'\n]*'|[^<>"'\n]
+    )*+
     (?:["'][^\n]*+)?      # a value that goes on after the line
     (?P<left_open>$)?
     """,
