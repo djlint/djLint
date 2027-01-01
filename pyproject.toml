@@ -74,7 +74,7 @@ dev = [
   "covdefaults==2.3.0",
   "pytest-cov==7.1.0",
   "ruff==0.17.8",
-  "types-pyyaml==6.0.12.20261226",
+  "types-pyyaml==6.0.12.20261229",
   "types-regex==2026.12.28.20261227",
   { include-group = "test" },
 ]
@@ -120,7 +120,7 @@ dependencies = [
   "jsbeautifier==2.0.3",
   "json5==0.18.0",
   "mypy==2.5.0",
-  "types-pyyaml==6.0.12.20261226",
+  "types-pyyaml==6.0.12.20261229",
   "types-regex==2026.12.28.20261227",
 ]
 enable-by-default = false
