@@ -97,7 +97,8 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
 
     indented_code, spread = indent_html(condensed, config)
 
-    beautified_code = condense_html(indented_code, config, authored_html=compressed)
+    beautified_code, moved = condense_html(indented_code, config, authored_html=compressed)
+    spread = spread or moved
 
     beautified_code, moved = name_endblocks(beautified_code, config)
     spread = spread or moved

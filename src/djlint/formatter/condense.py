@@ -399,10 +399,19 @@ def _rendered_whitespace(text: str, left: _Neighbour, right: _Neighbour) -> str:
     return text
 
 
-def condense_html(html: str, config: Config, authored_html: str | None = None) -> str:
-    """Put short tags back on a single line."""
+def condense_html(html: str, config: Config, authored_html: str | None = None) -> tuple[str, bool]:
+    """Put short tags back on a single line, and tell if one moved markup after it."""
     if config.preserve_leading_space:
-        return html
+        return html, False
+
+    moved = False
+
+    def note_moved(match: re.Match[str], condensed: str) -> str:
+        nonlocal moved
+        if not moved and condensed != match.group():
+            line_end = match.string.find("\n", match.end())
+            moved = bool(match.string[match.end() : line_end].strip())
+        return condensed
 
     blank_line_after_patterns = tuple(
         compile_pattern(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
@@ -532,7 +541,8 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         spread = format_attributes(config, opening, token, match.string[line_start : match.start()])
         return spread + condensed[len(opening) :]
 
-    func = partial(condense_html_line, config, html)
+    def func(match: re.Match[str]) -> str:
+        return note_moved(match, condense_html_line(config, html, match))
 
     html_line_pattern = compile_pattern(
         rf"(<({config.optional_single_line_html_tags})\b{TAG_ATTRIBUTES}>)\s*+([^<\n]*?)\s*+(</(\2)>)",
@@ -581,13 +591,12 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
 
         return condense_line(config, html, match, inline=True, template=True, edges=edges)
 
-    func = partial(condense_template_line, config, html)
     condensed = compile_pattern(
         rf"((?:\s|^){{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}})\s*+([^%\n]*?)\s*+({{%[-+]?[ ]++end(\2)[ ]*?%}})",
         RE_FLAGS_IMX,
-    ).sub(func, html)
+    ).sub(lambda match: note_moved(match, condense_template_line(config, html, match)), html)
     if condensed == html:
-        return html
+        return html, moved
 
     def condense_html_around_template_line(match: re.Match[str]) -> str:
         """Join an element to the template block that was just put on one line.
@@ -601,6 +610,6 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
             match.group(3)
         ):
             return match.group()
-        return condense_html_line(config, condensed, match)
+        return note_moved(match, condense_html_line(config, condensed, match))
 
-    return html_line_pattern.sub(condense_html_around_template_line, condensed)
+    return html_line_pattern.sub(condense_html_around_template_line, condensed), moved

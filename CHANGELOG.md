@@ -6,6 +6,7 @@
 
 ### Bug fixes
 
+- Attributes on lines of their own line up in the first run when an element in front of the tag is put on one line. Before, in `<span {% if a %}id="x"{% endif %}>`, `x` and `</span><a class="..." href="...">` on three lines, with long attributes on the link, the `href` was lined up before the `<span>` was joined, so it was under the wrong column and `--check` failed right after `--reformat`.
 - Spaces and tabs after the closing `---` of front matter are removed in the first run. Before, with `--- ` as the closing line and `<div></div>` on the next line, the first run added the blank line and kept the space for a second run. With `preserve_blank_lines` or `no_line_after_yaml` the space stayed.
 
 ## [1.55.10] - 2027-01-01

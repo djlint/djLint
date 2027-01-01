@@ -235,6 +235,22 @@ test_data = [
         ({"max_attribute_length": 20, "name_endblocks": True, "profile": "django"}),
         id="and after an endblock that gets a name",
     ),
+    pytest.param(
+        ('<span {% if a %}id="x"{% endif %}>\nx\n</span><a class="one" href="/a/b/c">z</a>\n'),
+        (
+            '<span {% if a %}id="x"{% endif %}>x </span><a class="one"\n                                              href="/a/b/c">z</a>\n'
+        ),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and after an element that is put on one line",
+    ),
+    pytest.param(
+        ('<div>\nx\n</div><span {% if a > 2 %}id="x"{% endif %} title="abcdef">s</span>\n'),
+        (
+            '<div>x</div><span {% if a > 2 %}id="x"{% endif %}\n                  title="abcdef">s</span>\n'
+        ),
+        ({"max_attribute_length": 20, "profile": "jinja"}),
+        id="and when the tag after that element has a condition",
+    ),
 ]
 
 
