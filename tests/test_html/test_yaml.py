@@ -141,6 +141,18 @@ test_data = [
         id="spaces_after_a_no_break_space_after_the_closing_delimiter",
     ),
     pytest.param(
+        ("\n \n---\nmenu:\n    main:  [a <br> b]\n---\n<div></div>\n"),
+        ("---\nmenu:\n    main:  [a <br> b]\n---\n\n<div></div>\n"),
+        ({}),
+        id="after_blank_lines",
+    ),
+    pytest.param(
+        ("\n---\nmenu:\n    main: a\n---\n\n<div></div>\n"),
+        ("\n---\nmenu:\n    main: a\n---\n\n<div></div>\n"),
+        ({"preserve_blank_lines": True}),
+        id="after_a_blank_line_preserve_blank_lines",
+    ),
+    pytest.param(
         ("<div></div>\n---\nlayout: foo\n---\n"),
         ("<div></div>\n---\nlayout: foo\n---\n"),
         ({}),
