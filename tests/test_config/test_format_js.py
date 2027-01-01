@@ -442,6 +442,60 @@ test_data = [
         ({"format_js": True, "format_css": True}),
         id="a brace pair in the text hides no script",
     ),
+    pytest.param(
+        ('<script {% if x %}type="text/x-template"{% endif %}><div><span>hi</span></div></script>'),
+        (
+            '<script {% if x %}type="text/x-template"{% endif %}><div><span>hi</span></div></script>\n'
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional non-code type leaves the script as written",
+    ),
+    pytest.param(
+        (
+            '<script {% if x %}type="text/javascript"{% else %}type="text/html"{% endif %}>'
+            "<div>hi</div></script>"
+        ),
+        (
+            '<script {% if x %}type="text/javascript"{% else %}type="text/html"{% endif %}>'
+            "<div>hi</div></script>\n"
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional javascript or html type leaves the script as written",
+    ),
+    pytest.param(
+        ("<script {% if x %}type=text/x-template{% endif %}><div>hi</div></script>"),
+        ("<script {% if x %}type=text/x-template{% endif %}><div>hi</div></script>\n"),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional unquoted non-code type leaves the script as written",
+    ),
+    pytest.param(
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>'),
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of the type leaves the script as written",
+    ),
+    pytest.param(
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>var x=1;</script>'),
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>\n    var x = 1;\n</script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of another attribute is no type",
+    ),
+    pytest.param(
+        ('<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>var x=1;</script>'),
+        (
+            '<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>\n'
+            "    var x = 1;\n"
+            "</script>\n"
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a script that is code in every branch is formatted",
+    ),
+    pytest.param(
+        ('<script {# type="text/html" #}>var x=1;</script>'),
+        ('<script {# type="text/html" #}>\n    var x = 1;\n</script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a type in a template comment does not hide javascript",
+    ),
 ]
 
 
