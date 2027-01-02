@@ -20,14 +20,12 @@ jobs:
           # one runner building every wheel in a row.
           - os: ubuntu-26.04
             archs: x86_64
-          - os: ubuntu-26.04
-            archs: i686
           - os: ubuntu-26.04-arm
             archs: aarch64
-          - os: ubuntu-26.04-arm
-            archs: armv7l
           - os: windows-11-vs2026-arm
+          # By default it builds 32-bit wheels too.
           - os: windows-2025
+            archs: AMD64
       fail-fast: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

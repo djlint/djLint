@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Packaging
+
+- PyPI has no compiled wheels for 32-bit systems (`win32`, `i686` and `armv7l`) anymore. Nobody seems to install them, and they took up 40% of each release. djLint still installs and works there, from the wheel in pure Python, only slower. The npm package for 32-bit Windows uses it too.
+
 ## [1.56.0] - 2027-01-02
 
 ### Feature
