@@ -402,6 +402,11 @@ test_data = [
         ),
         id="comment_marker_in_a_style_or_script_opens_nothing",
     ),
+    pytest.param(
+        ("<{% comment a %}  b>c</{% comment a %}>\n"),
+        ("<{% comment a %} b>c</{% comment a %}>\n"),
+        id="comment_that_nothing_closes_in_the_name_of_a_tag",
+    ),
 ]
 
 

@@ -661,7 +661,9 @@ def _renamed(html: str, positions: Iterable[int]) -> str:
 # Each group of names but the first is a kind: the ignored block patterns let
 # the end tag of any name in it close any other.
 _BLOCK_TAG_PATTERN: Final = compile_pattern(
-    r"\{%[-+]?\s*+(end)?(?:(comment)|(blocktrans)|(schema|javascript|style))", re.I
+    r"\{%[-+]?\s*+(end)?"
+    r"(?:(comment)|(blocktrans(?:late)?)|(schema|javascript|style(?:sheet)?))\b",
+    re.I,
 )
 
 

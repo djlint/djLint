@@ -82,6 +82,16 @@ def _same_length_blank(match: re.Match[str]) -> str:
     return " " * len(match.group())
 
 
+def _blank_comment_blocks(html: str) -> str:
+    parts: list[str] = []
+    position = 0
+    for block in _TEMPLATE_COMMENT_BLOCK_PATTERN.finditer(disarm_unclosed_blocks(html)):
+        start, end = block.span()
+        parts += html[position:start], " " * (end - start)
+        position = end
+    return "".join((*parts, html[position:]))
+
+
 def _tokenizer_source(html: str, config: Config) -> str:
     """Blank out what the tag tokenizer should not read as markup.
 
@@ -99,9 +109,7 @@ def _tokenizer_source(html: str, config: Config) -> str:
         if "{#" in html:
             html = config.unformatted_blocks_pattern.sub(_same_length_blank, html)
         if "comment" in html:
-            html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(
-                _same_length_blank, disarm_unclosed_blocks(html)
-            )
+            html = _blank_comment_blocks(html)
 
     if "endblocktrans" in html or "endfilter" in html or KEPT_TRANS in html:
         html = config.verbatim_text_blocks_pattern.sub(_same_length_blank, html)
