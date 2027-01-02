@@ -594,8 +594,11 @@ _RAW_TEXT_TAG_PATTERN: Final = compile_pattern(
 )
 
 
+_CODE_BLOCK_OPENING_PATTERN: Final = compile_pattern(r"<\?\K(?:php|python)", re.I)
+
+
 def _disarm_unclosed_raw_text(html: str, *, closed_by_gt: bool) -> tuple[str, tuple[int, ...]]:
-    """Rename the raw text elements and comments that nothing closes.
+    """Rename the raw text elements, comments and `<?php` blocks that nothing closes.
 
     A pattern reading a body up to its closing tag reads the rest of the
     file for one that has none, and again from each one after it, so a run
@@ -625,6 +628,10 @@ def _disarm_unclosed_raw_text(html: str, *, closed_by_gt: bool) -> tuple[str, tu
         start + 1 for start, name in openings if last_closing.get(name, -1) < start + 1 + len(name)
     ]
     renamed.extend(_unclosed_comments(html))
+    renamed.extend(
+        code.start()
+        for code in _CODE_BLOCK_OPENING_PATTERN.finditer(html, max(html.rfind("?>"), 0))
+    )
     if not renamed:
         return html, ()
     return _renamed(html, renamed), tuple(renamed)

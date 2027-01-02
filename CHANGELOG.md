@@ -6,7 +6,7 @@
 
 ### Feature
 
-- A `chameleon` profile for [Chameleon](https://chameleon.readthedocs.io/) templates and the page templates of Zope and Plone. The linter reads the TAL, METAL and i18n statements and stays silent where one of them decides: with `<img src="a.png" tal:attributes="alt item.alt">`, `H013` doesn't ask for an `alt`, and `H016` doesn't ask a macro or a part of a page for a `<title>`. Other profiles report both. The lines in an element such as `tal:block` or `metal:slot` are indented like any other block. The code in a `${}` expression stays as written, and so does a script or style with Chameleon syntax under `--format-js` or `--format-css`. There are two new pre-commit hooks for `.pt`, `.zpt` and `.cpt` files, `djlint-chameleon` and `djlint-reformat-chameleon`.
+- A `chameleon` profile for [Chameleon](https://chameleon.readthedocs.io/) templates and the page templates of Zope and Plone. The linter reads the TAL, METAL and i18n statements and stays silent where one of them decides: with `<img src="a.png" tal:attributes="alt item.alt">`, `H013` doesn't ask for an `alt`, and `H016` doesn't ask a macro or a part of a page for a `<title>`. Other profiles report both. The lines in an element such as `tal:block` or `metal:slot` are indented like any other block. The code in a `${}` expression stays as written, and `--format-js` and `--format-css` don't beautify a script or style with Chameleon syntax in it. There are two new pre-commit hooks for `.pt`, `.zpt` and `.cpt` files, `djlint-chameleon` and `djlint-reformat-chameleon`.
 
 ### Bug fixes
 

@@ -61,11 +61,10 @@ _SCRIPT_SYNTAX: Final = {
     "chameleon": ("${", "<?python", "<tal:", "<metal:"),
 }
 # What Mako's lexer reads in an expression to find the brace that ends it:
-# a comment, a string, which may hold a brace, and a bracket. A comment stops
-# at a "${", for the same reason as `_expression_end()`.
+# the start of a comment, a string, which may hold a brace, and a bracket.
 _EXPRESSION_TOKEN_PATTERN: Final = compile_pattern(
     r"""
-      \#(?:(?!\$\{)[^\n])*+\n?
+      \#
     | "{3}(?:[^\\]|\\.)*?"{3} | '{3}(?:[^\\]|\\.)*?'{3}
     | "(?:[^\\"]++|\\.)*+" | '(?:[^\\']++|\\.)*+'
     | [{}()\[\]]
@@ -78,8 +77,11 @@ _BRACKETS: Final = {"{": (0, 1), "}": (0, -1), "(": (1, 1), ")": (1, -1), "[": (
 # continuation that runs over lines.
 _SPANS_LINES_PATTERN: Final = compile_pattern(r"""'{3}|"{3}|\\\n""")
 # An expression of Chameleon that is text, as in `${string:{a} ${b}}`, which may
-# also come after others: `${a | string:b}`.
-_TEXT_EXPRESSION_PATTERN: Final = compile_pattern(r"""\$\{[^{}"']*?\bstring:""")
+# also come after others, as in `${a | string:b}`, or after a type that takes one.
+# In python, as in `${a[string:b]}`, it is no more than a name.
+_TEXT_EXPRESSION_PATTERN: Final = compile_pattern(
+    r"""\$\{\s*+(?:[^{}"'|]*+\|\s*+)*?(?:[\w-]++:\s*+)*?string:"""
+)
 _BRACE_PATTERN: Final = compile_pattern(r"[{}]")
 # The digits of an identity, more of them than a template has expressions, so that
 # one is enough for `${x}`: the ascii ones, then ideographs from U+4E00 on.
@@ -146,24 +148,45 @@ def _covers(spans: list[tuple[int, int]]) -> Callable[[int, int], bool]:
     return covered
 
 
-def _expression_end(html: str, start: int, stop: int) -> int:
+def _expression_end(
+    html: str, start: int, stop: int, after_comments: dict[tuple[int, ...], int]
+) -> int:
     """Where the expression that opens at start ends before stop, or -1.
 
     As in Mako, the expression ends at the first "}" outside a string or a
     comment where no bracket of any kind is open. A "${" there opens another
     one, so this one has no end, and no text is read again for each "${" after it.
+    A comment may hold many a "${" too. What is after it is the same for each, so
+    `after_comments` keeps where the expression ends from there.
     """
     levels = [0, 0, 0]
-    for token in _EXPRESSION_TOKEN_PATTERN.finditer(html, start + 2, stop):
-        bracket = _BRACKETS.get(token.group())
-        if bracket is None:
-            continue
-        if token.group() == "}" and max(levels) <= 0:
-            return token.end()
-        if html.startswith("${", token.start() - 1):
-            return -1
-        levels[bracket[0]] += bracket[1]
-    return -1
+    comments: list[tuple[int, ...]] = []
+    end = -1
+    token = _EXPRESSION_TOKEN_PATTERN.search(html, start + 2, stop)
+    while token is not None:
+        text = token.group()
+        position = token.end()
+        bracket = _BRACKETS.get(text)
+        if text == "#":
+            position = html.find("\n", position, stop)
+            if position < 0:
+                break
+            comment = (position, stop, *levels)
+            known = after_comments.get(comment)
+            if known is not None:
+                end = known
+                break
+            comments.append(comment)
+        elif bracket is not None:
+            if text == "}" and max(levels) <= 0:
+                end = position
+                break
+            if html.startswith("${", position - 2):
+                break
+            levels[bracket[0]] += bracket[1]
+        token = _EXPRESSION_TOKEN_PATTERN.search(html, position, stop)
+    after_comments.update(dict.fromkeys(comments, end))
+    return end
 
 
 def _brace_ends(html: str) -> dict[int, int]:
@@ -191,6 +214,7 @@ def _expressions(
     """
     found: list[tuple[int, int, bool]] = []
     brace_ends: dict[int, int] | None = None
+    after_comments: dict[tuple[int, ...], int] = {}
     block_starts = [block_start for block_start, _ in python_blocks]
     start = html.find("${")
     while start >= 0:
@@ -208,7 +232,7 @@ def _expressions(
             if html.find("<", start, max(end, start)) >= 0:
                 end = -1
         else:
-            end = _expression_end(html, start, block_end if in_block else len(html))
+            end = _expression_end(html, start, block_end if in_block else len(html), after_comments)
         if end < 0 or not html[start + 2 : end - 1].strip():
             start = html.find("${", start + 2)
             continue

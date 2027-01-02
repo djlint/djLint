@@ -216,6 +216,18 @@ test_data = [
         id="the lines of an expression move with its first",
     ),
     pytest.param(
+        ('<p>\n    ${(1  # ${a}\n    ) if b else "{{c}}"}\n</p>\n'),
+        ('<p>\n    ${(1  # ${a}\n    ) if b else "{{c}}"}\n</p>\n'),
+        ({}),
+        id="an opener in a comment of an expression",
+    ),
+    pytest.param(
+        ('<p>${a[string:b] + "}" + "{{c}}"}</p>\n'),
+        ('<p>${a[string:b] + "}" + "{{c}}"}</p>\n'),
+        ({}),
+        id="a slice from a name like an expression type",
+    ),
+    pytest.param(
         ("<div>\n<p>${f(1,\n      2)}${g(3,\n      4)}</p>\n</div>\n"),
         (
             "<div>\n    <p>\n        ${f(1,\n              2)}${g(3,\n              4)}\n"

@@ -38,6 +38,30 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             id="a doubled semicolon is part of the expression",
         ),
         pytest.param(
+            '<img src="a" tal:attributes="title string:a;;; alt b" />',
+            "H013",
+            False,
+            id="a part after a doubled semicolon",
+        ),
+        pytest.param(
+            '<img src="a" tal:attributes="title string:a&amp; alt b" />',
+            "H013",
+            True,
+            id="a character reference in an expression",
+        ),
+        pytest.param(
+            '<img src="a" tal:attributes="title string:a&amp;; alt b" />',
+            "H013",
+            False,
+            id="a part after a character reference",
+        ),
+        pytest.param(
+            '<img src="a" i18n:attributes="title; alt b" />',
+            "H013",
+            False,
+            id="an attribute a translation writes",
+        ),
+        pytest.param(
             '<img src="a" tal:attributes="attrs" />', "H013", False, id="a dict of attributes"
         ),
         pytest.param('<img tal:replace="a" />', "H013", False, id="an element that is replaced"),
@@ -70,6 +94,12 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             "H013",
             False,
             id="an element out of the slots",
+        ),
+        pytest.param(
+            '<p metal:extend-macro="a"><img src="b" /></p>',
+            "H013",
+            False,
+            id="an element out of the slots of an extended macro",
         ),
         pytest.param('<img src="" tal:attributes="src a" />', "H056", False, id="an empty value"),
         pytest.param(
@@ -198,6 +228,12 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             id="a cell next to one with a condition",
         ),
         pytest.param(
+            '<table><thead><tr><th tal:repeat="a b">a</th><td>c</td></tr></thead></table>',
+            "H044",
+            False,
+            id="a cell next to one that may be repeated no time",
+        ),
+        pytest.param(
             '<table><thead><tr><th tal:condition="b">a</th><th>c</th><td>d</td></tr></thead></table>',
             "H044",
             True,
@@ -272,6 +308,21 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
         ),
         pytest.param('<video tal:content="a"></video>', "H057", False, id="a video with a content"),
         pytest.param(
+            '<video tal:on-error="structure a"></video>',
+            "H057",
+            False,
+            id="a video that an error fills",
+        ),
+        pytest.param(
+            '<html tal:content="structure a"></html>', "H016", False, id="a page with a content"
+        ),
+        pytest.param(
+            '<html tal:content="structure a"></html>',
+            "H005",
+            True,
+            id="a page with a content and no language",
+        ),
+        pytest.param(
             '<div><pre tal:content="a" /><p>b</p></div>',
             "H025",
             False,
@@ -310,6 +361,9 @@ def test_match_is_as_written() -> None:
         pytest.param("<?python a\n" * 5000, id="python blocks never closed"),
         pytest.param("${ a\n" * 5000, id="expressions never closed"),
         pytest.param("${ # " * 10000, id="comments in expressions never closed"),
+        pytest.param(
+            "${ # " * 5000 + "\n" + "( " * 5000, id="brackets after many expressions in a comment"
+        ),
         pytest.param("${string:" * 10000 + "}", id="expressions in expressions that are text"),
         pytest.param("<video>" * 3000 + "</video>" * 3000, id="videos in videos"),
         pytest.param('<pre a="b\n' * 4000, id="tags each opening a value"),

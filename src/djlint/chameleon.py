@@ -97,13 +97,22 @@ _CONDITIONAL: Final = frozenset((
     "metal:fill-slot",
     "tal:case",
     "tal:condition",
+    "tal:repeat",
 ))
-_HOLDS_AN_EXAMPLE: Final = frozenset(("metal:use-macro", "tal:content", "tal:replace"))
+_HOLDS_AN_EXAMPLE: Final = frozenset((
+    "metal:extend-macro",
+    "metal:use-macro",
+    "tal:content",
+    "tal:replace",
+))
+# A statement that puts something else into its element, if only after an error.
+_FILLS: Final = frozenset(("tal:content", "tal:on-error"))
 # What is in the page even if the element around it holds only an example: the
 # slot that `metal:use-macro` fills, and a macro another template uses.
 _IS_USED_ALONE: Final = frozenset(("metal:define-macro", "metal:fill-slot"))
-# A ";" ends a part of a `tal:attributes`, and ";;" is one in an expression.
-_PART_END_PATTERN: Final = compile_pattern(r"(?<!;);(?!;)")
+# A ";" ends a part of a `tal:attributes`, unless it ends a character reference.
+# ";;" is one in an expression.
+_PART_PATTERN: Final = compile_pattern(r"(?:[^&;]++|&(?:\#?\w{1,8};)?+|;;)++")
 # A part with no name, as in `tal:attributes="attrs"`, is a dict of attributes.
 _WRITTEN_NAME_PATTERN: Final = compile_pattern(r"\s*([-.:\w@]*[-\w])\s+\S")
 _ATTRIBUTE_NAME_PATTERN: Final = compile_pattern(r"[-.:\w]+")
@@ -155,6 +164,8 @@ class _Tag(NamedTuple):
     is_conditional: bool
     # Whether only what is in the element is ever in the page.
     is_never_kept: bool
+    # Whether a statement may put something else into the element.
+    is_filled: bool
     defines_macro: bool
     # The span of the innermost element with a condition that holds it. What is in
     # the same one, or in one around it, is in the page whenever the tag is.
@@ -171,7 +182,7 @@ class _Around(NamedTuple):
 
 
 def _statements(html: str, token: TagToken) -> dict[str, str]:
-    """The TAL and METAL statements of a tag, by name.
+    """The statements of a tag that the rules ask about, by name.
 
     On an element of theirs, as `<tal:block condition="a">`, they need no prefix.
     """
@@ -183,7 +194,7 @@ def _statements(html: str, token: TagToken) -> dict[str, str]:
         name = attribute.name.lower()
         if ":" not in name and namespace in _NAMESPACES:
             name = f"{namespace}:{name}"
-        if name.startswith(("tal:", "metal:")):
+        if name.startswith(("tal:", "metal:")) or name == "i18n:attributes":
             statements[name] = (
                 ""
                 if attribute.value_start is None
@@ -192,9 +203,14 @@ def _statements(html: str, token: TagToken) -> dict[str, str]:
     return statements
 
 
-def _written_attributes(statement: str) -> frozenset[str] | None:
-    names: set[str] = set()
-    for part in _PART_END_PATTERN.split(statement):
+def _written_attributes(statements: dict[str, str]) -> frozenset[str] | None:
+    # A part of `i18n:attributes` is a name, and a message id after it or not.
+    names = {
+        part.split()[0].lower()
+        for part in statements.get("i18n:attributes", "").split(";")
+        if part.strip()
+    }
+    for part in _PART_PATTERN.findall(statements.get("tal:attributes", "")):
         if not part.strip():
             continue
         name = _WRITTEN_NAME_PATTERN.match(part)
@@ -239,10 +255,11 @@ def _tags(html: str) -> tuple[_Tag, ...]:
             _Tag(
                 start=token.start,
                 end=token.end,
-                written=_written_attributes(statements.get("tal:attributes", "")),
+                written=_written_attributes(statements),
                 is_kept=not (is_example or taken_away),
                 is_conditional=has_condition or around.is_conditional,
                 is_never_kept=not statements.get("tal:omit-tag", "-").strip(),
+                is_filled=not _FILLS.isdisjoint(names),
                 defines_macro="metal:define-macro" in names,
                 condition=condition,
             )
@@ -326,7 +343,7 @@ def _unseen_elements(html: str) -> tuple[int, ...]:
                 name.startswith("metal:")
                 or any(statement.startswith("metal:") for statement in names)
                 or "tal:replace" in names
-                or ("tal:content" in names and name not in _TEXT_ELEMENTS)
+                or (name not in _TEXT_ELEMENTS and not _FILLS.isdisjoint(names))
             ):
                 found.append(token.start)
         text_start = token.end
@@ -378,7 +395,9 @@ def _is_whole_document(html: str, code: str, tag: _Tag) -> bool:
         return False
     if _last_macro(html) > tag.start and not tag.defines_macro:
         return False
-    return code in {"H005", "H007"} or not _may_hold_more(html, tag.end, _HEAD_ENDS)
+    return code in {"H005", "H007"} or not (
+        tag.is_filled or _may_hold_more(html, tag.end, _HEAD_ENDS)
+    )
 
 
 def is_certain(html: str, code: str, position: int) -> bool:
