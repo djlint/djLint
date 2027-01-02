@@ -38,6 +38,11 @@ format_data = [
         id="a module level block is left alone too",
     ),
     pytest.param(
+        '<div>\n<% a = "<p>" %>\n<?php $b = "<p>"; ?>\n<p>c</p>\n</div>\n',
+        '<div>\n    <% a = "<p>" %>\n    <?php $b = "<p>"; ?>\n    <p>c</p>\n</div>\n',
+        id="a tag in the code opens no element",
+    ),
+    pytest.param(
         '<%def name="f()"><div><span>x</span></div></%def>\n',
         '<%def name="f()">\n<div><span>x</span></div>\n</%def>\n',
         id="a def body is markup and is still put on its own line",

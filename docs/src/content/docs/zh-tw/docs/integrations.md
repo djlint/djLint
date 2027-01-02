@@ -135,6 +135,7 @@ vim.list_extend(lint.linters.djlint.args, {
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                         |
    | `*.tera`                              | `tera`                           |
    | `*.mako`                              | `mako`                           |
+   | `*.pt`, `*.zpt`                       | `chameleon`                      |
 
 1. 在 **Configuration** 分頁中，你可以在 `djlint` 鍵底下以 JSON 指定[設定](#設定)。
 
@@ -313,6 +314,7 @@ djLint 可以作為 [pre-commit](https://pre-commit.com) hook 使用，同時擔
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 若範本使用其他副檔名，請在設定中覆寫 `files`；如果 hook 有設定 `types_or`，也要一併覆寫，因為 pre-commit 需要兩者都符合。請參閱 [pre-commit 說明文件](https://pre-commit.com/#pre-commit-configyaml---hooks)。
 

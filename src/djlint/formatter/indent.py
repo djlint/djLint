@@ -425,7 +425,9 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
     tag_unindent_line_pattern = compile_pattern(rf"^(?:{config.tag_unindent_line})", RE_FLAGS_IMX)
     tag_indent_pattern = compile_pattern(r"^(?:" + str(config.tag_indent) + r")", RE_FLAGS_IMX)
     custom_html_pattern = (
-        compile_pattern(rf"^(?:{config.custom_html})$", RE_FLAGS_IX) if config.custom_html else None
+        compile_pattern(rf"^(?:{config.inline_custom_html})$", RE_FLAGS_IX)
+        if config.inline_custom_html
+        else None
     )
     prefixed_template_tag_indent_pattern = compile_pattern(
         rf"^[\(\[](?:{config.template_indent})", RE_FLAGS_IMX

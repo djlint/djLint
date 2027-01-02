@@ -6,12 +6,20 @@ import importlib
 import sys
 from bisect import bisect_right
 from collections.abc import Sequence
+from itertools import chain
 from operator import itemgetter
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.chameleon import (
+    closed_element_spans,
+    hold_closed_elements,
+    is_certain,
+    restore_closed_elements,
+)
+from djlint.formatter.mako import chameleon_expressions
 from djlint.formatter.template_strings import hold_text_for_rules, restore_text
 from djlint.helpers import (
     blank_highlighted_code,
@@ -198,9 +206,20 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     """
     # As reading a file does, or a line that ends in `\r` is not one to the rules.
     html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    html_for_tags, html_for_markup = hold_text_for_rules(
-        blank_highlighted_code(html) if config.profile == "liquid" else html
-    )
+    shown = html
+    # An expression of Chameleon writes text, so a tag in it is none.
+    expressions: list[tuple[int, int]] = []
+    if config.profile == "liquid":
+        shown = blank_highlighted_code(html)
+    elif config.profile == "chameleon":
+        shown = hold_closed_elements(html)
+        expressions = chameleon_expressions(html)
+    html_for_tags, html_for_markup = hold_text_for_rules(shown, expressions)
+    html_with_names = html_for_markup
+    closed_elements: list[tuple[int, int]] = []
+    if config.profile == "chameleon":
+        closed_elements = closed_element_spans(html_for_markup)
+        html_with_names = restore_closed_elements(html_for_markup)
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 
@@ -239,6 +258,13 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
 
         else:
             for pattern in rule["compiled_patterns"]:
+                matches = pattern.finditer(source)
+                if closed_elements and source is html_for_markup:
+                    # A pattern that names an element does not know its stand-in.
+                    named = (
+                        pattern.match(html_with_names, start, end) for start, end in closed_elements
+                    )
+                    matches = chain(matches, filter(None, named))
                 rule_errors.extend(
                     {
                         "code": rule["name"],
@@ -247,13 +273,22 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
                         "match": match.group().strip()[:20],
                         "message": rule["message"],
                     }
-                    for match in pattern.finditer(source)
+                    for match in matches
                     if _is_reported(config, source, match, rule)
                 )
 
+        if rule.get("bundled") and config.profile == "chameleon":
+            rule_errors = [
+                error
+                for error in rule_errors
+                if (start := _offset(error["line"], line_ends)) is None
+                or is_certain(source, error["code"], start)
+            ]
         if source is not html:
             for error in rule_errors:
-                error["match"] = restore_text(error["match"])
+                # What is not held is the template's own.
+                match = error["match"] if source is shown else restore_text(error["match"])
+                error["match"] = restore_closed_elements(match)
         file_errors.extend(rule_errors)
 
     seen: set[tuple[str, ...]] = set()

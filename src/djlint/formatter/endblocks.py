@@ -22,7 +22,7 @@ _BLOCK_PATTERN: Final = compile_pattern(
 
 
 def name_endblocks(html: str, config: Config) -> tuple[str, bool]:
-    """Name the `{% endblock %}` of a block written across lines, and tell if one moved markup after it.
+    """Name the `{% endblock %}` of a multiline block, and tell if one moved markup after it.
 
     This is what `T003` asks for, and only where it asks: a block opened
     and closed on one line says which block it closes by itself. An

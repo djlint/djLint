@@ -135,6 +135,7 @@ No PyCharm e nas outras IDEs baseadas no IntelliJ, use o plugin gratuito [LSP4IJ
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                          |
    | `*.tera`                              | `tera`                            |
    | `*.mako`                              | `mako`                            |
+   | `*.pt`, `*.zpt`                       | `chameleon`                       |
 
 1. Na aba **Configuration**, você pode definir as [configurações](#configuracoes) em JSON, sob a chave `djlint`.
 
@@ -313,6 +314,7 @@ Cada um destes perfis tem um hook que faz o lint, listado aqui, e um que formata
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Para templates com outras extensões, sobrescreva `files` na sua configuração, e também `types_or` quando o hook o define, já que o pre-commit exige que os dois correspondam. Veja a [documentação do pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

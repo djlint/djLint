@@ -30,7 +30,11 @@ const config = {
   reportNeedlessDisables: true,
   reportUnscopedDisables: true,
   rules: {
+    "color-named": "never",
     "color-no-invalid-hex": true,
+    "declaration-no-important": true,
+    "display-notation": "short",
+    "font-weight-notation": "numeric",
     "function-linear-gradient-no-nonstandard-direction": true,
     "function-no-unknown": true,
     "function-url-no-scheme-relative": true,

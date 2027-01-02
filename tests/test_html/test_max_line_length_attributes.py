@@ -67,6 +67,12 @@ test_data = [
         35,
         id="a_single_style_attribute_is_not_spread_for_the_line",
     ),
+    pytest.param(
+        '<p>text <b id="a"  class="b">c</b></p>\n',
+        '<p>text <b id="a"  class="b">c</b></p>\n',
+        37,
+        id="a_line_long_from_the_space_between_attributes_is_left_alone",
+    ),
 ]
 
 

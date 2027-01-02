@@ -187,11 +187,12 @@
       "type": "boolean"
     },
     "profile": {
-      "description": "The template language. It decides which linter rules run and how the template syntax is formatted: in `handlebars`, for example, there are no spaces inside `{{#if}}` tags.\n\nWithout a profile, djLint formats the template syntax of every language, as `all` does, and lints with the rules of `html`.\n\nOptions:\n\n- html\n- django\n- jinja\n- nunjucks (for nunjucks and twig)\n- handlebars (for handlebars and mustache)\n- liquid (shopify, jekyll, eleventy)\n- golang (go templates; hugo, helm)\n- angular\n- tera (also for zola; use jinja for minijinja)\n- askama (jinja-style templates in rust; rust expressions are never reformatted)\n- mako (control lines and `##` comments are kept as written)\n- all (every template language at once)",
+      "description": "The template language. It decides which linter rules run and how the template syntax is formatted: in `handlebars`, for example, there are no spaces inside `{{#if}}` tags.\n\nWithout a profile, djLint formats the template syntax of every language, as `all` does, and lints with the rules of `html`.\n\nOptions:\n\n- html\n- django\n- jinja\n- nunjucks (for nunjucks and twig)\n- handlebars (for handlebars and mustache)\n- liquid (shopify, jekyll, eleventy)\n- golang (go templates; hugo, helm)\n- angular\n- tera (also for zola; use jinja for minijinja)\n- askama (jinja-style templates in rust; rust expressions are never reformatted)\n- mako (control lines and `##` comments are kept as written)\n- chameleon (tal and metal templates; also for zope and plone)\n- all (every template language at once)",
       "enum": [
         "all",
         "angular",
         "askama",
+        "chameleon",
         "django",
         "golang",
         "handlebars",
