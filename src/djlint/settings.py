@@ -15,6 +15,7 @@ import yaml
 from click import BadParameter, UsageError, echo, style
 
 from djlint.const import (
+    HELD_ELEMENT_NAME,
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
     KEPT_LINE_BREAK,
@@ -928,6 +929,7 @@ _CODES_EXCLUDED_BY_PROFILE: Final[dict[str, tuple[str, ...]]] = {
     "tera": ("D", "J", "N", "M"),
     "liquid": ("D", "J", "N", "M"),
     "mako": ("D", "J", "T", "N", "M"),
+    "chameleon": ("D", "J", "T", "N", "M"),
     "nunjucks": ("D", "J", "M"),
     "handlebars": ("D", "J", "N"),
     "golang": ("D", "J", "N", "M"),
@@ -1330,7 +1332,7 @@ _IGNORED_INLINE_BLOCKS_TAIL: Final = (
     # handlebars comments
     | {{~?!--(?!\s*djlint\:\s*(?:off|on)).*?--~?}}
     | {{~?!(?!--).*?}}
-    | <\?php.*?\?>
+    | <\?(?:php|python).*?\?>
     | <%(?!\w).*?%>
     | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?{%[-+]?[ ]*endcomment[ ]*[-+]?%}
     | """
@@ -1390,7 +1392,7 @@ _IGNORED_BLOCKS_TAIL: Final = (
     # handlebars comments
     | {{~?!--(?!\s*djlint\:\s*(?:off|on)).*?--~?}}
     | {{~?!(?!--).*?}}
-    | <\?php.*?\?>
+    | <\?(?:php|python).*?\?>
     | <%(?!\w).*?%>
     | """
     + _FILTER_BLOCK
@@ -1500,7 +1502,7 @@ _IGNORED_BLOCK_KINDS: Final = (
     _ignored_block_kind(r"{{~?!--(?!\s*djlint\:\s*on\b)", r"--~?}}"),
     _ignored_block_kind(r"{{~?!(?!--)", r"}}"),
     _ignored_block_kind(r"{\*", r"\*}"),
-    _ignored_block_kind(r"<\?php", r"\?>"),
+    _ignored_block_kind(r"<\?(?:php|python)", r"\?>"),
     _ignored_block_kind(r"<%(?!\w)", r"%>"),
     _ignored_block_kind(_FILTER_OPENING, _FILTER_CLOSING, nests=True),
     _ignored_block_kind(
@@ -1696,6 +1698,7 @@ class Config:
         "indent",
         "indent_html_tags",
         "indent_size",
+        "inline_custom_html",
         "js_config",
         "keep_br_inline",
         "line_break_after_multiline_tag",
@@ -2220,7 +2223,14 @@ class Config:
         indenting_html_tags = (
             HTML_TAG_NAMES - {"html"} if self.no_indent_inner_html else HTML_TAG_NAMES
         )
-        self.indent_html_tags = "|".join(sorted(indenting_html_tags)) + self.custom_html
+        # An element as `<tal:block>` leaves nothing in the page, so the lines in it
+        # are indented, but no line break is added next to it.
+        self.inline_custom_html = (
+            self.custom_html + rf"|(?:tal|metal|i18n|meta):[\w.-]+|{HELD_ELEMENT_NAME}"
+            if self.profile == "chameleon"
+            else self.custom_html
+        )
+        self.indent_html_tags = "|".join(sorted(indenting_html_tags)) + self.inline_custom_html
         self.always_self_closing_html_tags = _ALWAYS_SELF_CLOSING_HTML_TAGS
 
         not_self_closed = r"\b(?!(?:(?!%\}).)*/\s*-?%\})"

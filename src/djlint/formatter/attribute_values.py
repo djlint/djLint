@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from djlint.const import QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
+from djlint.const import HELD_NAME_LETTER, QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
 from djlint.helpers import (
     RE_FLAGS_ISX,
     RE_FLAGS_IX,
@@ -91,8 +91,8 @@ def _default_type(element: str, value: str, condition: str = "") -> str:
 
 _DEFAULT_TYPE_PATTERN: Final = compile_pattern(
     rf"""(?|
-    {_default_type("script", "text/javascript")}
-    |{_default_type("style", "text/css")}
+    {_default_type(f"(?:script|s{HELD_NAME_LETTER}{{5}})", "text/javascript")}
+    |{_default_type(f"(?:style|s{HELD_NAME_LETTER}{{4}})", "text/css")}
     |{_default_type("link", "text/css", _STYLESHEET_REL)}
     )""",
     RE_FLAGS_ISX,

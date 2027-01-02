@@ -13,10 +13,9 @@ from djlint.const import (
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
     KEPT_TRANS,
-    QUOTED_ATTRIBUTE_VALUE,
     TEMPLATE_TAG_WHOLE,
 )
-from djlint.formatter.attributes import normalize_attributes, sort_attributes
+from djlint.formatter.attributes import normalize_attributes, sort_attributes, tighten_spacing
 from djlint.formatter.class_attributes import encode_attribute_newlines
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
@@ -52,11 +51,6 @@ _TEMPLATE_COMMENT_PROFILES: Final = frozenset((
 ))
 
 
-_LOOSE_ATTRIBUTE_SPACING_PATTERN: Final = compile_pattern(
-    rf"{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|[ \t]+=[ \t]*|=[ \t]+|[ \t]{{2,}}", RE_FLAGS_IS
-)
-
-
 _RAW_OPENER_OR_TEMPLATE_TAG_PATTERN: Final = compile_pattern(
     rf"\{{%[-+]?\s*(?P<raw>comment|raw|verbatim)\b|{TEMPLATE_TAG_WHOLE}", RE_FLAGS_IS
 )
@@ -67,13 +61,6 @@ _RAW_CLOSER_PATTERNS: Final = {
 _GOLANG_COMMENT_ON_NEXT_LINE_PATTERN: Final = compile_pattern(
     r"\A\{\{-[ \t]*\n\s*(?=/\*.*\*/\s*-?\}\}\Z)", RE_FLAGS_IS
 )
-
-
-def _tighten_spacing(match: re.Match[str]) -> str:
-    text = match.group()
-    if not text.strip(COLLAPSIBLE_WHITESPACE):
-        return " "
-    return "=" if text.strip(COLLAPSIBLE_WHITESPACE) == "=" else text
 
 
 def _normalize_spacing(attributes: str, config: Config) -> str:
@@ -87,7 +74,7 @@ def _normalize_spacing(attributes: str, config: Config) -> str:
     """
     if len(attributes.strip(COLLAPSIBLE_WHITESPACE)) < config.max_attribute_length:
         return attributes
-    return _LOOSE_ATTRIBUTE_SPACING_PATTERN.sub(_tighten_spacing, attributes)
+    return tighten_spacing(attributes)
 
 
 def _same_length_blank(match: re.Match[str]) -> str:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import sys
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    HELD_ELEMENTS,
+    HELD_NAME_LETTER,
     KEPT_CDATA,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
@@ -592,8 +594,11 @@ _RAW_TEXT_TAG_PATTERN: Final = compile_pattern(
 )
 
 
+_CODE_BLOCK_OPENING_PATTERN: Final = compile_pattern(r"<\?\K(?:php|python)", re.I)
+
+
 def _disarm_unclosed_raw_text(html: str, *, closed_by_gt: bool) -> tuple[str, tuple[int, ...]]:
-    """Rename the raw text elements and comments that nothing closes.
+    """Rename the raw text elements, comments and `<?php` blocks that nothing closes.
 
     A pattern reading a body up to its closing tag reads the rest of the
     file for one that has none, and again from each one after it, so a run
@@ -623,6 +628,10 @@ def _disarm_unclosed_raw_text(html: str, *, closed_by_gt: bool) -> tuple[str, tu
         start + 1 for start, name in openings if last_closing.get(name, -1) < start + 1 + len(name)
     ]
     renamed.extend(_unclosed_comments(html))
+    renamed.extend(
+        code.start()
+        for code in _CODE_BLOCK_OPENING_PATTERN.finditer(html, max(html.rfind("?>"), 0))
+    )
     if not renamed:
         return html, ()
     return _renamed(html, renamed), tuple(renamed)
@@ -761,8 +770,20 @@ def restore_cdata(html: str, contents: list[str]) -> str:
 
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
 def tokenize_markup(html: str) -> tuple[TagToken, ...]:
-    """Tokenize the tags of a document, skipping raw text bodies."""
-    return tuple(tokenize_tags(mask_raw_text_bodies(html)))
+    """Tokenize the tags of a document, skipping raw text bodies.
+
+    The names are the ones in the template, also of the elements that
+    `hold_closed_elements()` renamed.
+    """
+    tokens = tuple(tokenize_tags(mask_raw_text_bodies(html)))
+    if HELD_NAME_LETTER not in html:
+        return tokens
+    return tuple(
+        replace(token, name=HELD_ELEMENTS[len(token.name)])
+        if token.name[1:2] == HELD_NAME_LETTER and len(token.name) in HELD_ELEMENTS
+        else token
+        for token in tokens
+    )
 
 
 _QUOTED_VALUE_PATTERN: Final = compile_pattern(
