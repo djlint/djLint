@@ -198,7 +198,7 @@ test_data = [
 
 @pytest.mark.parametrize(("source", "expected"), test_data)
 def test_base(source: str, expected: list[LintError]) -> None:
-    """T028 is opt in, so it is included here; the buttons in the fixtures carry no type, so H043 is ignored."""
+    """T028 is opt-in, so it is included. The buttons carry no type, so H043 is ignored."""
     config = config_builder({"profile": "jinja", "include": "T028", "ignore": "H043"})
     filename = "test.html"
     output = linter(config, source, filename, filename)
