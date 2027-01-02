@@ -93,8 +93,8 @@ test_data = [
         id="an expression of only quotes",
     ),
     pytest.param(
-        ("<p>${string:a} {{foo}}</p>\n<p>${string:a} ${x} {{foo}}</p>\n"),
-        ("<p>${string:a} {{foo}}</p>\n<p>${string:a} ${x} {{foo}}</p>\n"),
+        ("<p>${string:a} {{foo}}</p>\n<p>${'a' | string:a} ${x} {{foo}}</p>\n"),
+        ("<p>${string:a} {{foo}}</p>\n<p>${'a' | string:a} ${x} {{foo}}</p>\n"),
         ({}),
         id="an expression that is text runs to the last brace",
     ),
@@ -103,6 +103,24 @@ test_data = [
         ('<p title="${string:a}" class="b c">${string:a}</p>\n'),
         ({}),
         id="an expression ends in its attribute value",
+    ),
+    pytest.param(
+        ("<p>${x # a} {{foo}}\n{{foo}} } {{ foo }}</p>\n"),
+        ("<p>\n    ${x # a} {{foo}}\n    {{foo}} } {{ foo }}\n</p>\n"),
+        ({}),
+        id="a comment in an expression runs to the last brace",
+    ),
+    pytest.param(
+        ('<p title="${&quot;}{{foo}}&quot;}">${&#39;}{{foo}}&#x27;}</p>\n'),
+        ('<p title="${&quot;}{{foo}}&quot;}">${&#39;}{{foo}}&#x27;}</p>\n'),
+        ({}),
+        id="character references that quote a string of an expression",
+    ),
+    pytest.param(
+        ("<p class='${\"  \"}  a'>b</p>\n"),
+        ("<p class='${\"  \"} a'>b</p>\n"),
+        ({}),
+        id="an expression of spaces",
     ),
     pytest.param(
         ("<div>\n<pre>$${(\na\n)}</pre>\n</div>\n"),
