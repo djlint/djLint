@@ -70,12 +70,12 @@ test_data = [
         (
             '<a tal:attributes="href item.url;\n'
             "                   title 'a;;  b'\">a</a>\n"
-            "<p tal:define=\"x 'a  b'\">${structure: '<b>%s  </b>' % x if x > 1 else \"&copy;\"}</p>\n"
+            "<p tal:define=\"x 'a  b'\">${structure: '{{%s}}  b' % x if x > 1 else \"&copy;\"}</p>\n"
         ),
         (
             '<a tal:attributes="href item.url;\n'
             "                   title 'a;;  b'\">a</a>\n"
-            "<p tal:define=\"x 'a  b'\">${structure: '<b>%s  </b>' % x if x > 1 else \"&copy;\"}</p>\n"
+            "<p tal:define=\"x 'a  b'\">${structure: '{{%s}}  b' % x if x > 1 else \"&copy;\"}</p>\n"
         ),
         ({}),
         id="expressions stay as written",

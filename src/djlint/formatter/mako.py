@@ -83,6 +83,17 @@ _TEXT_EXPRESSION_PATTERN: Final = compile_pattern(
     r"""\$\{\s*+(?:[^{}"'|]*+\|\s*+)*?(?:[\w-]++:\s*+)*?string:"""
 )
 _BRACE_PATTERN: Final = compile_pattern(r"[{}]")
+# What Chameleon reads whole before it looks for expressions in it. The text between
+# goes up to the next "<", whatever that "<" is in.
+_MARKUP_PATTERN: Final = compile_pattern(
+    r"""
+      <!--.*?(?:-->|\Z)
+    | <!\[CDATA\[.*?(?:\]\]>|\Z)
+    | <\?.*?(?:\?>|\Z)
+    | <[A-Za-z_:@](?:"[^"]*+"|'[^']*+'|[^"'<>])*+>
+    """,
+    re.S | re.X,
+)
 # The digits of an identity, more of them than a template has expressions, so that
 # one is enough for `${x}`: the ascii ones, then ideographs from U+4E00 on.
 _ASCII_DIGITS: Final = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -201,10 +212,30 @@ def _brace_ends(html: str) -> dict[int, int]:
     return ends
 
 
+def _stretch_end(html: str) -> Callable[[int], int]:
+    """Where the tag, comment or text ends that holds a position in a Chameleon template."""
+    spans = [markup.span() for markup in _MARKUP_PATTERN.finditer(html)]
+    starts = [start for start, _ in spans]
+
+    def stretch_end(position: int) -> int:
+        index = bisect_right(starts, position) - 1
+        if index >= 0 and position < spans[index][1]:
+            return spans[index][1]
+        text_end = html.find("<", position)
+        return len(html) if text_end < 0 else text_end
+
+    return stretch_end
+
+
 def _expressions(
-    html: str, covered: Callable[[int, int], bool], python_blocks: list[tuple[int, int]]
+    html: str,
+    covered: Callable[[int, int], bool],
+    python_blocks: list[tuple[int, int]],
+    stretch_end: Callable[[int], int] | None = None,
 ) -> list[tuple[int, int, bool]]:
     """The `${}` expressions outside the stretches covered.
+
+    With `stretch_end`, each ends in the stretch of the template it starts in.
 
     Each comes with whether it is in a python block. There it is only text
     in the code, which the formatter leaves alone, but text that reads as a
@@ -224,15 +255,17 @@ def _expressions(
         index = bisect_right(block_starts, start) - 1
         block_end = python_blocks[index][1] if index >= 0 else -1
         in_block = start < block_end
+        stop = len(html) if stretch_end is None else stretch_end(start)
+        if in_block:
+            stop = block_end
         if _TEXT_EXPRESSION_PATTERN.match(html, start):
             if brace_ends is None:
                 brace_ends = _brace_ends(html)
             end = brace_ends.get(start + 1, -2) + 1
-            # It is in one stretch of text, or in one attribute.
-            if html.find("<", start, max(end, start)) >= 0:
+            if end > stop:
                 end = -1
         else:
-            end = _expression_end(html, start, block_end if in_block else len(html), after_comments)
+            end = _expression_end(html, start, stop, after_comments)
         if end < 0 or not html[start + 2 : end - 1].strip():
             start = html.find("${", start + 2)
             continue
@@ -432,7 +465,7 @@ def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
     while start >= 0 and (end := html.find("?>", start)) >= 0:
         python_blocks.append((start, end + 2))
         start = html.find("<?python", end)
-    return _expressions(html, _covers([]), python_blocks)
+    return _expressions(html, _covers([]), python_blocks, _stretch_end(html))
 
 
 def mask_chameleon(html: str) -> tuple[str, list[MaskedMako]] | None:

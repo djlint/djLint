@@ -286,7 +286,18 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
         pytest.param(
             '<pre>a <script src="" /></pre>', "H056", False, id="a closed element in a pre"
         ),
-        pytest.param("""<p>${"<img src='a' />"}</p>""", "H013", False, id="a tag in an expression"),
+        pytest.param(
+            """<p title='${"<img src=a />"}'>b</p>""",
+            "H013",
+            False,
+            id="a tag in an expression of an attribute",
+        ),
+        pytest.param(
+            """<p>${"<img src='a' />"}</p>""", "H013", True, id="a tag that ends an expression"
+        ),
+        pytest.param(
+            '<p>${ a</p><img src="a" /><p>b }</p>', "H013", True, id="braces in two texts"
+        ),
         pytest.param(
             '<p style="a: b" tal:attributes="style c">a</p>', "H021", False, id="a style written"
         ),
@@ -364,6 +375,7 @@ def test_match_is_as_written() -> None:
         pytest.param(
             "${ # " * 5000 + "\n" + "( " * 5000, id="brackets after many expressions in a comment"
         ),
+        pytest.param("<p a='${" * 5000, id="expressions in tags never closed"),
         pytest.param("${string:" * 10000 + "}", id="expressions in expressions that are text"),
         pytest.param("<video>" * 3000 + "</video>" * 3000, id="videos in videos"),
         pytest.param('<pre a="b\n' * 4000, id="tags each opening a value"),
