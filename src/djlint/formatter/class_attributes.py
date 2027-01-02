@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.const import COLLAPSIBLE_WHITESPACE, TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
+from djlint.const import COLLAPSIBLE_WHITESPACE, KEPT_TRANS, TEMPLATE_COMMENT, TEMPLATE_TAG_WHOLE
 from djlint.helpers import mask_raw_text_bodies
 from djlint.patterns import compile_pattern
 
@@ -51,15 +51,15 @@ def _sub_outside_template_tags(pattern: re.Pattern[str], replacement: str, value
     for tag in _TEMPLATE_TAG_WHOLE_PATTERN.finditer(value):
         parts.extend((
             pattern.sub(replacement, value[last_end : tag.start()]),
-            tag.group().replace("\n", VERBATIM_ATTRIBUTE_NEWLINE),
+            _hold_line_breaks(tag.group()),
         ))
         last_end = tag.end()
     parts.append(pattern.sub(replacement, value[last_end:]))
     return "".join(parts)
 
 
-def _hold_line_breaks(tag: re.Match[str]) -> str:
-    return tag.group().replace("\n", VERBATIM_ATTRIBUTE_NEWLINE)
+def _hold_line_breaks(text: str) -> str:
+    return text.replace("\n", VERBATIM_ATTRIBUTE_NEWLINE)
 
 
 def split_outside_template_tags(value: str, separator: str) -> list[str]:
@@ -256,19 +256,15 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
         ):
             continue
 
-        laid_out_by_js_json_formatter = bool(
-            config.format_attribute_js_json and config.format_attribute_js_json_pattern.match(name)
-        )
-
-        if lowered == "class" and config.preserve_class_newlines:
+        if KEPT_TRANS in value:
+            encoded_value = _hold_line_breaks(value[1:-1])
+        elif lowered == "class" and config.preserve_class_newlines:
             lines = [line.strip(COLLAPSIBLE_WHITESPACE) for line in value[1:-1].split("\n")]
             class_lines = [line for line in lines if line]
             if len(class_lines) < MIN_MULTILINE_CLASS_LINES:
                 encoded_value = " ".join(class_lines)
             else:
                 encoded_value = CLASS_ATTRIBUTE_NEWLINE.join(class_lines)
-        elif laid_out_by_js_json_formatter:
-            continue
         elif lowered == "class":
             encoded_value = _sub_outside_template_tags(
                 _COLLAPSIBLE_RUN_PATTERN, " ", value[1:-1]
@@ -281,11 +277,13 @@ def encode_attribute_newlines(attributes: str, config: Config) -> str:
             # Its own line breaks are layout, but not those in a template
             # string, as in srcset="{{ f("a
             #   b") }} 2x".
-            encoded_value = _TEMPLATE_TAG_WHOLE_PATTERN.sub(_hold_line_breaks, value[1:-1])
+            encoded_value = _TEMPLATE_TAG_WHOLE_PATTERN.sub(
+                lambda tag: _hold_line_breaks(tag.group()), value[1:-1]
+            )
             if encoded_value == value[1:-1]:
                 continue
         else:
-            encoded_value = VERBATIM_ATTRIBUTE_NEWLINE.join(value[1:-1].split("\n"))
+            encoded_value = _hold_line_breaks(value[1:-1])
 
         parts.extend((
             attributes[last_end : match.start()],
@@ -339,8 +337,8 @@ def encode_template_string_newlines(html: str) -> str:
     marker the string stays on one line until indenting is done. A raw text
     body is javascript or css rather than template and is left alone. Most
     attribute values already hold their breaks behind their own marker; one
-    whose lines are joined or laid out anyway (`class`, `style`, `srcset`, a
-    value formatted as javascript) still has its template strings held.
+    whose lines are joined or laid out anyway (`class`, `style`, `srcset`)
+    still has its template strings held.
     """
     if "\n" not in html or ("{{" not in html and "{%" not in html):
         return html

@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from djlint.const import QUOTED_ATTRIBUTE_VALUE, TAG_START, TEMPLATE_TAG_WHOLE
-from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, inside_template_block, overlaps_ignored_block
+from djlint.helpers import (
+    RE_FLAGS_ISX,
+    RE_FLAGS_IX,
+    inside_template_block,
+    is_text_of_an_attribute,
+    overlaps_ignored_block,
+)
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -59,10 +65,11 @@ _STYLESHEET_REL: Final = rf"""
           |stylesheet(?=\s|/?>)))
 """
 # An attribute of its own starts after whitespace that renders, or after a
-# statement tag written there, as in `{% if a %}method="post"`. Anything else
-# makes it part of a longer name, as `@method` or `data-{% endif %}method`.
+# statement tag that follows whitespace or a quoted value, as the second one of
+# `method="get"{% else %}method="post"`. Anything else makes it part of a longer
+# name, as `@method` or `data-{% endif %}method`.
 _ATTRIBUTE_START: Final = rf"""
-    (?:(?<=\s)|(?<=\s\{{%[^{{}}]*[^-{{}}]%\}}))(?<!{_TRIMMED_AFTER})
+    (?:(?<=\s)|(?<=[\s"']\{{%[^{{}}]*[^-{{}}]%\}}))(?<!{_TRIMMED_AFTER})
 """
 
 
@@ -91,20 +98,30 @@ _DEFAULT_TYPE_PATTERN: Final = compile_pattern(
     RE_FLAGS_ISX,
 )
 
-_FORM_METHOD_PATTERN: Final = compile_pattern(
+# A tag may hold several, as in `{% if a %}method="get"{% else %}method="post"`,
+# so the search goes on in the tag from where the last match ended. Only ascii
+# letters count: a long s is no s to a browser, but its uppercase is.
+FORM_METHOD_PATTERN: Final = compile_pattern(
     rf"""
-    (<form(?![-.:\w])(?>{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*?
-     {_ATTRIBUTE_START}method\s*=\s*(["'])?)
-    ([a-z]+)
-    ((?(2)\2|(?=\s|/?>)))
+    ((?:<form(?![-.:\w])|\G(?!\A))(?>{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|\{{(?:(?!{TAG_START})[^}}])*+\}}|(?!{TAG_START})[^'">{{}}])*?
+     {_ATTRIBUTE_START})(method\s*=\s*(["'])?)
+    ((?-i:[a-zA-Z]+))
+    ((?(3)\3|(?=\s|/?>)))
     (?!{_TRIMS_BEFORE})
     """,
     RE_FLAGS_IX,
 )
 
 
+def cased_form_method(method: str, config: Config) -> str:
+    """The method of a form in the case `form_method_case` asks for."""
+    if config.form_method_case == "preserve":
+        return method
+    return method.upper() if config.form_method_case == "uppercase" else method.lower()
+
+
 def format_attribute_values(html: str, config: Config) -> str:
-    """Drop a redundant type, and lowercase a form method.
+    """Drop a redundant type, and write a form method in the case asked for.
 
     Both are what the page already does: html5 assumes the type these
     elements carry, and `method` is an enumerated attribute whose value is
@@ -115,12 +132,15 @@ def format_attribute_values(html: str, config: Config) -> str:
     whose attributes can be rewritten, while the same text written inside
     a `<pre>` is content and is left alone. So is a tag written inside a
     template tag, as in `{% set s = '<form method="POST">' %}`, which
-    is a string the template holds rather than an element of the page.
+    is a string the template holds rather than an element of the page, and
+    one written in an attribute value, as in `title='<form method="POST">'`.
     """
 
     def is_left_alone(match: re.Match[str]) -> bool:
-        return overlaps_ignored_block(config, html, match) or inside_template_block(
-            config, html, match
+        return (
+            overlaps_ignored_block(config, html, match)
+            or inside_template_block(config, html, match)
+            or is_text_of_an_attribute(html, match.end(1))
         )
 
     dropped = 0
@@ -132,10 +152,11 @@ def format_attribute_values(html: str, config: Config) -> str:
         dropped += 1
         return match.group(1)
 
-    def lowercase_method(match: re.Match[str]) -> str:
+    def recase_method(match: re.Match[str]) -> str:
         if is_left_alone(match):
             return match.group()
-        return f"{match.group(1)}{match.group(3).lower()}{match.group(4)}"
+        before, name, _, method, after = match.groups()
+        return f"{before}{name}{cased_form_method(method, config)}{after}"
 
     # A match runs from the tag's start, so a second default type in the
     # same tag, dropped once the first has gone, is found on the next scan.
@@ -144,4 +165,4 @@ def format_attribute_values(html: str, config: Config) -> str:
         html = _DEFAULT_TYPE_PATTERN.sub(drop_default_type, html)
         if not dropped:
             break
-    return _FORM_METHOD_PATTERN.sub(lowercase_method, html)
+    return FORM_METHOD_PATTERN.sub(recase_method, html)

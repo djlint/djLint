@@ -17,6 +17,8 @@ from click import BadParameter, UsageError, echo, style
 from djlint.const import (
     HTML_TAG_NAMES,
     HTML_VOID_ELEMENTS,
+    KEPT_LINE_BREAK,
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
     SKIP_TEMPLATE_TAG,
     TAG_START,
@@ -45,7 +47,7 @@ if TYPE_CHECKING:
     _TMappingStrAny = TypeVar("_TMappingStrAny", bound=Mapping[str, Any])
 
 
-_JS_JSON_OBJECT_PATTERN: Final = compile_pattern(r"^\s*\{(?![{%]).*\}\s*$", RE_FLAGS_IX)
+_JS_JSON_OBJECT_PATTERN: Final = compile_pattern(r"^\s*\{(?![{%]).*\}\s*$", RE_FLAGS_ISX)
 _JS_JSON_STRING_PATTERN: Final = compile_pattern(r'["\']([^"\']*)["\']', RE_FLAGS_IX)
 _JS_JSON_PROPERTY_PATTERN: Final = compile_pattern(
     r"""
@@ -62,6 +64,7 @@ _JS_JSON_PROPERTY_PATTERN: Final = compile_pattern(
 DJLINT_TOML_CONFIG_FILES: Final = ("djlint.toml", ".djlint.toml")
 
 _QUOTE_STYLES: Final = frozenset(("double", "single"))
+_FORM_METHOD_CASES: Final = frozenset(("lowercase", "uppercase", "preserve"))
 
 
 def _sets_djlint(pyproject: Path) -> bool:
@@ -542,6 +545,7 @@ _SETTINGS: Final = frozenset((
     "extend_exclude",
     "extension",
     "files",
+    "form_method_case",
     "format_attribute_js_json",
     "format_attribute_js_json_min_props",
     "format_attribute_js_json_pattern",
@@ -780,8 +784,17 @@ def _as_comma_separated(value: Any) -> Any:
     return value
 
 
+def _block_tag_names(block: str) -> tuple[str, str]:
+    """The names of the opening and the end tag: `#card` ends with `/card`, `card` with `endcard`."""
+    if block.startswith("#"):
+        # The name may hold a dash or a dot, and `#card-footer` is another block.
+        name = re.escape(block[1:])
+        return rf"\#{name}\b(?![-.])", rf"/{name}\b(?![-.])"
+    return rf"{block}\b", rf"end{block}\b"
+
+
 def _build_block_alternation(tags: Iterable[str]) -> str:
-    return "|".join(sorted(chain.from_iterable((rf"{tag}\b", rf"end{tag}\b") for tag in tags)))
+    return "|".join(sorted(chain.from_iterable(map(_block_tag_names, tags))))
 
 
 def build_custom_blocks(custom_blocks: str | None) -> str | None:
@@ -1050,7 +1063,7 @@ _BREAK_BEFORE: Final = r"(?<!\n[ \t]*?)"
 
 _PROFILE_ONLY_BLOCKS: Final[dict[str, str]] = {
     "tera": "component",
-    "liquid": "case,capture,tablerow,form,paginate,highlight",
+    "liquid": "case,capture,tablerow,form,paginate",
 }
 
 # Whatever its helper is named, a tag that starts with "{{#" or "{{^" has to be
@@ -1304,6 +1317,11 @@ def _filter_block(depth: int) -> str:
 # closed would be read to the end of the file.
 _FILTER_BLOCK: Final = _filter_block(2)
 
+# The text of a trans block is what its translation is looked up by.
+_KEPT_TRANS_OPENING: Final = rf"{{%[-+~]?\s*{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_CLOSING: Final = rf"{{%[-+~]?[\s{KEPT_LINE_BREAK}]*end{KEPT_TRANS}\b(?:(?!%}}).)*+%}}"
+_KEPT_TRANS_BLOCK: Final = rf"{_KEPT_TRANS_OPENING}.*?{_KEPT_TRANS_CLOSING}"
+
 _IGNORED_INLINE_BLOCKS_TAIL: Final = (
     r"""
       <!--.*?-->
@@ -1323,7 +1341,8 @@ _IGNORED_INLINE_BLOCKS_TAIL: Final = (
       .*?
       {%[-+]?[ ]*end(?:schema|javascript|stylesheet|style)[ ]*[-+]?%}
     | {%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans(?:late)?[ ]*[-+]?%}
-"""
+    | """
+    + _KEPT_TRANS_BLOCK
 )
 
 
@@ -1340,10 +1359,10 @@ def _build_ignored_inline_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <script.*?\</script>
-    | <style.*?\</style>
-    | <pre.*?\</pre>
-    | <textarea.*?\</textarea>
+      <script(?![-.:\w]).*?</script>
+    | <style(?![-.:\w]).*?</style>
+    | <pre(?![-.:\w]).*?</pre>
+    | <textarea(?![-.:\w]).*?</textarea>
     |"""
         + _IGNORED_INLINE_BLOCKS_TAIL
     )
@@ -1384,6 +1403,8 @@ _IGNORED_BLOCKS_TAIL: Final = (
     | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
     | {%[-+]?[ ]*comment\b(?:(?!%}).)*?%}(?:(?!djlint:(?:off|on)).)*?(?={%[-+]?[ ]*endcomment[ ]*[-+]?%})
     |"""
+    + _KEPT_TRANS_BLOCK
+    + "|"
     + YAML_FRONT_MATTER
 )
 
@@ -1428,8 +1449,8 @@ def _build_ignored_blocks(*, for_linting: bool) -> str:
 
     return (
         r"""
-      <(pre|textarea).*?</(\1)>
-    | <(script|style).*?(?=(\</(?:\3)>))
+      <(pre|textarea)(?![-.:\w]).*?</\1>
+    | <(script|style)(?![-.:\w]).*?(?=</\2>)
 """
         + _IGNORED_BLOCKS_TAIL
     )
@@ -1486,6 +1507,7 @@ _IGNORED_BLOCK_KINDS: Final = (
         r"{%[-+]?[ ]*blocktrans(?:late)?\b(?:(?!%}|\btrimmed\b).)*?%}",
         r"{%[-+]?[ ]*endblocktrans(?:late)?\b(?:(?!%}).)*?%}",
     ),
+    _ignored_block_kind(_KEPT_TRANS_OPENING, _KEPT_TRANS_CLOSING),
     # liquid/shopify blocks whose bodies are json, css or js
     *(
         _ignored_block_kind(rf"{{%[-+]?[ ]*{tag}[ ]*[-+]?%}}", rf"{{%[-+]?[ ]*end{tag}[ ]*[-+]?%}}")
@@ -1508,6 +1530,17 @@ _IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
 _LINT_IGNORED_INLINE_BLOCKS_IX_PATTERN: Final = compile_pattern(
     _LINT_IGNORED_INLINE_BLOCKS + "|" + SKIP_TEMPLATE_TAG, RE_FLAGS_IX
 )
+# The code in Liquid's highlight block is shown as written. Only the liquid
+# profile looks for one: Haystack's tag of that name has no end tag. By then the
+# code is behind the marker of mask_highlighted_code() for the formatter, and
+# blank for the linter.
+_HIGHLIGHT_OPENING: Final = r"{%[-+]?[ ]*highlight\b(?:(?!%}|{%).)*+%}"
+_HIGHLIGHT_CLOSING: Final = r"{%[-+]?[ ]*endhighlight[ ]*[-+]?%}"
+_HIGHLIGHT_BLOCK_KIND: Final = _ignored_block_kind(
+    rf"{_HIGHLIGHT_OPENING}(?=_++DJLINT_HIGHLIGHTED_CODE_)", _HIGHLIGHT_CLOSING
+)
+_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_BLOCK_KIND.opening.pattern}.*?{_HIGHLIGHT_CLOSING}"
+_BLANK_HIGHLIGHT_BLOCK: Final = rf"{_HIGHLIGHT_OPENING}\s*+{_HIGHLIGHT_CLOSING}"
 _IGNORED_LINTER_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
     {%[-+]?[ ]*(raw|verbatim)\b(?:(?!%}).)*?[-+]?%}.*?{%[-+]?[ ]*end\1[ ]*[-+]?%}
@@ -1564,7 +1597,8 @@ _IGNORED_TRANS_BLOCKS_PATTERN: Final = compile_pattern(
     r"""
       {%[-+]?[ ]*blocktranslate?\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktranslate?[ ]*[-+]?%}
     | {%[-+]?[ ]*blocktrans\b(?:(?!%}|\btrimmed\b).)*?%}.*?{%[-+]?[ ]*endblocktrans[ ]*[-+]?%}
-    """,
+    |"""
+    + _KEPT_TRANS_BLOCK,
     RE_FLAGS_ISX,
 )
 # The blocks whose contents a filter or a translation gets as they are written.
@@ -1580,8 +1614,9 @@ _TRANS_TRIMMED_BLOCKS_PATTERN: Final = compile_pattern(
 )
 _IGNORED_TRANS_BLOCKS_CLOSING_PATTERN: Final = compile_pattern(
     r"""
-    {%[-+]?[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
-    """,
+      {%[-+]?[ ]*endblocktrans(?:late)?(?:(?!%}).)*?%}
+    |"""
+    + _KEPT_TRANS_CLOSING,
     RE_FLAGS_IX,
 )
 _SAFE_CLOSING_TAG_PATTERN: Final = compile_pattern(
@@ -1631,6 +1666,7 @@ class Config:
         "exclude_pattern",
         "extension",
         "files",
+        "form_method_case",
         "format_attribute_js_json",
         "format_attribute_js_json_min_props",
         "format_attribute_js_json_object_pattern",
@@ -1787,6 +1823,7 @@ class Config:
         no_function_formatting: bool = False,
         no_set_formatting: bool = False,
         quote_style: str | None = None,
+        form_method_case: str | None = None,
         max_blank_lines: int | None = None,
         github_output: bool = False,
         sarif: bool = False,
@@ -1913,6 +1950,15 @@ class Config:
                 f" Choose from {', '.join(sorted(_QUOTE_STYLES))}."
             )
             raise BadParameter(msg, param_hint="'--quote-style'")
+        self.form_method_case = str(
+            form_method_case or djlint_settings.get("form_method_case", "lowercase")
+        ).lower()
+        if self.form_method_case not in _FORM_METHOD_CASES:
+            msg = (
+                f"Invalid form method case {self.form_method_case!r}."
+                f" Choose from {', '.join(sorted(_FORM_METHOD_CASES))}."
+            )
+            raise BadParameter(msg, param_hint="'--form-method-case'")
         self.format_attribute_template_tags = format_attribute_template_tags or setting_bool(
             "format_attribute_template_tags"
         )
@@ -2204,8 +2250,14 @@ class Config:
         # handlebars block close {{/name}}, but not a golang comment
         # {{/* ... */}}, which closes nothing
         handlebars_block_close = r"\{\{~?/(?!\*)[ ]*+"
+        hash_end_tags = "|".join(
+            name for name in self.custom_blocks.split("|") if name.startswith("/")
+        )
+        hash_close = (
+            rf"|\{{%[-+]?[ ]*{ignore_blocks_guard}(?:{hash_end_tags})" if hash_end_tags else ""
+        )
         self.template_end_ix_pattern = compile_pattern(
-            rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}",
+            rf"{handlebars_block_close}|\{{%[-+]?[ ]*end{end_tag_guard}{ignore_blocks_guard}{hash_close}",
             RE_FLAGS_IX,
         )
         # The end tag of a block djLint does not know, as `{% endtoc %}`, closes
@@ -2223,6 +2275,7 @@ class Config:
             + r"""))\b))
                 | (?:\{{-?[ ]*form_end)
             """
+            + hash_close
             + (_GOLANG_BLOCK_CLOSE if is_golang else "")
             + r"""
               )
@@ -2333,6 +2386,8 @@ class Config:
         self.ignored_rule_patterns = _IGNORED_RULE_PATTERNS
         self.optional_single_line_html_pattern = _OPTIONAL_SINGLE_LINE_HTML_PATTERN
         self.optional_single_line_template_pattern = _OPTIONAL_SINGLE_LINE_TEMPLATE_PATTERN
+        if self.profile == "liquid":
+            self._ignore_highlight_blocks()
         if self.profile == "mako":
             # The block tags under this profile stand for Mako's control lines,
             # which a block put on one line would join.
@@ -2345,6 +2400,23 @@ class Config:
             self.optional_single_line_template_pattern = compile_pattern(
                 rf"^(?:{self.optional_single_line_template_tags})$", RE_FLAGS_IX
             )
+
+    def _ignore_highlight_blocks(self) -> None:
+        def either(block: str, pattern: re.Pattern[str]) -> re.Pattern[str]:
+            return compile_pattern(f"{block}|{pattern.pattern}", pattern.flags)
+
+        self.ignored_inline_blocks = f"{_HIGHLIGHT_BLOCK}|{self.ignored_inline_blocks}"
+        self.ignored_block_kinds = (_HIGHLIGHT_BLOCK_KIND, *self.ignored_block_kinds)
+        self.ignored_block_opening_pattern = either(
+            _HIGHLIGHT_BLOCK_KIND.opening.pattern, self.ignored_block_opening_pattern
+        )
+        self.ignored_blocks_pattern = either(_HIGHLIGHT_BLOCK, self.ignored_blocks_pattern)
+        self.ignored_inline_blocks_ix_pattern = either(
+            _HIGHLIGHT_BLOCK, self.ignored_inline_blocks_ix_pattern
+        )
+        self.lint_ignored_blocks_pattern = either(
+            _BLANK_HIGHLIGHT_BLOCK, self.lint_ignored_blocks_pattern
+        )
 
     def _editorconfig_for(self, file: Path) -> dict[str, int]:
         folder = file.parent

@@ -23,6 +23,7 @@ reported_test_data = [
     pytest.param(('<script SRC="app.js"></script>'), (["H010"]), id="script_case"),
     pytest.param(('<pre CLASS="a">text</pre>'), (["H010"]), id="pre_case"),
     pytest.param(('<textarea CLASS="a">text</textarea>'), (["H010"]), id="textarea_case"),
+    pytest.param(('<title CLASS="a">text</title>'), (["H010"]), id="title_case"),
 ]
 
 
@@ -53,6 +54,7 @@ ignored_test_data = [
         ("<div>\n  <script>\n  var x = 1;\n  </script>\n</div>\n"),
         id="multiline_script_pairs_with_its_closing_tag",
     ),
+    pytest.param(('<head><title><img src="x"></title></head>'), id="markup_shown_in_a_title"),
 ]
 
 

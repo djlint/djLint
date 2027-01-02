@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import deque
 from enum import Enum, auto
 from functools import partial
 from typing import TYPE_CHECKING, final
@@ -15,6 +15,7 @@ import regex as re
 
 from djlint.const import COLLAPSIBLE_WHITESPACE, HTML_INLINE_ELEMENTS, TAG_ATTRIBUTES
 from djlint.formatter.attributes import format_attributes
+from djlint.formatter.expand import has_rendered_text
 from djlint.formatter.tokenizer import tokenize_tags
 from djlint.helpers import (
     RE_FLAGS_IMS,
@@ -47,6 +48,9 @@ _RAW_TEXT_ELEMENTS: Final = frozenset(("script", "style"))
 # "+" marker asks for it to be kept, so only "-" counts here.
 _STRIPS_WHITESPACE_BEFORE: Final = compile_pattern(r"\{[{%#]-")
 _STRIPS_WHITESPACE_AFTER: Final = ("-%}", "-}}", "-#}")
+# Tags whose body is put in another place: a parent template, the variable of a
+# capture or the call of a component.
+_RENDERS_ELSEWHERE: Final = frozenset(("block", "capture", "component"))
 
 
 @final
@@ -154,9 +158,13 @@ def clean_whitespace(html: str, config: Config) -> str:
         html = strip_spaces(rf"^{line_contents}([{trailing_contents}]*)$", html)
 
     def add_blank_line_after(config: Config, html: str, match: re.Match[str]) -> str:
-        """Add break after if not in ignored block."""
+        """Add a blank line after the tags, unless something rules it out.
+
+        Tags with more on their line get none: a line break there can show as
+        a space. Nor do tags that have a blank line already.
+        """
         match_end = match.end()
-        if html[match_end : match_end + 1] == "\n":
+        if not match.group().endswith("\n") or html[match_end : match_end + 1] == "\n":
             return match.group()
 
         if inside_ignored_block(config, html, match):
@@ -252,35 +260,37 @@ def _template_block_key(tag: str, contents: str) -> tuple[str, str]:
     return tag.lower(), "".join(contents.split()).replace("'", '"')
 
 
-def _multiline_template_blocks(
-    authored_html: str | None, config: Config
-) -> Counter[tuple[str, str]]:
-    """Count simple template blocks that were authored across lines.
+def _authored_bodies(authored_html: str | None, html: str, config: Config) -> dict[int, str]:
+    """The authored body of each simple template block, by where the block starts in html.
 
-    The condensing pass runs over the expanded html, whose blocks do not
-    line up one for one with the authored ones: expanding splits some lines
-    and joins others, and a block inside an attribute is matched in one and
-    not the other. Key the blocks by tag and contents so each is looked up
-    rather than paired off by position.
+    Expanding replaces the whitespace in a body with line breaks, so whether
+    the author wrote it across lines, or with a space at its edges, shows
+    only in the authored html. Neither expanding nor indenting moves a block
+    past another, so the blocks with the same tag and contents pair off in
+    order.
     """
-    if authored_html is None:
-        return Counter()
+    if authored_html is None or "{%" not in authored_html:
+        return {}
 
-    if "{%" not in authored_html or "\n" not in authored_html:
-        return Counter()
-
-    return Counter(
-        _template_block_key(match.group(1), match.group(2))
-        for match in compile_pattern(
-            rf"""
-            {{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}}
-            ([^%]*?)
-            {{%[-+]?[ ]++end\1[ ]*?%}}
-            """,
-            RE_FLAGS_IMX,
-        ).finditer(authored_html)
-        if "\n" in match.group(2) and match.group(2).strip()
+    pattern = compile_pattern(
+        rf"""
+        {{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}}
+        ([^%]*?)
+        {{%[-+]?[ ]*+end\1[ ]*?%}}
+        """,
+        RE_FLAGS_IMX,
     )
+    authored: dict[tuple[str, str], deque[str]] = {}
+    for match in pattern.finditer(authored_html):
+        key = _template_block_key(match.group(1), match.group(2))
+        authored.setdefault(key, deque()).append(match.group(2))
+
+    bodies: dict[int, str] = {}
+    for match in pattern.finditer(html):
+        same = authored.get(_template_block_key(match.group(1), match.group(2)))
+        if same:
+            bodies[match.start()] = same.popleft()
+    return bodies
 
 
 def _neighbour_after(text: str, position: int) -> _Neighbour:
@@ -300,13 +310,55 @@ def _neighbour_after(text: str, position: int) -> _Neighbour:
 
 
 def _neighbour_before(text: str, position: int) -> _Neighbour:
-    """What stands before the block once the template has run."""
+    """What stands before the block once the template has run.
+
+    The run of whitespace is gone too if the block's own tag strips it.
+    """
     start = position
     while start > 0 and text[start - 1] in _COLLAPSIBLE_WHITESPACE_CHARS:
         start -= 1
-    if start < position and text[:start].endswith(_STRIPS_WHITESPACE_AFTER):
+    if 0 < start < position and (
+        text.endswith(_STRIPS_WHITESPACE_AFTER, 0, start)
+        or _STRIPS_WHITESPACE_BEFORE.match(text, position)
+    ):
         return _Neighbour.RENDERS
     return _neighbour(text[position - 1 : position])
+
+
+def _outlasts_template(before: str, whitespace: str, after: str) -> bool:
+    """Whether a space authored between two pieces is still there once the template has run.
+
+    A line break does not count: a block that was written with one stays on
+    its lines, unless its body is blank, and there the break is layout.
+    """
+    return (
+        bool(whitespace)
+        and "\n" not in whitespace
+        and not before.endswith(_STRIPS_WHITESPACE_AFTER)
+        and not _STRIPS_WHITESPACE_BEFORE.match(after)
+    )
+
+
+def _neighbours_of_body(
+    tag: str, before: _Neighbour, after: _Neighbour, *, leads: bool, trails: bool
+) -> tuple[_Neighbour, _Neighbour]:
+    """What stands beside the body of a template block, given what stands beside the block.
+
+    They differ where the body is not rendered once and in place. What is
+    beside the body of a `{% block %}` is in the parent template. The body
+    of a loop also stands beside itself, so one of its edges has to render
+    the space between two runs. `leads` and `trails` say whether the body
+    has a space at its start and at its end.
+    """
+    if tag in _RENDERS_ELSEWHERE:
+        before = _Neighbour.RENDERS if leads else before
+        after = _Neighbour.RENDERS if trails else after
+    elif tag == "for":
+        if leads and not trails:
+            before = _Neighbour.RENDERS
+        elif trails and not (leads and before is _Neighbour.RENDERS):
+            after = _Neighbour.RENDERS
+    return before, after
 
 
 def _line_around(text: str, start: int, end: int, limit: int) -> int:
@@ -347,10 +399,19 @@ def _rendered_whitespace(text: str, left: _Neighbour, right: _Neighbour) -> str:
     return text
 
 
-def condense_html(html: str, config: Config, authored_html: str | None = None) -> str:
-    """Put short tags back on a single line."""
+def condense_html(html: str, config: Config, authored_html: str | None = None) -> tuple[str, bool]:
+    """Put short tags back on a single line, and tell if one moved markup after it."""
     if config.preserve_leading_space:
-        return html
+        return html, False
+
+    moved = False
+
+    def note_moved(match: re.Match[str], condensed: str) -> str:
+        nonlocal moved
+        if not moved and condensed != match.group():
+            line_end = match.string.find("\n", match.end())
+            moved = bool(match.string[match.end() : line_end].strip())
+        return condensed
 
     blank_line_after_patterns = tuple(
         compile_pattern(rf"((?:{{%[-+]?\s*?{tag}[^}}]+?[-+]?%}}\n?)+)", RE_FLAGS_IMS)
@@ -361,7 +422,15 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         for tag in split_option_list(config.blank_line_before_tag)
     )
 
-    def condense_line(config: Config, html: str, match: re.Match[str], *, inline: bool) -> str:
+    def condense_line(
+        config: Config,
+        html: str,
+        match: re.Match[str],
+        *,
+        inline: bool,
+        template: bool = False,
+        edges: tuple[str, str] | None = None,
+    ) -> str:
         """Put contents on a single line if below max line length.
 
         `inline` says whether the element shares a line box with what sits
@@ -372,6 +441,9 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         never starts or ends with whitespace, so only the outer neighbour
         can render the space. With none, the tags enclose a single run and
         both neighbours are outside it.
+
+        `edges` is the whitespace authored at the edges of a template block,
+        where expanding may have put line breaks.
         """
         leading = trailing = ""
         if match.start(4) > match.end(1):
@@ -384,17 +456,26 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
             )
             after = _neighbour_after(match.string, end) if inline else _Neighbour.COLLAPSES
             content = match.group(3)
+            leading_run, trailing_run = edges or (
+                match.string[match.end(1) : match.start(3)],
+                match.string[match.end(3) : match.start(4)],
+            )
+            if template:
+                leads = _outlasts_template(match.group(1), leading_run, content or match.group(4))
+                trails = (
+                    _outlasts_template(content, trailing_run, match.group(4)) if content else leads
+                )
+                before, after = _neighbours_of_body(
+                    match.group(2).lower(), before, after, leads=leads, trails=trails
+                )
             if content:
-                leading = _rendered_whitespace(
-                    match.string[match.end(1) : match.start(3)], before, _neighbour(content[0])
-                )
-                trailing = _rendered_whitespace(
-                    match.string[match.end(3) : match.start(4)], _neighbour(content[-1]), after
-                )
+                leading = _rendered_whitespace(leading_run, before, _neighbour(content[0]))
+                trailing = _rendered_whitespace(trailing_run, _neighbour(content[-1]), after)
+                # Joined to the end tag, a brace opens a variable: "{{% endif %}".
+                if template and trailing_run and content.endswith("{"):
+                    trailing = trailing or " "
             else:
-                leading = _rendered_whitespace(
-                    match.string[match.end(1) : match.start(4)], before, after
-                )
+                leading = _rendered_whitespace(leading_run, before, after)
 
         holds_back_multiline_content = (
             config.line_break_after_multiline_tag
@@ -413,9 +494,13 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
                 + _line_around(match.string, start, match.end(), config.max_line_length)
             )
 
+        # Either tag can stand in a block that the other one is outside of. A script or
+        # style starts a block with its own opening tag, so that one is read with the
+        # character before it.
         if (
             combined_length < config.max_line_length
-            and not inside_ignored_block(config, html, match)
+            and not inside_ignored_block_span(config, html, match.start() - 1, match.start(3))
+            and not inside_ignored_block_span(config, html, match.end(3), match.end())
             and if_blank_line_after_match(match.group(3))
             and if_blank_line_before_match(match.group(3))
         ):
@@ -456,34 +541,75 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
         spread = format_attributes(config, opening, token, match.string[line_start : match.start()])
         return spread + condensed[len(opening) :]
 
-    func = partial(condense_html_line, config, html)
+    def func(match: re.Match[str]) -> str:
+        return note_moved(match, condense_html_line(config, html, match))
 
-    html = compile_pattern(
+    html_line_pattern = compile_pattern(
         rf"(<({config.optional_single_line_html_tags})\b{TAG_ATTRIBUTES}>)\s*+([^<\n]*?)\s*+(</(\2)>)",
         RE_FLAGS_IMSX,
-    ).sub(func, html)
+    )
+    html = html_line_pattern.sub(func, html)
 
-    multiline_blocks = _multiline_template_blocks(authored_html, config)
+    authored_bodies = _authored_bodies(authored_html, html, config)
 
     def condense_template_line(config: Config, html: str, match: re.Match[str]) -> str:
         """Put a short template block back on one line.
 
-        One block of a kind stays spread for each one the author wrote that
-        way. A template block lays out no box of its own, so its body runs
+        A block the author wrote across lines stays spread. A template block lays out no box of its own, so its body runs
         on with the text either side and whitespace at its edges renders.
+
+        Whitespace alone in a `{% capture %}` is a value, such as the line
+        break a text is split at, so it stays as written.
         """
         if inside_html_attribute(html, match):
             return match.group()
 
-        key = _template_block_key(match.group(2), match.group(3))
-        if multiline_blocks[key]:
-            multiline_blocks[key] -= 1
+        content = match.group(3)
+        body = authored_bodies.get(match.end(1) - len(match.group(1).lstrip()))
+        if body is not None and "\n" in body and body.strip():
             return match.group()
 
-        return condense_line(config, html, match, inline=True)
+        runs = (
+            match.string[match.end(1) : match.start(3)]
+            + (match.string[match.end(3) : match.start(4)])
+        )
+        edges = None
+        # Other whitespace, such as a no-break space, is content in the edges.
+        if body is not None and not runs.strip(COLLAPSIBLE_WHITESPACE):
+            after_start = body.lstrip(COLLAPSIBLE_WHITESPACE)
+            edges = (
+                body[: len(body) - len(after_start)],
+                after_start[len(after_start.rstrip(COLLAPSIBLE_WHITESPACE)) :],
+            )
 
-    func = partial(condense_template_line, config, html)
-    return compile_pattern(
+        if (
+            match.group(2).lower() == "capture"
+            and not content
+            and not inside_ignored_block(config, html, match)
+        ):
+            return match.group(1) + (edges[0] if edges else runs) + match.group(4)
+
+        return condense_line(config, html, match, inline=True, template=True, edges=edges)
+
+    condensed = compile_pattern(
         rf"((?:\s|^){{%[-+]?[ ]*?({config.optional_single_line_template_tags})\b(?:(?!\n|%}}).)*?%}})\s*+([^%\n]*?)\s*+({{%[-+]?[ ]++end(\2)[ ]*?%}})",
         RE_FLAGS_IMX,
-    ).sub(func, html)
+    ).sub(lambda match: note_moved(match, condense_template_line(config, html, match)), html)
+    if condensed == html:
+        return html, moved
+
+    def condense_html_around_template_line(match: re.Match[str]) -> str:
+        """Join an element to the template block that was just put on one line.
+
+        Only where the line of the block has rendered text too, in the element
+        or right after it, as in "{% endif %}</p>text". Expanding leaves such a
+        line as written, so the element fits a line now. Any other element has
+        its closing tag on a line of its own and stays spread.
+        """
+        if "\n" in match.string[match.end(3) : match.start(4)] and not has_rendered_text(
+            match.group(3)
+        ):
+            return match.group()
+        return note_moved(match, condense_html_line(config, condensed, match))
+
+    return html_line_pattern.sub(condense_html_around_template_line, condensed), moved

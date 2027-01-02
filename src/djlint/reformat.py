@@ -21,8 +21,15 @@ from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
 from djlint.formatter.mako import mask_mako, restore_mako
-from djlint.formatter.template_strings import hold_string_braces, restore_strings
-from djlint.helpers import mask_unformatted_blocks, restore_unformatted_blocks
+from djlint.formatter.template_strings import hold_text, restore_text
+from djlint.helpers import (
+    mask_cdata,
+    mask_highlighted_code,
+    mask_unformatted_blocks,
+    restore_cdata,
+    restore_highlighted_code,
+    restore_unformatted_blocks,
+)
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -51,10 +58,12 @@ def formatter(config: Config, rawcode: str) -> str:
 
 
 def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
-    """Format, and tell if a tag amid a line was spread over several.
+    """Format, and tell if what is amid a line got another shape.
 
-    The element around such a tag is laid out before it, as one that fits a
-    line, and gets its own lines only once the tag has several.
+    A tag, a script or a style may be spread over several lines, and a tag
+    written over several may be joined, or get another width, as an endblock
+    does with a name. What is around it is laid out before it, for the shape
+    it had until then.
     """
     # A byte order mark is not markup: set it aside rather than let it count
     # as text in front of the first tag.
@@ -69,8 +78,12 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         normalized_code, mako_masked = mask_mako(
             normalized_code, expressions=config.profile == "mako"
         )
+    highlighted_code: list[tuple[str, str]] = []
+    if config.profile == "liquid":
+        normalized_code, highlighted_code = mask_highlighted_code(normalized_code)
+    normalized_code, cdata = mask_cdata(normalized_code)
     normalized_code, unformatted_blocks = mask_unformatted_blocks(normalized_code)
-    normalized_code, holds_braces = hold_string_braces(normalized_code)
+    normalized_code, holds_text = hold_text(normalized_code, config)
 
     normalized_code = format_entities(normalized_code, config)
     normalized_code = sort_load_tags(normalized_code, config)
@@ -84,31 +97,38 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
 
     indented_code, spread = indent_html(condensed, config)
 
-    beautified_code = condense_html(indented_code, config, authored_html=compressed)
+    beautified_code, moved = condense_html(indented_code, config, authored_html=compressed)
+    spread = spread or moved
 
-    beautified_code = name_endblocks(beautified_code, config)
+    beautified_code, moved = name_endblocks(beautified_code, config)
+    spread = spread or moved
 
     if config.format_css:
         from djlint.formatter.css import format_css  # noqa: PLC0415
 
-        beautified_code = format_css(beautified_code, config)
+        beautified_code, spread_css = format_css(beautified_code, config)
+        spread = spread or spread_css
 
     if config.format_js:
         from djlint.formatter.js import format_js  # noqa: PLC0415
 
-        beautified_code = format_js(beautified_code, config)
+        beautified_code, spread_js = format_js(beautified_code, config)
+        spread = spread or spread_js
 
     if config.preserve_class_newlines:
         beautified_code = restore_class_attribute_newlines(beautified_code)
 
     beautified_code = restore_verbatim_attribute_newlines(beautified_code)
 
-    if holds_braces:
-        beautified_code = restore_strings(beautified_code)
+    if holds_text:
+        beautified_code = restore_text(beautified_code)
 
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
+    beautified_code = restore_cdata(beautified_code, cdata)
 
     restored = restore_mako(beautified_code, mako_masked)
+    if restored is not None:
+        restored = restore_highlighted_code(restored, highlighted_code)
     if restored is None:
         return rawcode, False
 
@@ -148,7 +168,7 @@ def reformat_file(config: Config, this_file: Path) -> dict[str, tuple[str, ...]]
     format_message, beautified_code = reformat_string(config, rawcode, str(this_file))
 
     if config.check is not True and beautified_code != rawcode:
-        with this_file.open("w", encoding="utf-8", newline="") as f:
-            f.write(beautified_code)
+        # Encoded first: if that fails, the file is still whole.
+        this_file.write_bytes(beautified_code.encode("utf-8"))
 
     return format_message

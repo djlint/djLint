@@ -257,17 +257,34 @@ Pokud žádná z nich profil nemá, spustí se bez profilu, stejně jako na př
 
 Ve workflow GitHub Actions hlásí djLint každý nález jako anotaci, takže se zobrazí přímo v diffu pull requestu. Není potřeba nic konfigurovat: djLint workflow rozpozná a výstup přepne automaticky.
 
+Uložte tohle jako `.github/workflows/djlint.yml` se svou větví a [profilem](/cs/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+Job selže, když djLint najde problém nebo když je potřeba nějaký soubor zformátovat. Pokud djLintem neformátujete, `--check` vynechte. Aby job nezačal selhávat kvůli nové verzi, uveďte konkrétní verzi, například `pipx run djlint==1.55.6`. Runnery GitHubu už pipx mají, takže není potřeba přidávat žádnou samostatnou akci. V jobu, který má [uv](https://docs.astral.sh/uv/), se rychleji spustí `uvx djlint` místo `pipx run djlint`.
+
+Ve složce djLint čte jen soubory `.html`. Pokud mají vaše šablony jinou [příponu](/cs/docs/configuration/#extension), přidejte ji, například `--extension hbs`, a pro každou příponu spusťte djLint zvlášť.
 
 Pomocí `--no-github-output` získáte místo toho běžný výstup do konzole, pomocí `--github-output` vynutíte anotace i mimo Actions.
 
 Anotace patří k jednomu pull requestu. Chcete-li mít nálezy na kartě Security repozitáře, s historií napříč spuštěními, zapište je jako SARIF a soubor nahrajte:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ Pro šablony s jinými příponami přepište ve své konfiguraci `files`, a p
 
 ### Výchozí příklad pro Django
 
+Formátovací hook s `args: [--lint]` naformátované soubory i lintuje, takže na obojí stačí jeden hook:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars s příponou .html místo .hbs
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

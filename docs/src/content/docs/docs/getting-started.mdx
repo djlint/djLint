@@ -96,6 +96,12 @@ Reformat the files in place:
 djlint templates --reformat --profile=django
 ```
 
+Do both in one run. With `--reformat`, djLint lints the files as it has just formatted them, and `--check` goes together with `--lint` too:
+
+```bash
+djlint templates --reformat --lint --profile=django
+```
+
 The [`profile`](/docs/configuration/#profile) option lists every profile. Each template language also has its own page, for example [Django](/docs/languages/django/), [Jinja](/docs/languages/jinja/) or [Handlebars](/docs/languages/handlebars/), which shows how to set the profile in a config file so you don't have to pass it every time.
 
 If you added djLint to a project with `uv add --dev`, it lives in the project's environment: put `uv run` in front of the commands, as in `uv run djlint templates --lint --profile=django`. With `npm i -D`, put `npx` in front of them instead, as in `npx djlint templates --lint --profile=django`.

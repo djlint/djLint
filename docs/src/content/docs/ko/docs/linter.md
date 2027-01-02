@@ -84,7 +84,7 @@ djlint . --lint --include=H006,H017 --ignore=H013,H015
 | [T043](#t043) | 템플릿에서 같은 블록 이름이 두 번 이상 쓰였습니다.                                    | ✔️     |
 | [H044](#h044) | thead에 `th` 셀과 `td` 셀을 섞어 쓰면 안 됩니다.                                      | ✔️     |
 | [T044](#t044) | 출력 태그에 문(statement) 키워드가 있습니다. 블록 태그를 사용하세요.                  | ✔️     |
-| [H045](#h045) | iframe 태그에는 `title` 속성이 있어야 합니다.                                         | ✔️     |
+| [H045](#h045) | iframe 태그에는 비어 있지 않은 `title` 속성이 있어야 합니다.                          | ✔️     |
 | [T045](#t045) | HTML 주석 안의 템플릿 태그도 실행됩니다. 비활성화하려면 템플릿 주석을 사용하세요.     | ✔️     |
 | [H046](#h046) | tabindex는 양수이면 안 됩니다.                                                        | ✔️     |
 | [H047](#h047) | 포커스를 받을 수 있는 요소에 aria-hidden을 설정하면 안 됩니다.                        | ✔️     |
@@ -630,7 +630,7 @@ HTTPS로 제공되는 페이지의 http:// 하위 리소스는 혼합 콘텐츠�
 
 `Do not use entity references.`
 
-HTML5 문서는 UTF-8이므로 문자를 그대로 쓰면 어디서나 동작하고, 리뷰어가 실제로 읽는 것도 그 문자입니다. 엔티티 참조에 오타가 있으면(예: `&mdsah;`) 브라우저는 이를 잡아내지 못하고 깨진 텍스트로 그대로 렌더링합니다. djLint는 구문을 담당하는 엔티티(`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, 그리고 문자로 쓰면 템플릿 구분자를 완성하게 되는 중괄호 `&lbrace;`, `&rbrace;`와 `&percnt;`, `&num;`, `&dollar;`)와, 보이지 않는 문자라서 문자 그대로는 리뷰할 수 없는 문자를 나타내는 엔티티를 허용합니다. 공백(`&nbsp;`, `&thinsp;`, `&hairsp;`), 결합 문자와 방향 표시(`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`), `&shy;`가 여기에 해당하며, 이름, 10진수, 16진수 형식 모두 마찬가지입니다.
+HTML5 문서는 UTF-8이므로 문자를 그대로 쓰면 어디서나 동작하고, 리뷰어가 실제로 읽는 것도 그 문자입니다. 엔티티 참조에 오타가 있으면(예: `&mdsah;`) 브라우저는 이를 잡아내지 못하고 깨진 텍스트로 그대로 렌더링합니다. djLint는 구문을 담당하는 엔티티(`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, 그리고 문자로 쓰면 템플릿 구분자를 완성하게 되는 중괄호 `&lbrace;`, `&rbrace;`와 `&percnt;`, `&num;`, `&dollar;`, `&commat;`)와, 보이지 않는 문자라서 문자 그대로는 리뷰할 수 없는 문자를 나타내는 엔티티를 허용합니다. 공백(`&nbsp;`, `&thinsp;`, `&hairsp;`), 결합 문자와 방향 표시(`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`), `&shy;`가 여기에 해당하며, 이름, 10진수, 16진수 형식 모두 마찬가지입니다.
 
 `--reformat`이 엔티티를 문자로 대신 바꿔 줍니다. 템플릿 태그 안에 쓴 엔티티는 페이지가 아니라 태그의 일부이므로 규칙과 포맷터 모두 건드리지 않습니다. `--no-entity-formatting`은 이 변환을 끄지만 규칙은 그대로 두므로, 엔티티는 계속 보고됩니다. 엔티티를 유지하려면 `ignore`에 `H023`을 추가하세요.
 
@@ -752,6 +752,8 @@ django 프로필에는 적용되지 않습니다. Django 템플릿 태그는 `{%
 `Consider using lowercase form method values.`
 
 HTML 명세는 form의 method 키워드를 소문자(get, post)로 정의하며, 브라우저는 대소문자를 구분하지 않는 대체 매칭으로만 대문자 변형을 받아들입니다. 표준 소문자 형식을 지키면 템플릿이 일관되고 grep으로 찾기 쉬워지며, 엄격한 검사기와 XHTML 기반 도구 체인의 불만도 피할 수 있습니다.
+
+`--reformat`이 method를 대신 바꿔 줍니다. `form_method_case = "uppercase"`를 지정하면 이 규칙은 대신 대문자를 요구하고, `"preserve"`에서는 보고하지 않습니다.
 
 잘못된 예:
 
@@ -1158,11 +1160,11 @@ golang, handlebars, angular 프로필에는 적용되지 않습니다.
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 스크린 리더는 iframe을 접근 가능한 이름으로 알립니다. 이름이 없으면 프레임의 URL을 읽거나 아무것도 읽지 않으므로, 들어가 보기 전에는 포함된 페이지가 무엇인지 알 방법이 없습니다. WCAG는 이를 4.1.2 이름, 역할, 값에서 다루며, axe와 html-validate 모두 이 검사를 기본으로 제공합니다.
 
-이름은 `title`, `aria-label`, `aria-labelledby`에서 가져올 수 있으며, 셋 중 하나만 있으면 규칙을 충족합니다. 템플릿 태그로 쓴 이름도 인정하므로, 페이지마다 제목을 붙인 프레임은 보고하지 않습니다.
+이름은 `title`, `aria-label`, `aria-labelledby`에서 가져올 수 있으며, 셋 중 하나만 있으면 규칙을 충족합니다. 템플릿 태그로 쓴 이름도 인정하므로, 페이지마다 제목을 붙인 프레임은 보고하지 않습니다. 빈 값은 아무 이름도 되지 않으므로 `title=""`은 속성이 없는 경우와 똑같이 보고됩니다.
 
 잘못된 예:
 
@@ -1224,7 +1226,7 @@ Go 키워드만 단독으로 쓰면 다른 모든 엔진에서는 평범한 변�
 
 `aria-hidden="true"`는 요소를 접근성 트리에서 빼지만 탭 순서에는 남겨 두므로, 키보드 사용자는 여전히 그 요소에 도달하는데 아무것도 들리지 않습니다. 장식용 아이콘을 숨기는 것은 이 속성의 일반적인 용도이므로 보고하지 않습니다. 스스로 포커스를 받는 요소만 보고합니다.
 
-다음 요소를 포커스를 받을 수 있는 요소로 봅니다. `button`, `select`, `textarea`, `iframe`, `summary`, `href`가 있는 `a`나 `area`, hidden이 아닌 `input`, `controls`가 있는 `audio`나 `video`, 그리고 `contenteditable`이나 `0` 이상의 `tabindex`가 있는 모든 요소입니다. `disabled` 컨트롤이나 `tabindex="-1"`이 있는 컨트롤은 이미 탭 순서에서 빠져 있으므로 보고하지 않습니다.
+다음 요소를 포커스를 받을 수 있는 요소로 봅니다. `button`, `select`, `textarea`, `iframe`, `summary`, `href`가 있는 `a`나 `area`, hidden이 아닌 `input`, `controls`가 있는 `audio`나 `video`, 그리고 `contenteditable`(빈 값, `true` 또는 `plaintext-only`)이나 `0` 이상의 `tabindex`가 있는 모든 요소입니다. `disabled` 컨트롤이나 `tabindex="-1"`이 있는 컨트롤은 이미 탭 순서에서 빠져 있으므로 보고하지 않습니다. `hidden`(`hidden="until-found"` 제외)이나 `inert`가 있는 요소도 포커스를 받을 수 없고, 템플릿 태그가 타입을 쓰는 `input`은 숨겨진 것일 수 있으므로 둘 다 보고하지 않습니다. `{{ attrs }}`, `{% if a %}disabled{% endif %}`, 템플릿 태그가 쓰는 `tabindex`처럼 포커스 여부를 템플릿 태그가 정하는 요소도 마찬가지입니다.
 
 잘못된 예:
 

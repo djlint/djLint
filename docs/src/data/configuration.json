@@ -153,6 +153,33 @@
     "tags": ["formatter"]
   },
   {
+    "name": "form_method_case",
+    "since": "1.55.0",
+    "default": "lowercase",
+    "description": {
+      "en": "Case of a form's `method`: `lowercase`, `uppercase`, or `preserve` to leave it as written. `H029` asks for the same case, and is not reported with `preserve`.",
+      "zh": "表单 `method` 的大小写：`lowercase`、`uppercase`，或用 `preserve` 保持原样。`H029` 要求使用相同的大小写，设为 `preserve` 时不会报告。",
+      "ja": "フォームの `method` の大文字・小文字です。`lowercase`、`uppercase`、または書かれたまま残す `preserve` を指定します。`H029` も同じ表記を求め、`preserve` の場合は報告されません。",
+      "es": "Mayúsculas o minúsculas del `method` de un formulario: `lowercase`, `uppercase` o `preserve` para dejarlo como está escrito. `H029` pide lo mismo y no se notifica con `preserve`.",
+      "pt-br": "Maiúsculas ou minúsculas no `method` de um formulário: `lowercase`, `uppercase` ou `preserve` para deixá-lo como está escrito. A `H029` exige o mesmo e não é relatada com `preserve`.",
+      "ru": "Регистр `method` у формы: `lowercase`, `uppercase` или `preserve`, чтобы оставить как написано. `H029` требует того же регистра, а при `preserve` не срабатывает.",
+      "ko": "폼 `method`의 대소문자로, `lowercase`, `uppercase` 또는 작성된 그대로 두는 `preserve` 중 하나입니다. `H029`도 같은 대소문자를 요구하며, `preserve`에서는 보고하지 않습니다.",
+      "fr": "Casse de l'attribut `method` d'un formulaire : `lowercase`, `uppercase`, ou `preserve` pour le laisser tel quel. `H029` exige la même casse et n'est pas signalée avec `preserve`.",
+      "de": "Schreibweise der `method` eines Formulars: `lowercase`, `uppercase` oder `preserve`, um sie unverändert zu lassen. `H029` verlangt dieselbe Schreibweise und wird mit `preserve` nicht gemeldet.",
+      "zh-tw": "表單 `method` 的大小寫：`lowercase`、`uppercase`，或用 `preserve` 保持原樣。`H029` 會要求使用相同的大小寫，設為 `preserve` 時不會回報。",
+      "it": "Maiuscole o minuscole nel `method` di un form: `lowercase`, `uppercase` oppure `preserve` per lasciarlo com'è scritto. `H029` richiede lo stesso e con `preserve` non viene segnalata.",
+      "pl": "Wielkość liter w `method` formularza: `lowercase`, `uppercase` lub `preserve`, aby zostawić zapis bez zmian. `H029` wymaga tej samej wielkości liter, a przy `preserve` nie jest zgłaszana.",
+      "cs": "Velikost písmen v `method` formuláře: `lowercase`, `uppercase`, nebo `preserve`, které ji ponechá beze změny. `H029` vyžaduje stejnou velikost a s `preserve` se nehlásí.",
+      "tr": "Bir formun `method` değerindeki harf büyüklüğü: `lowercase`, `uppercase` ya da yazıldığı gibi bırakmak için `preserve`. `H029` aynı harf büyüklüğünü ister ve `preserve` ile bildirilmez."
+    },
+    "usage": [
+      { "name": "pyproject.toml", "value": "form_method_case=\"uppercase\"" },
+      { "name": ".djlintrc", "value": "\"form_method_case\": \"uppercase\"" },
+      { "name": "cli", "value": "--form-method-case uppercase" }
+    ],
+    "tags": ["formatter", "linter"]
+  },
+  {
     "name": "quote_style",
     "since": "1.45.0",
     "default": "double",
@@ -373,20 +400,20 @@
     "since": "0.3.5",
     "default": null,
     "description": {
-      "en": "Names of custom template blocks to indent, such as `toc` for `{% toc %}...{% endtoc %}`.",
-      "zh": "要缩进的自定义模板块的名称，例如 `toc` 表示 `{% toc %}...{% endtoc %}`。",
-      "ja": "インデントするカスタムのテンプレートブロックの名前。例：`{% toc %}...{% endtoc %}` なら `toc`。",
-      "es": "Nombres de los bloques de plantilla personalizados que se indentan, por ejemplo `toc` para `{% toc %}...{% endtoc %}`.",
-      "pt-br": "Nomes dos blocos de template personalizados a indentar, por exemplo `toc` para `{% toc %}...{% endtoc %}`.",
-      "ru": "Имена пользовательских блоков шаблона, для которых добавляются отступы, например `toc` для `{% toc %}...{% endtoc %}`.",
-      "ko": "들여쓸 사용자 정의 템플릿 블록의 이름입니다. 예: `{% toc %}...{% endtoc %}`라면 `toc`.",
-      "fr": "Noms des blocs de template personnalisés à indenter, par exemple `toc` pour `{% toc %}...{% endtoc %}`.",
-      "de": "Namen eigener Template-Blöcke, die eingerückt werden, zum Beispiel `toc` für `{% toc %}...{% endtoc %}`.",
-      "zh-tw": "要縮排的自訂範本區塊名稱，例如 `toc` 代表 `{% toc %}...{% endtoc %}`。",
-      "it": "Nomi dei blocchi di template personalizzati da indentare, ad esempio `toc` per `{% toc %}...{% endtoc %}`.",
-      "pl": "Nazwy własnych bloków szablonu do wcinania, na przykład `toc` dla `{% toc %}...{% endtoc %}`.",
-      "cs": "Názvy vlastních šablonových bloků k odsazení, například `toc` pro `{% toc %}...{% endtoc %}`.",
-      "tr": "Girintilenecek özel şablon bloklarının adları, örneğin `{% toc %}...{% endtoc %}` için `toc`."
+      "en": "Names of custom template blocks to indent, such as `toc` for `{% toc %}...{% endtoc %}`.\n\nFor a block written as `{% #card %}...{% /card %}`, give the name with its `#`: `#card`.",
+      "zh": "要缩进的自定义模板块的名称，例如 `toc` 表示 `{% toc %}...{% endtoc %}`。\n\n对于写成 `{% #card %}...{% /card %}` 的块，名称要带上 `#`：`#card`。",
+      "ja": "インデントするカスタムのテンプレートブロックの名前。例：`{% toc %}...{% endtoc %}` なら `toc`。\n\n`{% #card %}...{% /card %}` のように書くブロックは、`#` を付けて `#card` と指定します。",
+      "es": "Nombres de los bloques de plantilla personalizados que se indentan, por ejemplo `toc` para `{% toc %}...{% endtoc %}`.\n\nPara un bloque escrito como `{% #card %}...{% /card %}`, indica el nombre con su `#`: `#card`.",
+      "pt-br": "Nomes dos blocos de template personalizados a indentar, por exemplo `toc` para `{% toc %}...{% endtoc %}`.\n\nPara um bloco escrito como `{% #card %}...{% /card %}`, informe o nome com o `#`: `#card`.",
+      "ru": "Имена пользовательских блоков шаблона, для которых добавляются отступы, например `toc` для `{% toc %}...{% endtoc %}`.\n\nДля блока вида `{% #card %}...{% /card %}` укажите имя вместе с `#`: `#card`.",
+      "ko": "들여쓸 사용자 정의 템플릿 블록의 이름입니다. 예: `{% toc %}...{% endtoc %}`라면 `toc`.\n\n`{% #card %}...{% /card %}`처럼 쓰는 블록은 이름에 `#`을 붙여 `#card`로 지정합니다.",
+      "fr": "Noms des blocs de template personnalisés à indenter, par exemple `toc` pour `{% toc %}...{% endtoc %}`.\n\nPour un bloc écrit `{% #card %}...{% /card %}`, indiquez le nom avec son `#` : `#card`.",
+      "de": "Namen eigener Template-Blöcke, die eingerückt werden, zum Beispiel `toc` für `{% toc %}...{% endtoc %}`.\n\nBei einem Block in der Form `{% #card %}...{% /card %}` geben Sie den Namen mit dem `#` an: `#card`.",
+      "zh-tw": "要縮排的自訂範本區塊名稱，例如 `toc` 代表 `{% toc %}...{% endtoc %}`。\n\n對於寫成 `{% #card %}...{% /card %}` 的區塊，名稱要帶上 `#`：`#card`。",
+      "it": "Nomi dei blocchi di template personalizzati da indentare, ad esempio `toc` per `{% toc %}...{% endtoc %}`.\n\nPer un blocco scritto come `{% #card %}...{% /card %}`, indica il nome con il suo `#`: `#card`.",
+      "pl": "Nazwy własnych bloków szablonu do wcinania, na przykład `toc` dla `{% toc %}...{% endtoc %}`.\n\nDla bloku zapisanego jako `{% #card %}...{% /card %}` podaj nazwę razem z `#`: `#card`.",
+      "cs": "Názvy vlastních šablonových bloků k odsazení, například `toc` pro `{% toc %}...{% endtoc %}`.\n\nU bloku zapsaného jako `{% #card %}...{% /card %}` uveďte název i s `#`: `#card`.",
+      "tr": "Girintilenecek özel şablon bloklarının adları, örneğin `{% toc %}...{% endtoc %}` için `toc`.\n\n`{% #card %}...{% /card %}` biçiminde yazılan bir blok için adı `#` ile birlikte verin: `#card`."
     },
     "tags": ["formatter"],
     "usage": [

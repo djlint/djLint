@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from djlint.formatter.compress import compress_html
-from djlint.formatter.tokenizer import tokenize_tags
+from djlint.formatter.tokenizer import tokenize_attributes, tokenize_tags
 from djlint.reformat import formatter
 
 if TYPE_CHECKING:
@@ -34,6 +34,7 @@ def test_tokenize_tags_preserves_source_positions() -> None:
         '<div\n data-value="{{ value > limit }}" title="a > b">',
         "</div>",
         "<script>",
+        "<Component data={state.data}/>",
         "</script>",
         '<li{% if active %} class="active">',
         "</li>",
@@ -400,3 +401,206 @@ def test_escaped_quotes_and_openers_left_open(source: str, tags: list[str]) -> N
 )
 def test_a_slash_ending_an_unquoted_value_is_part_of_it(source: str, self_closing: bool) -> None:
     assert [token.self_closing for token in tokenize_tags(source)] == [self_closing]
+
+
+def _attributes(source: str, start: int, end: int) -> list[tuple[str, str | None]]:
+    """Each attribute as its name and its value, both read from the source."""
+    attributes: list[tuple[str, str | None]] = []
+    for attribute in tokenize_attributes(source, start, end):
+        value = None
+        if attribute.value_start is not None:
+            value = source[attribute.value_start : attribute.value_end]
+        assert attribute.name == source[attribute.start : attribute.name_end]
+        attributes.append((attribute.name, value))
+    return attributes
+
+
+def test_attributes_keep_what_is_written() -> None:
+    source = (
+        '<div\n  class="flex  &amp;\n  gap-2"\n  :class = "extra"\n  data-class=\'plain\'\n'
+        '  @click.prevent=go()\n  disabled\n  alt=""\n  href=/about/\n></div>'
+    )
+    tag = next(tokenize_tags(source))
+
+    attributes = tokenize_attributes(source, tag.name_end, tag.attributes_end)
+
+    assert [source[attribute.start : attribute.end] for attribute in attributes] == [
+        'class="flex  &amp;\n  gap-2"',
+        ':class = "extra"',
+        "data-class='plain'",
+        "@click.prevent=go()",
+        "disabled",
+        'alt=""',
+        "href=/about/",
+    ]
+    assert _attributes(source, tag.name_end, tag.attributes_end) == [
+        ("class", "flex  &amp;\n  gap-2"),
+        (":class", "extra"),
+        ("data-class", "plain"),
+        ("@click.prevent", "go()"),
+        ("disabled", None),
+        ("alt", ""),
+        ("href", "/about/"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            '<div {% if shown %}class="{% if active %}flex{% endif %}"{% endif %}>',
+            [("class", "{% if active %}flex{% endif %}")],
+            id="conditional attribute with nested template value",
+        ),
+        pytest.param(
+            '<a title="{# " href #}" data-x="1">',
+            [("title", '{# " href #}'), ("data-x", "1")],
+            id="quote in template comment inside quoted value",
+        ),
+        pytest.param(
+            '<a class="btn" {# href="/x" #} {{/* href */}} {{!-- href --}} {{ attrs }}>',
+            [("class", "btn")],
+            id="template comments and standalone expression skipped",
+        ),
+        pytest.param(
+            "<input disabled{% if x %} required{% endif %}>",
+            [("disabled", None), ("required", None)],
+            id="boolean attribute followed directly by template tag",
+        ),
+        pytest.param(
+            '<a href={{ url }}{% if x %} class="a"{% endif %}>',
+            [("href", "{{ url }}"), ("class", "a")],
+            id="bare template value followed directly by conditional attribute",
+        ),
+        pytest.param(
+            '<a {% if a %}href={% url "about" %}{% else %}href="/fallback"{% endif %}>',
+            [("href", '{% url "about" %}'), ("href", "/fallback")],
+            id="bare tag value terminated by outer branch",
+        ),
+        pytest.param(
+            "<a href=/{% if a %}b{% endif %}/>",
+            [("href", "/{% if a %}b{% endif %}/")],
+            id="inner conditional block stays inside bare value",
+        ),
+        pytest.param(
+            "<c-icon {% if a %}name=b{% endif %}/>",
+            [("name", "b")],
+            id="outer block end terminates bare value",
+        ),
+        pytest.param(
+            '<div {{#if active}}class="on"{{/if}} {{ if .Ok }}id="x"{{ end }}>',
+            [("class", "on"), ("id", "x")],
+            id="handlebars and golang conditional blocks",
+        ),
+        pytest.param(
+            '<div {{ attr_name }}="val" data-{{ key }}="v2" {{ prefix }}-id="3">',
+            [("{{ attr_name }}", "val"), ("data-{{ key }}", "v2"), ("{{ prefix }}-id", "3")],
+            id="template expressions in attribute names",
+        ),
+        pytest.param(
+            "<input aria-describedby=\"heading\" ${'checked=\"yes\"' if enabled else ''}>",
+            [("aria-describedby", "heading")],
+            id="standalone mako expression skipped",
+        ),
+        pytest.param(
+            '<a href="/x" title="{% translate "You don\'t have permission" %}">',
+            [("href", "/x"), ("title", '{% translate "You don\'t have permission" %}')],
+            id="nested quotes inside template tag in quoted value",
+        ),
+        pytest.param(
+            '<a href=><b "="" c="d">', [("href", "")], id="missing value after equals at end of tag"
+        ),
+        pytest.param(
+            '<b c="d" "="" e="f">',
+            [("c", "d"), ("", ""), ("e", "f")],
+            id="stray quotes between attributes do not stall scan",
+        ),
+        pytest.param(
+            '<a href {# note #} = {# val #} "/x">',
+            [("href", "/x")],
+            id="inline template comments around equals preserve value",
+        ),
+        pytest.param(
+            '<a [href]="u" data-{% if x %}a{% else %}b{% endif %}="1">',
+            [("[href]", "u"), ("data-{% if x %}a{% else %}b{% endif %}", "1")],
+            id="a condition in a name",
+        ),
+        pytest.param(
+            "<a {% if a %}disabled{% else %}required{% endif %}>",
+            [("disabled", None), ("required", None)],
+            id="a name in each branch",
+        ),
+        pytest.param(
+            "<a b=/{{#each a}}c{{else}}d{{/each}} e={{ if .Ok }}f{{ else }}g{{ end }}>",
+            [("b", "/{{#each a}}c{{else}}d{{/each}}"), ("e", "{{ if .Ok }}f{{ else }}g{{ end }}")],
+            id="branches in a value without quotes",
+        ),
+        pytest.param(
+            '<a alt{% if a %}="b c"{% else %}=d{% endif %} e="f">',
+            [("alt", None), ("", "b c"), ("", "d"), ("e", "f")],
+            id="a value in each branch after a name",
+        ),
+        pytest.param(
+            "<a b=c{# d #}e f=g{# h #} i{# j #}>",
+            [("b", "c{# d #}e"), ("f", "g"), ("i", None)],
+            id="comments in and after what has no quotes",
+        ),
+        pytest.param(
+            "<a {{#if a}}b=c{{else}}d=e{{/if}} {{ if .Ok }}f=g{{ else }}h=i{{ end }}>",
+            [("b", "c"), ("d", "e"), ("f", "g"), ("h", "i")],
+            id="a value without quotes in each branch",
+        ),
+        pytest.param(
+            '<a href={% url "x" %}{% if a %} class=b{% endif %}>',
+            [("href", '{% url "x" %}'), ("class", "b")],
+            id="a condition after a value a tag writes",
+        ),
+    ],
+)
+def test_attributes(source: str, expected: list[tuple[str, str | None]]) -> None:
+    tag = next(tokenize_tags(source))
+
+    assert _attributes(source, tag.name_end, tag.attributes_end) == expected
+
+
+def test_attributes_of_a_part_of_the_source() -> None:
+    source = '{% partialdef attrs %}class="px-4\n  py-2" {{ attrs }} data-ok{% endpartialdef %}'
+
+    assert _attributes(source, source.index("class="), source.index("{% endpartialdef %}")) == [
+        ("class", "px-4\n  py-2"),
+        ("data-ok", None),
+    ]
+
+
+def test_a_template_tag_after_the_end_closes_none_before_it() -> None:
+    source = '<div a="{{">x</div>\n<pre>\n  keep }}  me\n</pre>'
+    tag = next(tokenize_tags(source))
+
+    assert _attributes(source, tag.name_end, tag.attributes_end) == [("a", "{{")]
+
+
+def test_a_value_left_open_is_no_attribute() -> None:
+    source = 'a="1" b="unclosed'
+
+    assert _attributes(source, 0, len(source)) == [("a", "1")]
+
+
+@pytest.mark.parametrize(
+    ("source", "names"),
+    [
+        pytest.param('title="' + "{{" * 20000 + '"', ["title"], id="braces left open in a value"),
+        pytest.param('title="' + "${ x " * 6000 + '"', ["title"], id="mako left open in a value"),
+        pytest.param("{" * 20000 + ' a="1"', ["a"], id="braces before an attribute"),
+        pytest.param(
+            "a={% if x %}" + "{% url 'x' %}" * 5000 + "{% else %}" * 5000,
+            ["a"],
+            id="branches in a value",
+        ),
+    ],
+)
+def test_attributes_are_read_in_linear_time(source: str, names: list[str]) -> None:
+    started = time.perf_counter()
+    attributes = list(tokenize_attributes(source, 0, len(source)))
+
+    assert [attribute.name for attribute in attributes] == names
+    assert time.perf_counter() - started < 1

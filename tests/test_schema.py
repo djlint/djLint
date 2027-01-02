@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from djlint.settings import _PROFILES, _QUOTE_STYLES  # noqa: PLC2701
+from djlint.settings import _FORM_METHOD_CASES, _PROFILES, _QUOTE_STYLES  # noqa: PLC2701
 
 if TYPE_CHECKING:
     from typing import Any
@@ -68,6 +68,7 @@ def test_the_schema_offers_the_values_djlint_accepts() -> None:
     properties = _schema()["properties"]
 
     assert properties["profile"]["enum"] == sorted(_PROFILES)
+    assert sorted(properties["form_method_case"]["enum"]) == sorted(_FORM_METHOD_CASES)
     assert properties["quote_style"]["enum"] == sorted(_QUOTE_STYLES)
 
 

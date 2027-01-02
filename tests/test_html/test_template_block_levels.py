@@ -148,10 +148,10 @@ test_data = [
 <div>
     {% if a %}
         {% trans count=b %}
-        c
-        {% pluralize %}
-        d
-        {% endtrans %}
+c
+{% pluralize %}
+d
+{% endtrans %}
     {% endif %}
 </div>
 """,
@@ -312,3 +312,18 @@ def test_quotes_in_comments(comment: str, profile: str) -> None:
 
     printer(expected, source, output)
     assert expected == output
+
+
+def test_end_tags_without_spaces() -> None:
+    source = '{%for i in images%}{%if i%}<img src="a">{%endif%}{%endfor%}\n'
+    expected = """\
+{% for i in images %}
+    {% if i %}<img src="a">{% endif %}
+{% endfor %}
+"""
+    config = config_builder({"profile": "jinja"})
+    output = formatter(config, source)
+
+    printer(expected, source, output)
+    assert expected == output
+    assert formatter(config, output) == output

@@ -84,7 +84,7 @@ Bir kuralı hangi profillerin çalıştırdığı [Kod kalıpları](#kod-kalipla
 | [T043](#t043) | Blok adı şablonda birden fazla kez kullanılmış.                                                                   | ✔️         |
 | [H044](#h044) | Thead içinde `th` ve `td` hücreleri karıştırılmamalıdır.                                                          | ✔️         |
 | [T044](#t044) | Çıktı etiketi bir deyim anahtar sözcüğü içeriyor; bir blok etiketi kullanın.                                      | ✔️         |
-| [H045](#h045) | Iframe etiketinde bir `title` özniteliği bulunmalıdır.                                                            | ✔️         |
+| [H045](#h045) | Iframe etiketinde boş olmayan bir `title` özniteliği bulunmalıdır.                                                | ✔️         |
 | [T045](#t045) | Html yorumunun içindeki şablon etiketi yine de çalışır; devre dışı bırakmak için şablon yorumu kullanın.          | ✔️         |
 | [H046](#h046) | Tabindex pozitif olmamalıdır.                                                                                     | ✔️         |
 | [H047](#h047) | Odaklanılabilir bir öğede aria-hidden ayarlanmamalıdır.                                                           | ✔️         |
@@ -630,7 +630,7 @@ Yapın:
 
 `Do not use entity references.`
 
-HTML5 belgeleri UTF-8'dir; bu yüzden karakterin kendisi her yerde çalışır ve inceleyenlerin gerçekte okuduğu da odur. Bir varlık başvurusundaki yazım hatası (örn. `&mdsah;`) tarayıcı tarafından yakalanmaz ve olduğu gibi bozuk metin olarak görüntülenir. djLint, sözdizimi taşıyan varlıklara (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` ve açık yazıldığında bir şablon sınırlayıcısını tamamlayacak olan `&percnt;`, `&num;` ve `&dollar;` ile birlikte `&lbrace;` ve `&rbrace;` küme parantezleri) ve görünmez olduğu için karakterin kendisi olarak incelenemeyecek bir karakteri adlandıran varlıklara izin verir: boşluklar (`&nbsp;`, `&thinsp;`, `&hairsp;`), birleştiriciler ve işaretler (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) ve `&shy;`; adlandırılmış, ondalık ve onaltılık biçimlerin hepsinde.
+HTML5 belgeleri UTF-8'dir; bu yüzden karakterin kendisi her yerde çalışır ve inceleyenlerin gerçekte okuduğu da odur. Bir varlık başvurusundaki yazım hatası (örn. `&mdsah;`) tarayıcı tarafından yakalanmaz ve olduğu gibi bozuk metin olarak görüntülenir. djLint, sözdizimi taşıyan varlıklara (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` ve açık yazıldığında bir şablon sınırlayıcısını tamamlayacak olan `&percnt;`, `&num;`, `&dollar;` ve `&commat;` ile birlikte `&lbrace;` ve `&rbrace;` küme parantezleri) ve görünmez olduğu için karakterin kendisi olarak incelenemeyecek bir karakteri adlandıran varlıklara izin verir: boşluklar (`&nbsp;`, `&thinsp;`, `&hairsp;`), birleştiriciler ve işaretler (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) ve `&shy;`; adlandırılmış, ondalık ve onaltılık biçimlerin hepsinde.
 
 `--reformat`, varlığı sizin yerinize karakter olarak yeniden yazar. Bir şablon etiketinin içine yazılmış bir varlık, sayfanın değil etiketin parçası olduğundan ne kural ne de biçimlendirici ona dokunur. `--no-entity-formatting` yeniden yazmayı kapatır ama kuralı açık bırakır; böylece varlık yine de bildirilir. Varlıkları korumak için `ignore` listesine `H023` ekleyin.
 
@@ -752,6 +752,8 @@ Yapın:
 `Consider using lowercase form method values.`
 
 HTML belirtimi form method anahtar sözcüklerini küçük harfle tanımlar (get, post); tarayıcılar büyük harfli biçimleri yalnızca büyük/küçük harfe duyarsız bir geri dönüş eşleştirmesiyle kabul eder. Standart küçük harfli biçimi korumak şablonları tutarlı ve grep ile aranabilir tutar, katı doğrulayıcıların ve XHTML tabanlı araç zincirlerinin şikâyetlerinden de kaçınır.
+
+`--reformat` method değerini sizin yerinize yeniden yazar. `form_method_case = "uppercase"` ile kural bunun yerine büyük harf ister, `"preserve"` ile ise bildirilmez.
 
 Yapmayın:
 
@@ -1158,11 +1160,11 @@ Yapın:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Ekran okuyucu bir iframe'i erişilebilir adıyla duyurur. Ad yoksa çerçevenin url'sini okur ya da hiçbir şey söylemez ve gömülü sayfaya girmeden önce onun ne olduğunu anlamanın bir yolu kalmaz. WCAG bunu 4.1.2 Ad, Rol, Değer başlığı altında ele alır; axe ve html-validate de bu denetimi varsayılan olarak sunar.
 
-Ad `title`, `aria-label` ya da `aria-labelledby` özniteliğinden gelebilir ve üçünden herhangi biri kuralı karşılar. Bir şablon etiketinin yazdığı ad da sayılır, yani sayfaya göre başlık alan bir çerçeve bildirilmez.
+Ad `title`, `aria-label` ya da `aria-labelledby` özniteliğinden gelebilir ve üçünden herhangi biri kuralı karşılar. Bir şablon etiketinin yazdığı ad da sayılır, yani sayfaya göre başlık alan bir çerçeve bildirilmez. Boş bir değer hiçbir ad vermez, bu yüzden `title=""` eksik bir öznitelikle aynı şekilde bildirilir.
 
 Yapmayın:
 
@@ -1224,7 +1226,7 @@ Yapın:
 
 `aria-hidden="true"` bir öğeyi erişilebilirlik ağacından çıkarır ama sekme sırasında bırakır. Klavye kullanıcısı yine o öğeye gelir ve hiçbir şey duyurulmaz. Dekoratif bir simgeyi gizlemek bu özniteliğin olağan kullanımıdır ve bildirilmez; yalnızca kendi başına odak alan bir öğe bildirilir.
 
-Bir öğe şu durumlarda odaklanılabilir sayılır: bir `button`, `select`, `textarea`, `iframe` ya da `summary` ise, `href` içeren bir `a` ya da `area` ise, gizli olmayan bir `input` ise, `controls` içeren bir `audio` ya da `video` ise veya `contenteditable` ya da `0` veya daha büyük bir `tabindex` taşıyorsa. `disabled` bir denetim ya da `tabindex="-1"` taşıyan bir denetim zaten sekme sırasının dışındadır ve olduğu gibi bırakılır.
+Bir öğe şu durumlarda odaklanılabilir sayılır: bir `button`, `select`, `textarea`, `iframe` ya da `summary` ise, `href` içeren bir `a` ya da `area` ise, gizli olmayan bir `input` ise, `controls` içeren bir `audio` ya da `video` ise veya `contenteditable` (boş, `true` ya da `plaintext-only`) ya da `0` veya daha büyük bir `tabindex` taşıyorsa. `disabled` bir denetim ya da `tabindex="-1"` taşıyan bir denetim zaten sekme sırasının dışındadır ve olduğu gibi bırakılır. `hidden` (`hidden="until-found"` hariç) veya `inert` taşıyan bir öğe de odak alamaz; türünü bir şablon etiketinin yazdığı `input` ise gizli olabilir, bu yüzden ikisi de bildirilmez. Odağına bir şablon etiketinin karar verdiği her öğe için de aynısı geçerlidir; örneğin `{{ attrs }}`, `{% if a %}disabled{% endif %}` ya da bir etiketin yazdığı `tabindex`.
 
 Yapmayın:
 

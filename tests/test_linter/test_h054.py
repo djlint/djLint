@@ -181,6 +181,87 @@ test_data = [
         (True),
         id="a comment block that never ends hides nothing",
     ),
+    pytest.param(
+        ('<a href="/x"><input type="${ t }"></a>'),
+        (False),
+        id="a type a mako expression writes is unknowable",
+    ),
+    pytest.param(
+        ("<a {% if x %}href{% endif %}><button>x</button></a>"),
+        (True),
+        id="a conditional valueless href still makes a link",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type=hidden{% else %}type=text{% endif %}></a>'),
+        (False),
+        id="a hidden type without quotes in one branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input type="text{# note #}"></a>'), (True), id="a comment after a text type"
+    ),
+    pytest.param(
+        ('<a href="/x"><input {{ prefix }}type="hidden"></a>'),
+        (False),
+        id="a name a template starts may not be the type",
+    ),
+    pytest.param(
+        ('<a href="/x"><input data-{{ x }}type="a" type="text"></a>'),
+        (True),
+        id="a name that starts with text is not the type",
+    ),
+    pytest.param(
+        ('<a href{% if x %}="/a"{% else %}="/b"{% endif %}><button>x</button></a>'),
+        (True),
+        id="an href with a value in each branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input type{% if x %}="hidden"{% else %}="hidden"{% endif %}></a>'),
+        (False),
+        id="a hidden type with a value in each branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type="text"{% else %}type="hidden"{% endif %}></a>'),
+        (False),
+        id="a hidden type in the second branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input {% if x %}type="text"{% else %}type="file"{% endif %}></a>'),
+        (True),
+        id="a type that is not hidden in either branch",
+    ),
+    pytest.param(
+        ('<a href="/x"><input ty{# type #}pe="hidden"></a>'),
+        (False),
+        id="a comment in the name of a hidden type",
+    ),
+    pytest.param(
+        ('<a href="/x"><input type=hid{# note #}den></a>'),
+        (False),
+        id="a comment in a hidden type without quotes",
+    ),
+    pytest.param(
+        ('<a {{ prefix }}href="/x"><button>x</button></a>'),
+        (False),
+        id="a name a template starts may not be an href",
+    ),
+    pytest.param(
+        ('<a data-{{ href }}="x"><button>x</button></a>'),
+        (False),
+        id="a variable in a name is not an href",
+    ),
+    pytest.param(
+        ('<a {% if x %}class=b{% endif %}href="/x"><button>x</button></a>'),
+        (True),
+        id="an href right after the end of a condition",
+    ),
+    pytest.param(
+        ('<a [href]="url"><button>x</button></a>'), (True), id="an href that Angular binds"
+    ),
+    pytest.param(
+        ('<a href="/x"><input type="{# note #}hidden"></a>'),
+        (False),
+        id="a comment before a hidden type",
+    ),
 ]
 
 

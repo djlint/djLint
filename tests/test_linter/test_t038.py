@@ -326,12 +326,53 @@ custom_blocks_test_data = [
         ([]),
         id="closed_custom_block",
     ),
+    pytest.param("{% #card %}\n<p>hello</p>\n{% /card %}\n", [], id="closed_hash_block"),
+    pytest.param("{% /card-footer %}{% /card.footer %}", [], id="hash_block_of_a_longer_name"),
+    pytest.param("{% /navXitem %}", [], id="dot_in_the_name_of_a_hash_block"),
+    pytest.param(
+        "{% #card %}\n<p>hello</p>\n",
+        [
+            {
+                "code": "T038",
+                "line": "1:0",
+                "match": "{% #card %}",
+                "message": "Block tag has no matching end tag.",
+            }
+        ],
+        id="unclosed_hash_block",
+    ),
+    pytest.param(
+        "{% card %}\n<p>hello</p>\n{% /card %}\n",
+        [
+            {
+                "code": "T038",
+                "line": "3:0",
+                "match": "{% /card %}",
+                "message": "End tag has no matching block tag.",
+            }
+        ],
+        id="tag_without_the_hash_opens_nothing",
+    ),
+    pytest.param(
+        "{% #card %}\n<p>hello</p>\n{% /card %}\n{% /card %}\n",
+        [
+            {
+                "code": "T038",
+                "line": "4:0",
+                "match": "{% /card %}",
+                "message": "End tag has no matching block tag.",
+            }
+        ],
+        id="hash_block_closed_twice",
+    ),
 ]
 
 
 @pytest.mark.parametrize(("source", "expected"), custom_blocks_test_data)
 def test_custom_blocks(source: str, expected: list[LintError]) -> None:
-    config = Config("dummy/source.html", profile="django", custom_blocks="component")
+    config = Config(
+        "dummy/source.html", profile="django", custom_blocks="component,#card,#nav.item"
+    )
     filename = "test.html"
     output = linter(config, source, filename, filename)
 

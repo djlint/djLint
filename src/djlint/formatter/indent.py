@@ -61,17 +61,14 @@ if TYPE_CHECKING:
 _QUOTE_STYLES: Final = {"double": QuoteStyle.PREFER_DOUBLE, "single": QuoteStyle.PREFER_SINGLE}
 _QUOTE_CHARACTERS: Final = {"double": '"', "single": "'"}
 _ESCAPE: Final = "\\"
-# A backslash JSON5 and Python do not read alike, as in "\d" or "\1", is held
-# behind this character while its string is laid out: JSON5 drops the one of
-# "\d", Python warns about it, and jinja keeps it. The character is one that
-# neither json.dumps() nor repr() escapes.
+# A backslash before anything but a quote, another backslash or a line break is
+# held behind this character while its string is laid out, so its escape stays as
+# written: what "\d", "\v" or "\u00e9" stands for depends on the template language.
+# The character is one that neither json.dumps() nor repr() escapes.
 _HELD_BACKSLASH: Final = "\u29f7"
-# The escape of the character itself is held too, so that it stays an escape.
 _BARE_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+[^\W\d]\w*+\s*+:")
 _BARE_CONSTANT_KEY_PATTERN: Final = compile_pattern(r"[{,]\s*+(?:None|True|False)\s*+:")
-_UNKNOWN_ESCAPE_PATTERN: Final = compile_pattern(
-    r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\nbfnrtvux]|u29[fF]7)"""
-)
+_KEPT_ESCAPE_PATTERN: Final = compile_pattern(r"""(?<!\\)(?:\\\\)*+\K\\(?=[^\\"'\n])""")
 # The raw text elements whose bodies --format-js and --format-css lay out.
 _RAW_TEXT_OPENINGS_SPREAD: Final = frozenset(("script", "style"))
 
@@ -261,8 +258,8 @@ def _load_json(config: Config, source: str) -> object:
 
 
 def _hold_backslashes(contents: str) -> str:
-    """Hold the backslashes of unknown escapes."""
-    return _UNKNOWN_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
+    """Hold the backslashes of the escapes that stay as written."""
+    return _KEPT_ESCAPE_PATTERN.sub(_HELD_BACKSLASH, contents)
 
 
 def _restore_backslashes(contents: str) -> str:
@@ -388,6 +385,13 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
         if config.profile == "golang"
         else r"(?!x)x"
     )
+    ignore_blocks_guard = f"(?!{config.ignore_blocks})" if config.ignore_blocks else ""
+    # `{% #card %}` ends with `{% /card %}`, so no `end` and name can pair them.
+    hash_slt = "".join(
+        rf"""|(?:{{%[-+]?[ ]*?{ignore_blocks_guard}\#{name[1:]}(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?{name}(?:(?!%}}).)*?%}})"""
+        for name in config.custom_blocks.split("|")
+        if name.startswith("/")
+    )
     single_line_tag_pattern = compile_pattern(
         rf"""^(?:[^<\s].*?)? # start of a line, optionally with some text
                     (?:
@@ -395,7 +399,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
                         |(?:<(?:{always_self_closing_html})\b(?:[^>"']|"[^"]*"|'[^']*')*?/?>) # <img stuff />
                         |(?:<(?:{TEMPLATE_TAG_NAME})(?:>|(?:[^>"']|"[^"]*"|'[^']*')*?>)(?:.*?)</(?:{TEMPLATE_TAG_NAME})>) # <{{ tag }}>stuff</{{ tag }}>
                         |(?:{{%[-+]?[ ]*?({slt_template})\b(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?end(?:\2)\b(?:(?!%}}).)*?%}}) # >>> match 2
-                        |{golang_slt}
+                        |{golang_slt}{hash_slt}
                         |{config.ignored_inline_blocks}
                     )[ \t]*?
                     (?:
@@ -404,7 +408,7 @@ def _indent_patterns(config: Config) -> _IndentPatterns:
                         <({slt_html})(?:(?:>|\b[^>]+?>)(?:.*?)(?:</(?:\3)>)|\b(?:[^>"']|"[^"]*"|'[^']*')*?\/>) # <span stuff-or-not>stuff</span> or <img stuff /> >>> match 3
                        |(?:<(?:{always_self_closing_html})\b(?:[^>"']|"[^"]*"|'[^']*')*?/?>) # <img stuff />
                        |(?:{{%[-+]?[ ]*?({slt_template})\b(?:(?!%}}).)*?%}})(?:.*?)(?:{{%[-+]?[ ]*?end(?:\4)\b(?:(?!%}}).)*?%}}) # >>> match 4
-                       |{golang_slt}
+                       |{golang_slt}{hash_slt}
                        |{config.ignored_inline_blocks}
                     )[ \t]*?
                     )? # optional of course. Repeated, it would match no more lines,
@@ -827,6 +831,10 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
         closed_a_template_block = False
         block_takes_level = False
 
+        # Where the text ends of a block that a tag written across lines opens, if it
+        # ends on the same line.
+        text_end = 0
+
         is_raw_first_line = opening is not None and not ignored_block and not is_block_raw
         if is_raw_first_line:
             is_block_raw = True
@@ -835,7 +843,9 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
             item = item.lstrip()
             if kind := ignored_block_tag_lines[line_index]:
                 end, depth, in_comment = kind.end(line, markup_start)
-                if end < 0:
+                if end >= 0:
+                    text_end = end
+                else:
                     # What comes after the tag is in the block, and stays as written.
                     opening = IgnoredBlockOpening(markup_start, kind, depth, in_comment)
                     ignored_block = line[markup_start:]
@@ -927,7 +937,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 and not tag_unindent_line_pattern.match(item.lstrip())
                 and not (
                     template_indent_pattern.match(item.lstrip())
-                    and not template_unindent_pattern.search(item)
+                    and (
+                        not template_unindent_pattern.search(item)
+                        # The block that opens the line goes on after it.
+                        or len(item) - len(item.lstrip()) in opened_blocks
+                    )
                 )
             )
         ):
@@ -1205,7 +1219,11 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
                 tmp = format_ignored_block_opening(tmp, len(tmp) - len(tmp.lstrip()))
         elif not is_block_raw and not in_template_text:
             # What a line holds before the end of the block is still its text.
-            layout_start = len(tmp) - len(markup) - 1 if was_block_raw else 0
+            layout_start = 0
+            if was_block_raw:
+                layout_start = len(tmp) - len(markup) - 1
+            elif text_end:
+                layout_start = len(tmp) - (len(line) - text_end) - 1
             tmp = format_html_attributes(tmp[layout_start:], tmp[:layout_start])
 
         if was_block_raw and block_end >= 0:
@@ -1327,7 +1345,7 @@ def indent_html(rawcode: str, config: Config) -> tuple[str, bool]:
 
     def note_spread(html: str, match: re.Match[str], laid_out: str) -> str:
         nonlocal spread
-        if not spread and "\n" in laid_out and "\n" not in match.group():
+        if not spread and laid_out != match.group():
             line_start = html.rfind("\n", 0, match.start()) + 1
             line_end = html.find("\n", match.end())
             spread = bool(

@@ -84,7 +84,7 @@ Przy jakich profilach działa reguła, opisują [Wzorce kodów](#wzorce-kodow). 
 | [T043](#t043) | Nazwa bloku występuje w szablonie więcej niż raz.                                               | ✔️        |
 | [H044](#h044) | Thead nie powinien mieszać komórek `th` i `td`.                                                 | ✔️        |
 | [T044](#t044) | Tag wyjścia zawiera słowo kluczowe instrukcji; użyj tagu blokowego.                             | ✔️        |
-| [H045](#h045) | Tag iframe powinien mieć atrybut `title`.                                                       | ✔️        |
+| [H045](#h045) | Tag iframe powinien mieć niepusty atrybut `title`.                                              | ✔️        |
 | [T045](#t045) | Tag szablonu w komentarzu HTML nadal się wykonuje; aby go wyłączyć, użyj komentarza szablonu.   | ✔️        |
 | [H046](#h046) | Tabindex nie powinien być dodatni.                                                              | ✔️        |
 | [H047](#h047) | Aria-hidden nie powinien być ustawiony na elemencie, który może otrzymać fokus.                 | ✔️        |
@@ -630,7 +630,7 @@ Dobrze:
 
 `Do not use entity references.`
 
-Dokumenty HTML5 są zapisane w UTF-8, więc dosłowny znak działa wszędzie i to go faktycznie czytają recenzenci; przeglądarka nie wychwyci literówki w odwołaniu do encji (np. `&mdsah;`) i wyrenderuje je dosłownie jako zepsuty tekst. djLint dopuszcza encje, które niosą składnię (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` oraz nawiasy klamrowe `&lbrace;` i `&rbrace;` razem z `&percnt;`, `&num;` i `&dollar;`, które zapisane dosłownie dopełniłyby ogranicznik szablonu), a także encje oznaczające znaki niewidoczne, których nie da się sprawdzić w postaci dosłownej: spacje (`&nbsp;`, `&thinsp;`, `&hairsp;`), znaki łączące i znaczniki kierunku (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) oraz `&shy;`, zarówno w postaci nazwanej, jak i dziesiętnej czy szesnastkowej.
+Dokumenty HTML5 są zapisane w UTF-8, więc dosłowny znak działa wszędzie i to go faktycznie czytają recenzenci; przeglądarka nie wychwyci literówki w odwołaniu do encji (np. `&mdsah;`) i wyrenderuje je dosłownie jako zepsuty tekst. djLint dopuszcza encje, które niosą składnię (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` oraz nawiasy klamrowe `&lbrace;` i `&rbrace;` razem z `&percnt;`, `&num;`, `&dollar;` i `&commat;`, które zapisane dosłownie dopełniłyby ogranicznik szablonu), a także encje oznaczające znaki niewidoczne, których nie da się sprawdzić w postaci dosłownej: spacje (`&nbsp;`, `&thinsp;`, `&hairsp;`), znaki łączące i znaczniki kierunku (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) oraz `&shy;`, zarówno w postaci nazwanej, jak i dziesiętnej czy szesnastkowej.
 
 `--reformat` sam zamienia encję na znak. Encja zapisana wewnątrz tagu szablonu jest częścią tagu, a nie strony, więc nie ruszają jej ani reguła, ani formater. `--no-entity-formatting` wyłącza zamianę, ale zostawia regułę włączoną, więc encja nadal jest zgłaszana. Aby zachować encje, dodaj `H023` do `ignore`.
 
@@ -752,6 +752,8 @@ Dobrze:
 `Consider using lowercase form method values.`
 
 Specyfikacja HTML definiuje słowa kluczowe metody formularza małymi literami (get, post); przeglądarki akceptują warianty pisane wielkimi literami tylko dzięki dopasowywaniu bez rozróżniania wielkości liter. Trzymanie się kanonicznego zapisu małymi literami zapewnia spójność szablonów, ułatwia wyszukiwanie grepem i pozwala uniknąć zastrzeżeń ze strony ścisłych walidatorów i narzędzi opartych na XHTML.
+
+`--reformat` sam poprawia zapis metody. Przy `form_method_case = "uppercase"` reguła wymaga zamiast tego wielkich liter, a przy `"preserve"` nie jest zgłaszana.
 
 Źle:
 
@@ -1158,11 +1160,11 @@ Dobrze:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Czytnik ekranu ogłasza ramkę iframe za pomocą jej nazwy dostępnej (accessible name). Bez niej odczytuje adres URL ramki albo nic i nie da się dowiedzieć, czym jest osadzona strona, zanim się do niej wejdzie. WCAG ujmuje to w kryterium 4.1.2 Nazwa, rola, wartość, a axe i html-validate domyślnie zawierają to sprawdzenie.
 
-Nazwa może pochodzić z `title`, `aria-label` lub `aria-labelledby` i każdy z tych trzech atrybutów spełnia regułę. Nazwa zapisana przez tag szablonu też się liczy, więc ramka z tytułem ustalanym dla każdej strony nie jest zgłaszana.
+Nazwa może pochodzić z `title`, `aria-label` lub `aria-labelledby` i każdy z tych trzech atrybutów spełnia regułę. Nazwa zapisana przez tag szablonu też się liczy, więc ramka z tytułem ustalanym dla każdej strony nie jest zgłaszana. Pusta wartość niczego nie nazywa, więc `title=""` jest zgłaszane tak samo jak brak atrybutu.
 
 Źle:
 
@@ -1224,7 +1226,7 @@ Dobrze:
 
 `aria-hidden="true"` usuwa element z drzewa dostępności, ale zostawia go w kolejności tabulacji, więc użytkownik klawiatury nadal na niego trafia i nie słyszy żadnego komunikatu. Ukrycie dekoracyjnej ikony to zwykłe zastosowanie tego atrybutu i nie jest zgłaszane; zgłaszany jest tylko element, który sam może otrzymać fokus.
 
-Element uznaje się za fokusowalny, jeśli jest to `button`, `select`, `textarea`, `iframe` lub `summary`, `a` lub `area` z `href`, `input` inny niż ukryty, `audio` lub `video` z `controls` albo cokolwiek z `contenteditable` lub z `tabindex` równym `0` lub większym. Kontrolka z `disabled` lub z `tabindex="-1"` jest już poza kolejnością tabulacji i pozostaje bez zgłoszenia.
+Element uznaje się za fokusowalny, jeśli jest to `button`, `select`, `textarea`, `iframe` lub `summary`, `a` lub `area` z `href`, `input` inny niż ukryty, `audio` lub `video` z `controls` albo cokolwiek z `contenteditable` (pusty, `true` lub `plaintext-only`) lub z `tabindex` równym `0` lub większym. Kontrolka z `disabled` lub z `tabindex="-1"` jest już poza kolejnością tabulacji i pozostaje bez zgłoszenia. Element z `hidden` (oprócz `hidden="until-found"`) lub `inert` również nie może otrzymać fokusu, a `input`, którego typ zapisuje tag szablonu, może być ukryty, więc żaden z nich nie jest zgłaszany. To samo dotyczy każdego elementu, o którego fokusie decyduje tag szablonu, na przykład `{{ attrs }}`, `{% if a %}disabled{% endif %}` lub `tabindex` zapisywany przez tag.
 
 Źle:
 

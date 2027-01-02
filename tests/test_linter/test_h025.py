@@ -209,3 +209,13 @@ def test_link_ending_with_an_unquoted_slash_is_not_an_orphan(basic_config: Confi
 
     lint_printer(source, [], output[filename])
     assert not output[filename]
+
+
+def test_tag_with_braces_in_an_unquoted_value_is_not_an_orphan(basic_config: Config) -> None:
+    source = "<div data-options={}><p title={name}>x</p></div>\n"
+    filename = "test.html"
+
+    output = linter(basic_config, source, filename, filename)
+
+    lint_printer(source, [], output[filename])
+    assert not output[filename]
