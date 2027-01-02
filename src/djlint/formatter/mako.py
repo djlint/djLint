@@ -61,10 +61,11 @@ _SCRIPT_SYNTAX: Final = {
     "chameleon": ("${", "<?python", "<tal:", "<metal:"),
 }
 # What Mako's lexer reads in an expression to find the brace that ends it:
-# a comment, a string, which may hold a brace, and a bracket.
+# a comment, a string, which may hold a brace, and a bracket. A comment stops
+# at a "${", for the same reason as `_expression_end()`.
 _EXPRESSION_TOKEN_PATTERN: Final = compile_pattern(
     r"""
-      \#[^\n]*\n
+      \#(?:(?!\$\{)[^\n])*+\n?
     | "{3}(?:[^\\]|\\.)*?"{3} | '{3}(?:[^\\]|\\.)*?'{3}
     | "(?:[^\\"]++|\\.)*+" | '(?:[^\\']++|\\.)*+'
     | [{}()\[\]]
@@ -76,6 +77,10 @@ _BRACKETS: Final = {"{": (0, 1), "}": (0, -1), "(": (1, 1), ")": (1, -1), "[": (
 # What a shift of an expression's lines would change: a string or a line
 # continuation that runs over lines.
 _SPANS_LINES_PATTERN: Final = compile_pattern(r"""'{3}|"{3}|\\\n""")
+# An expression of Chameleon that is text, as in `${string:{a} ${b}}`, which may
+# also come after others: `${a | string:b}`.
+_TEXT_EXPRESSION_PATTERN: Final = compile_pattern(r"""\$\{[^{}"']*?\bstring:""")
+_BRACE_PATTERN: Final = compile_pattern(r"[{}]")
 # The digits of an identity, more of them than a template has expressions, so that
 # one is enough for `${x}`: the ascii ones, then ideographs from U+4E00 on.
 _ASCII_DIGITS: Final = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -161,6 +166,18 @@ def _expression_end(html: str, start: int, stop: int) -> int:
     return -1
 
 
+def _brace_ends(html: str) -> dict[int, int]:
+    """Where the brace is that closes each one, by where it opens."""
+    ends: dict[int, int] = {}
+    opened: list[int] = []
+    for brace in _BRACE_PATTERN.finditer(html):
+        if brace.group() == "{":
+            opened.append(brace.start())
+        elif opened:
+            ends[opened.pop()] = brace.start()
+    return ends
+
+
 def _expressions(
     html: str, covered: Callable[[int, int], bool], python_blocks: list[tuple[int, int]]
 ) -> list[tuple[int, int, bool]]:
@@ -173,6 +190,7 @@ def _expressions(
     syntax error in Mako, and text in Chameleon.
     """
     found: list[tuple[int, int, bool]] = []
+    brace_ends: dict[int, int] | None = None
     block_starts = [block_start for block_start, _ in python_blocks]
     start = html.find("${")
     while start >= 0:
@@ -182,7 +200,15 @@ def _expressions(
         index = bisect_right(block_starts, start) - 1
         block_end = python_blocks[index][1] if index >= 0 else -1
         in_block = start < block_end
-        end = _expression_end(html, start, block_end if in_block else len(html))
+        if _TEXT_EXPRESSION_PATTERN.match(html, start):
+            if brace_ends is None:
+                brace_ends = _brace_ends(html)
+            end = brace_ends.get(start + 1, -2) + 1
+            # It is in one stretch of text, or in one attribute.
+            if html.find("<", start, max(end, start)) >= 0:
+                end = -1
+        else:
+            end = _expression_end(html, start, block_end if in_block else len(html))
         if end < 0 or not html[start + 2 : end - 1].strip():
             start = html.find("${", start + 2)
             continue
@@ -485,7 +511,12 @@ def _restore_expressions(html: str, masked: list[MaskedMako]) -> str | None:
 
     def replace(piece: MaskedMako, indent: str) -> str:
         text = piece.text
-        if piece.indent is None or "\n" not in text or _SPANS_LINES_PATTERN.search(text):
+        if (
+            piece.indent is None
+            or "\n" not in text
+            or _SPANS_LINES_PATTERN.search(text)
+            or _TEXT_EXPRESSION_PATTERN.match(text)
+        ):
             return text
         if indent == piece.indent:
             return text

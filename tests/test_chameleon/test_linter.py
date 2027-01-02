@@ -223,6 +223,18 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             id="a button in an element left out of a link",
         ),
         pytest.param(
+            '<a href="b"><template tal:omit-tag=""><button>a</button></template></a>',
+            "H054",
+            True,
+            id="a button in a template that is never there",
+        ),
+        pytest.param(
+            '<a href="b"><template><button>a</button></template></a>',
+            "H054",
+            False,
+            id="a button in a template that stays",
+        ),
+        pytest.param(
             '<a href="b"><textarea /></a>',
             "H054",
             True,
@@ -297,6 +309,9 @@ def test_match_is_as_written() -> None:
         pytest.param("<b>\n" * 1500 + "</i>\n" * 5000, id="closing tags of no element"),
         pytest.param("<?python a\n" * 5000, id="python blocks never closed"),
         pytest.param("${ a\n" * 5000, id="expressions never closed"),
+        pytest.param("${ # " * 10000, id="comments in expressions never closed"),
+        pytest.param("${string:" * 10000 + "}", id="expressions in expressions that are text"),
+        pytest.param("<video>" * 3000 + "</video>" * 3000, id="videos in videos"),
         pytest.param('<pre a="b\n' * 4000, id="tags each opening a value"),
     ],
 )

@@ -110,6 +110,7 @@ _ATTRIBUTE_NAME_PATTERN: Final = compile_pattern(r"[-.:\w]+")
 _TEXT_ELEMENTS: Final = frozenset(("script", "style", "title"))
 # Where the head ends, if only as the page goes on without its closing tag.
 _HEAD_ENDS: Final = frozenset(("/head", "/html", "body", "html"))
+_VIDEO_ENDS: Final = frozenset(("/video",))
 
 
 def _held_name(match: re.Match[str]) -> str:
@@ -309,25 +310,16 @@ def _is_kept(tag: _Tag, attributes: frozenset[str]) -> bool:
     )
 
 
-def _token_start(token: TagToken) -> int:
-    return token.start
-
-
-def _may_hold_more(html: str, start: int, ends: frozenset[str] = frozenset()) -> bool:
-    """Whether the page may have an element after a position that is not written there.
-
-    The search ends at the first tag that `ends` names.
-    """
-    tokens = tokenize_markup(html)
-    text_start = start
+@lru_cache(maxsize=1)
+def _unseen_elements(html: str) -> tuple[int, ...]:
+    """Where the page may have an element that is not written there."""
+    found: list[int] = []
+    text_start = 0
     element = ""
-    for index in range(bisect_left(tokens, start, key=_token_start), len(tokens)):
-        token = tokens[index]
+    for token in tokenize_markup(html):
         name = token.name.lower()
         if element not in _TEXT_ELEMENTS and html.find("${", text_start, token.start) >= 0:
-            return True
-        if (f"/{name}" if token.closing else name) in ends:
-            return False
+            found.append(text_start)
         if not token.closing:
             names = _statements(html, token).keys()
             if (
@@ -336,15 +328,37 @@ def _may_hold_more(html: str, start: int, ends: frozenset[str] = frozenset()) ->
                 or "tal:replace" in names
                 or ("tal:content" in names and name not in _TEXT_ELEMENTS)
             ):
-                return True
+                found.append(token.start)
         text_start = token.end
         element = "" if token.closing or token.self_closing else name
-    return html.find("${", text_start) >= 0
+    if html.find("${", text_start) >= 0:
+        found.append(text_start)
+    return tuple(found)
+
+
+@lru_cache(maxsize=2)
+def _tags_named(html: str, names: frozenset[str]) -> tuple[int, ...]:
+    return tuple(
+        token.start
+        for token in tokenize_markup(html)
+        if (f"/{token.name}" if token.closing else token.name).lower() in names
+    )
+
+
+def _may_hold_more(html: str, start: int, ends: frozenset[str]) -> bool:
+    """Whether an element not written there may be between a position and a tag that ends it."""
+    unseen = _unseen_elements(html)
+    index = bisect_left(unseen, start)
+    if index == len(unseen):
+        return False
+    end_tags = _tags_named(html, ends)
+    end_index = bisect_left(end_tags, start)
+    return end_index == len(end_tags) or unseen[index] < end_tags[end_index]
 
 
 @lru_cache(maxsize=1)
 def _may_hold_another_id(html: str) -> bool:
-    return _may_hold_more(html, 0) or any(
+    return bool(_unseen_elements(html)) or any(
         tag.written is None or not tag.written.isdisjoint(("for", "id")) for tag in _tags(html)
     )
 
@@ -379,7 +393,7 @@ def is_certain(html: str, code: str, position: int) -> bool:
     if code == "H048":
         name = _ATTRIBUTE_NAME_PATTERN.match(html, position)
         return _is_kept(tag, frozenset((name.group().lower(),) if name else ()))
-    if code == "H057" and _may_hold_more(html, tag.start, frozenset(("/video",))):
+    if code == "H057" and _may_hold_more(html, tag.start, _VIDEO_ENDS):
         return False
     judged = _JUDGED.get(code)
     return judged is None or _is_kept(tag, judged)

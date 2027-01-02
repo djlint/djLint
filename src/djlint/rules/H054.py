@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.chameleon import is_kept
+from djlint.chameleon import is_kept, is_never_kept
 from djlint.const import HTML_VOID_ELEMENTS
 from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
@@ -210,7 +210,9 @@ def run(
 
         if token.self_closing or name in HTML_VOID_ELEMENTS:
             continue
-        if name in _INERT:
+        if name in _INERT and not (
+            config.profile == "chameleon" and is_never_kept(html, token.start)
+        ):
             containers = 0
         elif (
             interactive

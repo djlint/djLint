@@ -99,6 +99,21 @@ test_data = [
         id="an expression after one that never ends",
     ),
     pytest.param(
+        ("""<p  title="${a | string:{{b}}  ${c}}">${string:it's {{a}} ${b}}</p>\n"""),
+        ("""<p title="${a | string:{{b}}  ${c}}">${string:it's {{a}} ${b}}</p>\n"""),
+        ({}),
+        id="an expression in one that is text",
+    ),
+    pytest.param(
+        ("<div>\n<p>${string:a\n  b}</p>\n<pre>${string:a\nb}</pre>\n</div>\n"),
+        (
+            "<div>\n    <p>\n        ${string:a\n  b}\n    </p>\n"
+            "    <pre>${string:a\nb}</pre>\n</div>\n"
+        ),
+        ({}),
+        id="the lines of an expression that is text",
+    ),
+    pytest.param(
         ('<script type="text/javascript" src="a.js" />\n'),
         ('<script src="a.js" />\n'),
         ({}),
