@@ -40,6 +40,6 @@
     "stylelint": "18.3.0",
     "stylelint-config-recess-order": "7.10.2",
     "stylelint-config-standard": "41.1.0",
-    "vfile": "6.0.3"
+    "vfile": "6.0.4"
   }
 }
