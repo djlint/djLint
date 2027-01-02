@@ -38,7 +38,7 @@ from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quote
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
     from typing import Final
 
     from djlint.settings import Config
@@ -416,26 +416,41 @@ def hold_text(html: str, config: Config | None = None) -> tuple[str, bool]:
     return held, held != html
 
 
-def hold_text_for_rules(html: str) -> tuple[str, str]:
+def _hold_tag_starts(html: str, spans: Iterable[tuple[int, int]]) -> str:
+    """Swap each "<" in the spans, which are in order, as one of a tag that is text."""
+    parts: list[str] = []
+    position = 0
+    for start, end in spans:
+        parts += html[position:start], html[start:end].replace("<", _HELD_TAG_START)
+        position = end
+    return "".join((*parts, html[position:]))
+
+
+def hold_text_for_rules(html: str, expressions: Iterable[tuple[int, int]] = ()) -> tuple[str, str]:
     """Return the template for the rules about template tags, and about markup.
 
     The first has what `hold_text()` swaps. The second also has the quotes
     in an attribute value that holds its own quote; both kinds are, or the
-    apostrophe in `"{% trans "it's" %}"` would open a string.
+    apostrophe in `"{% trans "it's" %}"` would open a string. A "<" in one of
+    the expressions, which are in order, is swapped there too.
     """
     if _HELD_CHARACTER_PATTERN.search(html):
         return html, html
     html, _ = hold_text(html)
+    markup = _hold_tag_starts(html, expressions)
     if "{{" not in html and "{%" not in html:
-        return html, html
+        return html, markup
     parts: list[str] = []
     position = 0
     for value in quoted_attribute_values(html):
         start, end = value.span("value")
         if html.find(html[start], start + 1, end - 1) >= 0:
-            parts += html[position : start + 1], html[start + 1 : end - 1].translate(_HOLD_QUOTES)
+            parts += (
+                markup[position : start + 1],
+                markup[start + 1 : end - 1].translate(_HOLD_QUOTES),
+            )
             position = end - 1
-    return html, "".join((*parts, html[position:])) if parts else html
+    return html, "".join((*parts, markup[position:])) if parts else markup
 
 
 def restore_text(html: str) -> str:

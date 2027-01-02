@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -535,6 +536,14 @@ KEPT_TRANS: Final = "\ufdd2rans"
 KEPT_LINE_BREAK: Final = "\ufdd3"
 # What stands for each character in a CDATA section while the formatter works.
 KEPT_CDATA: Final = "\ufdd4"
+# What stands for each letter but the first in the name of an element that Chameleon
+# closes and HTML does not, as `<pre />`. It is a letter, so the name is still one.
+HELD_NAME_LETTER: Final = "\ua7f7"
+HELD_ELEMENT_NAME: Final = rf"[pst]{HELD_NAME_LETTER}+"
+# The length of the name, another for each of them, tells which one it was.
+HELD_ELEMENTS: Final = MappingProxyType({
+    len(name): name for name in ("pre", "script", "style", "textarea")
+})
 
 TEMPLATE_TAGS_WITH_QUOTED_ARGUMENTS: Final = r"trans(?:late)?|with|extends|include|now"
 

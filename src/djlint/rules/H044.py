@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from djlint.chameleon import is_always_in_its_parent
 from djlint.helpers import (
     branch_contexts,
     inside_ignored_linter_block,
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 _CELL_TAGS: Final = frozenset(("th", "td"))
 
 
-def _odd_cells(html: str) -> Iterator[TagToken]:
+def _odd_cells(config: Config, html: str) -> Iterator[TagToken]:
     """Yield the cells of a header row written unlike the rest of that row.
 
     A row is judged on its own, so the explanation row of `td` that the
@@ -35,7 +36,8 @@ def _odd_cells(html: str) -> Iterator[TagToken]:
     accessibility tutorial asks for, so it sets nothing and is skipped.
 
     Cells in sibling branches of a template block are not a mixture
-    either: only one of them is ever rendered.
+    either: only one of them is ever rendered. A cell a statement of a
+    Chameleon template may leave out is read as if it were not there.
     """
     context_at = branch_contexts(html)
     depth = 0
@@ -80,7 +82,8 @@ def _odd_cells(html: str) -> Iterator[TagToken]:
                 open_cell = None
             continue
 
-        open_cell = token
+        if config.profile != "chameleon" or is_always_in_its_parent(html, token.start):
+            open_cell = token
 
 
 def run(
@@ -101,7 +104,7 @@ def run(
             "match": html[token.start : token.end].strip()[:20],
             "message": rule["message"],
         }
-        for token in _odd_cells(html)
+        for token in _odd_cells(config, html)
         if not (
             overlaps_ignored_block(config, html, token)
             or inside_ignored_rule(config, html, token, rule["name"])

@@ -135,6 +135,7 @@ Dans PyCharm et les autres IDE basés sur IntelliJ, utilisez le plugin gratuit [
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                            |
    | `*.tera`                              | `tera`                              |
    | `*.mako`                              | `mako`                              |
+   | `*.pt`, `*.zpt`                       | `chameleon`                         |
 
 1. Dans l'onglet **Configuration**, vous pouvez définir des [options](#options) en JSON, sous une clé `djlint`.
 
@@ -313,6 +314,7 @@ Ces profils ont chacun un hook qui linte, listé ici, et un qui formate, du mêm
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Pour des templates avec d'autres extensions, remplacez `files` dans votre configuration, et aussi `types_or` là où le hook le définit, car pre-commit exige que les deux correspondent. Voir la [documentation de pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

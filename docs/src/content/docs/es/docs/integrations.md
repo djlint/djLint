@@ -135,6 +135,7 @@ En PyCharm y los demás IDE basados en IntelliJ, usa el plugin gratuito [LSP4IJ]
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                         |
    | `*.tera`                              | `tera`                           |
    | `*.mako`                              | `mako`                           |
+   | `*.pt`, `*.zpt`                       | `chameleon`                      |
 
 1. En la pestaña **Configuration**, puedes definir [ajustes](#ajustes) en JSON, bajo una clave `djlint`.
 
@@ -313,6 +314,7 @@ Cada uno de estos perfiles tiene un hook que analiza, el de la lista, y otro que
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Para plantillas con otras extensiones, sobrescribe `files` en tu configuración, y también `types_or` si el hook lo define, ya que pre-commit necesita que coincidan los dos. Consulta la [documentación de pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

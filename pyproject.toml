@@ -1,7 +1,7 @@
 [project]
 name = "djlint"
-version = "1.55.11"
-description = "HTML template linter and formatter (Django, Jinja, Twig, Nunjucks, Handlebars, Mustache, Liquid, Go templates, Angular, Tera, Askama, Mako)"
+version = "1.56.0"
+description = "HTML template linter and formatter (Django, Jinja, Twig, Nunjucks, Handlebars, Mustache, Liquid, Go templates, Angular, Tera, Askama, Mako, Chameleon)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
@@ -14,6 +14,7 @@ maintainers = [
 keywords = [
   "angular",
   "askama",
+  "chameleon",
   "django",
   "formatter",
   "go templates",

@@ -135,6 +135,7 @@ PyCharm을 비롯한 IntelliJ 기반 IDE에서는 무료 플러그인인 [LSP4IJ
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                          |
    | `*.tera`                              | `tera`                            |
    | `*.mako`                              | `mako`                            |
+   | `*.pt`, `*.zpt`                       | `chameleon`                       |
 
 1. **Configuration** 탭에서 `djlint` 키 아래에 JSON으로 [설정](#설정)을 지정할 수 있습니다.
 
@@ -313,6 +314,7 @@ djLint는 [pre-commit](https://pre-commit.com) 훅으로 린터와 포맷터 모
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 다른 확장자를 쓰는 템플릿이라면 구성에서 `files`를 재정의하고, 훅이 `types_or`를 지정한 경우에는 그것도 재정의하세요. pre-commit은 두 조건이 모두 맞아야 파일을 넘기기 때문입니다. 자세한 내용은 [pre-commit 문서](https://pre-commit.com/#pre-commit-configyaml---hooks)를 참고하세요.
 

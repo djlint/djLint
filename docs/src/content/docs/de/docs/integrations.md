@@ -135,6 +135,7 @@ Verwenden Sie in PyCharm und den anderen IDEs auf Basis von IntelliJ das kostenl
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                       |
    | `*.tera`                              | `tera`                         |
    | `*.mako`                              | `mako`                         |
+   | `*.pt`, `*.zpt`                       | `chameleon`                    |
 
 1. Auf dem Tab **Configuration** können Sie [Einstellungen](#einstellungen) als JSON unter einem Schlüssel `djlint` festlegen.
 
@@ -313,6 +314,7 @@ Diese Profile haben jeweils einen Hook zum Linten, hier aufgeführt, und einen z
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Für Templates mit anderen Dateiendungen überschreiben Sie `files` in Ihrer Konfiguration und, wo der Hook es setzt, auch `types_or`, da bei pre-commit beides passen muss. Siehe die [Dokumentation von pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

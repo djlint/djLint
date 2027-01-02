@@ -9,7 +9,8 @@ are never both rendered, so they are not a duplicate. A `{% for %}` loop
 or a `{% block %}` is a block but not a branch: an id inside one and the
 same id outside it both render, and the later one is reported. A mako
 line statement, as `% else:`, branches just as `{% else %}` does and is
-read the same way.
+read the same way. In a Chameleon template, where an element holds its own
+condition, two elements with different ones may never be in one page.
 
 The contents of a `<template>` are a document fragment of their own, so
 an id inside one is compared only with the ids of that same fragment.
@@ -26,6 +27,7 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
+from djlint.chameleon import id_condition, is_never_kept
 from djlint.helpers import (
     canonical_template_tag,
     inside_ignored_linter_block,
@@ -305,7 +307,7 @@ def run(
     """Check for an id used more than once in the file."""
     errors: list[LintError] = []
     boundaries, paths = _branch_paths(config, html)
-    seen: dict[tuple[int, str], list[dict[int, int]]] = {}
+    seen: dict[tuple[int, str], list[tuple[dict[int, int], tuple[int, int]]]] = {}
     # the document is fragment 0; each <template> opens one of its own,
     # holding a node tree that `getElementById` never reaches
     fragments = [0]
@@ -326,15 +328,27 @@ def run(
             else []
         )
 
-        if ids and not (
-            overlaps_ignored_block(config, html, token)
-            or inside_ignored_rule(config, html, token, rule["name"])
-            or inside_ignored_linter_block(config, html, token)
+        condition: tuple[int, int] | None = (0, len(html))
+        if ids and config.profile == "chameleon":
+            condition = id_condition(html, token.start)
+        if (
+            ids
+            and condition is not None
+            and not (
+                overlaps_ignored_block(config, html, token)
+                or inside_ignored_rule(config, html, token, rule["name"])
+                or inside_ignored_linter_block(config, html, token)
+            )
         ):
             for match, value in ids:
                 path = paths[bisect_right(boundaries, match.start()) - 1]
                 earlier = seen.setdefault((fragments[-1], value), [])
-                if any(not mutually_exclusive(previous, path) for previous in earlier):
+                if any(
+                    not mutually_exclusive(previous, path)
+                    and start < condition[1]
+                    and condition[0] < end
+                    for previous, (start, end) in earlier
+                ):
                     errors.append({
                         "code": rule["name"],
                         "line": get_line(match.start(), line_ends),
@@ -342,9 +356,12 @@ def run(
                         "match": match.group()[:20],
                         "message": rule["message"],
                     })
-                earlier.append(path)
+                earlier.append((path, condition))
 
         if _is_template_element(token) and not token.self_closing:
+            if config.profile == "chameleon" and is_never_kept(html, token.start):
+                fragments.append(fragments[-1])
+                continue
             fragments.append(next_fragment)
             next_fragment += 1
 

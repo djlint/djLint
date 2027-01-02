@@ -97,6 +97,7 @@ _PROFILES: Final = {
     "angular": "angular",
     "askama": "askama",
     "askama-html": "askama",
+    "chameleon": "chameleon",
     "django": "django",
     "django-html": "django",
     "django-txt": "django",

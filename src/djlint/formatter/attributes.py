@@ -13,6 +13,7 @@ from djlint.const import (
     HTML_LOWERCASE_ATTRIBUTE_NAMES,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
+    TEMPLATE_TAG_WHOLE,
 )
 from djlint.formatter.beautifier import MAX_SETTLING_RUNS, beautify_indented
 from djlint.formatter.class_attributes import (
@@ -535,6 +536,23 @@ def _is_fully_matched(attribute_group: str, attribute_matches: list[re.Match[str
     return not attribute_group[covered:].strip(COLLAPSIBLE_WHITESPACE)
 
 
+_LOOSE_SPACING_PATTERN: Final = compile_pattern(
+    rf"{QUOTED_ATTRIBUTE_VALUE}|{TEMPLATE_TAG_WHOLE}|[ \t]+=[ \t]*|=[ \t]+|[ \t]{{2,}}", RE_FLAGS_IS
+)
+
+
+def _tighten(match: re.Match[str]) -> str:
+    text = match.group()
+    if not text.strip(COLLAPSIBLE_WHITESPACE):
+        return " "
+    return "=" if text.strip(COLLAPSIBLE_WHITESPACE) == "=" else text
+
+
+def tighten_spacing(attributes: str) -> str:
+    """Drop the slack around "=" and between the attributes of a tag."""
+    return _LOOSE_SPACING_PATTERN.sub(_tighten, attributes)
+
+
 def _spreading_would_shorten_the_line(
     config: Config, html: str, token: TagToken, attribute_group: str
 ) -> bool:
@@ -543,7 +561,9 @@ def _spreading_would_shorten_the_line(
     Content is left where it is, since breaking it would change what
     renders, so a line only long because of its text stays long. Two or
     more attributes can each take a line without changing the page, so
-    where they are what overruns the limit they are spread.
+    where they are what overruns the limit they are spread. The slack between
+    them does not count: spreading drops it, and the next run would find a line
+    short enough to put them back on.
     """
     start = html.rfind("\n", 0, token.start) + 1
     end = html.find("\n", token.end)
@@ -552,10 +572,14 @@ def _spreading_would_shorten_the_line(
     line = len(html[start:end].rstrip(COLLAPSIBLE_WHITESPACE))
     if line <= config.max_line_length:
         return False
+    tightened = tighten_spacing(attribute_group)
+    line -= len(attribute_group) - len(tightened)
+    if line <= config.max_line_length:
+        return False
 
     # Taking the attributes off the line is all spreading can win back, so
     # a line still too long without them is too long because of its text.
-    if line - len(attribute_group) > config.max_line_length:
+    if line - len(tightened) > config.max_line_length:
         return False
 
     # The pattern also matches the empty string at the end, which is no

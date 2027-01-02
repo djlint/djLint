@@ -70,6 +70,7 @@ body:
         - Tera
         - Askama
         - Mako
+        - Chameleon
         - Plain HTML
         - Other
     validations:

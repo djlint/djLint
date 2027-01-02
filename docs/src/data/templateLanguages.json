@@ -22,5 +22,6 @@
   { "name": "Angular", "slug": "angular", "logo": "angular.svg", "brand": "#dd0031" },
   { "name": "Tera", "slug": "tera", "logo": "tera.svg", "logoScale": 0.8, "brand": "#1a8a7f" },
   { "name": "Askama", "slug": "askama", "logo": "askama.svg", "brand": "#c0392b" },
-  { "name": "Mako", "slug": "mako", "logo": "mako.svg", "logoScale": 0.9, "brand": "#5a6f86" }
+  { "name": "Mako", "slug": "mako", "logo": "mako.svg", "logoScale": 0.9, "brand": "#5a6f86" },
+  { "name": "Chameleon", "slug": "chameleon", "logo": "chameleon.svg", "brand": "#8e5bd0" }
 ]
