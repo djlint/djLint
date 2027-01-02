@@ -785,7 +785,7 @@ def _as_comma_separated(value: Any) -> Any:
 
 
 def _block_tag_names(block: str) -> tuple[str, str]:
-    """The names of the opening and the end tag: `#card` ends with `/card`, `card` with `endcard`."""
+    """The names of the opening and end tags: `#card` ends with `/card`, `card` with `endcard`."""
     if block.startswith("#"):
         # The name may hold a dash or a dot, and `#card-footer` is another block.
         name = re.escape(block[1:])

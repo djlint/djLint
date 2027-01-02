@@ -59,7 +59,7 @@ def test_template_comment_text_does_not_change_tokenization() -> None:
 
 
 def test_unterminated_comment_in_template_comment_keeps_following_tags() -> None:
-    """A stray "<!--" inside a {# #} template comment must not swallow the rest of the document (issue 2266)."""
+    """A stray "<!--" in a {# #} comment must not swallow the rest of the document (issue 2266)."""
     source = "<div>\n{# <!-- #}\n</div>"
 
     assert [source[token.start : token.end] for token in tokenize_tags(source)] == [
@@ -110,7 +110,7 @@ def test_template_expression_between_tags_does_not_hide_real_tags() -> None:
 
 
 def test_quoted_literal_braces_do_not_escape_attribute() -> None:
-    """A quoted literal "{{" must not make the scanner hunt for a "}}" in later content and swallow the tag boundary."""
+    """A quoted literal "{{" must not send the scanner past the tag after a later "}}"."""
     source = '<div a="{{">x</div>\n<pre>\n  keep }}  me\n</pre>'
 
     assert [source[token.start : token.end] for token in tokenize_tags(source)] == [
@@ -251,7 +251,7 @@ def test_a_stop_in_a_tag_reads_no_further_than_the_next(source: str, names: list
 
 
 def test_quote_inside_template_tag_does_not_end_attribute() -> None:
-    """A template tag nested in an attribute value carries its own quotes; an apostrophe in the translated text must not open a value either."""
+    """Neither the quotes of a template tag in an attribute nor an apostrophe opens a value."""
     source = '<a href="#" title="{% translate "You don\'t have permission" %}">/</a>'
 
     assert [source[token.start : token.end] for token in tokenize_tags(source)] == [

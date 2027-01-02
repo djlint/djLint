@@ -98,5 +98,9 @@ combine-as-imports = true
 required-imports = ["from __future__ import annotations"]
 split-on-trailing-comma = false
 
+# E501 is off for the long strings of the tests, and this still covers docstrings and comments.
+[lint.pycodestyle]
+max-doc-length = 100
+
 [lint.pydocstyle]
 convention = "google"
