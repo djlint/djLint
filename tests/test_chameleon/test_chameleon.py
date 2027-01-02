@@ -87,6 +87,24 @@ test_data = [
         id="a value with quotes in its expression keeps its own",
     ),
     pytest.param(
+        ("""<p>${""} ${"{{foo}}"}</p>\n"""),
+        ("""<p>${""} ${"{{foo}}"}</p>\n"""),
+        ({}),
+        id="an expression of only quotes",
+    ),
+    pytest.param(
+        ("""<p>${ 5</p>\n<p>${"{{foo}}"}</p>\n"""),
+        ("""<p>${ 5</p>\n<p>${"{{foo}}"}</p>\n"""),
+        ({}),
+        id="an expression after one that never ends",
+    ),
+    pytest.param(
+        ('<script type="text/javascript" src="a.js" />\n'),
+        ('<script src="a.js" />\n'),
+        ({}),
+        id="the type of a script that closes itself",
+    ),
+    pytest.param(
         (
             "<div>\n"
             "<?python\n"

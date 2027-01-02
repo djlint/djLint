@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import sys
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, final
@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.const import (
+    HELD_ELEMENTS,
+    HELD_NAME_LETTER,
     KEPT_CDATA,
     KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
@@ -761,8 +763,20 @@ def restore_cdata(html: str, contents: list[str]) -> str:
 
 @lru_cache(maxsize=_SPAN_CACHE_SIZE)
 def tokenize_markup(html: str) -> tuple[TagToken, ...]:
-    """Tokenize the tags of a document, skipping raw text bodies."""
-    return tuple(tokenize_tags(mask_raw_text_bodies(html)))
+    """Tokenize the tags of a document, skipping raw text bodies.
+
+    The names are the ones in the template, also of the elements that
+    `hold_closed_elements()` renamed.
+    """
+    tokens = tuple(tokenize_tags(mask_raw_text_bodies(html)))
+    if HELD_NAME_LETTER not in html:
+        return tokens
+    return tuple(
+        replace(token, name=HELD_ELEMENTS[len(token.name)])
+        if token.name[1:2] == HELD_NAME_LETTER and len(token.name) in HELD_ELEMENTS
+        else token
+        for token in tokens
+    )
 
 
 _QUOTED_VALUE_PATTERN: Final = compile_pattern(

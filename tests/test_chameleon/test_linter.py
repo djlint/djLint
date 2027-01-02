@@ -105,6 +105,18 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
                 ("an expression in a link", '<link rel="a" href="${b}" />', True),
             )
         ),
+        pytest.param(
+            '<html><head></head><body class="define-macro">metal:define-macro</body></html>',
+            "H016",
+            True,
+            id="a page that only names a macro",
+        ),
+        pytest.param(
+            '<html><head tal:content="a"></head></html>',
+            "H016",
+            False,
+            id="a head a statement writes",
+        ),
         pytest.param('<label for="a">b</label><input />', "H042", True, id="a label for no id"),
         pytest.param(
             '<label for="a">b</label><input tal:attributes="id c" />',
@@ -113,12 +125,36 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             id="a label for an id a statement writes",
         ),
         pytest.param(
-            '<label for="a">b</label><input /><p tal:content="structure c"></p>',
+            '<label for="a">b</label><input /><p tal:content="c"></p>',
             "H042",
             False,
             id="a label for an id in other markup",
         ),
+        pytest.param(
+            '<label for="a">b</label><input /><p>a structure</p>',
+            "H042",
+            True,
+            id="a label next to a word of the template language",
+        ),
+        pytest.param(
+            '<label for="a" tal:replace="c">b</label><input />',
+            "H042",
+            False,
+            id="a label replaced",
+        ),
         pytest.param('<p id="a"></p><b id="a"></b>', "H053", True, id="an id used twice"),
+        pytest.param(
+            '<template tal:omit-tag=""><p id="a"></p></template><p id="a"></p>',
+            "H053",
+            True,
+            id="an id in a template that is never there",
+        ),
+        pytest.param(
+            '<template><p id="a"></p></template><p id="a"></p>',
+            "H053",
+            False,
+            id="an id in a template that stays",
+        ),
         pytest.param(
             '<p tal:condition="c" id="a"></p><b tal:condition="not c" id="a"></b>',
             "H053",
@@ -155,6 +191,18 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             False,
             id="a cell with a condition",
         ),
+        pytest.param(
+            '<table><thead><tr><th tal:condition="b">a</th><td>c</td></tr></thead></table>',
+            "H044",
+            False,
+            id="a cell next to one with a condition",
+        ),
+        pytest.param(
+            '<table><thead><tr><th tal:condition="b">a</th><th>c</th><td>d</td></tr></thead></table>',
+            "H044",
+            True,
+            id="a cell unlike one without a condition",
+        ),
         pytest.param('<a href="b"><button>a</button></a>', "H054", True, id="a button in a link"),
         pytest.param(
             '<a href="b" tal:omit-tag="c"><button>a</button></a>',
@@ -162,6 +210,55 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             False,
             id="a button in a link that may be left out",
         ),
+        pytest.param(
+            '<a href="b" tal:attributes="href c"><button>a</button></a>',
+            "H054",
+            False,
+            id="a button in a link that may have no address",
+        ),
+        pytest.param(
+            '<a href="b"><i tal:omit-tag=""><button>a</button></i></a>',
+            "H054",
+            True,
+            id="a button in an element left out of a link",
+        ),
+        pytest.param(
+            '<a href="b"><textarea /></a>',
+            "H054",
+            True,
+            id="an element that closes itself in a link",
+        ),
+        pytest.param('<script src="" />', "H056", True, id="an empty value of a closed element"),
+        pytest.param(
+            '<script type="text/javascript" /><p>a</p>',
+            "H024",
+            True,
+            id="a type of a closed element",
+        ),
+        pytest.param(
+            '<pre>a <script src="" /></pre>', "H056", False, id="a closed element in a pre"
+        ),
+        pytest.param("""<p>${"<img src='a' />"}</p>""", "H013", False, id="a tag in an expression"),
+        pytest.param(
+            '<p style="a: b" tal:attributes="style c">a</p>', "H021", False, id="a style written"
+        ),
+        pytest.param(
+            '<p aria-a="b" tal:attributes="aria-a c">a</p>',
+            "H048",
+            False,
+            id="an aria name written",
+        ),
+        pytest.param(
+            '<p aria-a="b" tal:attributes="title c">a</p>', "H048", True, id="another name written"
+        ),
+        pytest.param("<video><p>a</p></video>", "H057", True, id="a video with no captions"),
+        pytest.param(
+            '<video><tal:x replace="structure a" /></video>',
+            "H057",
+            False,
+            id="a video with other markup",
+        ),
+        pytest.param('<video tal:content="a"></video>', "H057", False, id="a video with a content"),
         pytest.param(
             '<div><pre tal:content="a" /><p>b</p></div>',
             "H025",
@@ -199,6 +296,7 @@ def test_match_is_as_written() -> None:
         pytest.param('<p tal:attributes="a b; ' * 3000, id="statements never closed"),
         pytest.param("<b>\n" * 1500 + "</i>\n" * 5000, id="closing tags of no element"),
         pytest.param("<?python a\n" * 5000, id="python blocks never closed"),
+        pytest.param("${ a\n" * 5000, id="expressions never closed"),
         pytest.param('<pre a="b\n' * 4000, id="tags each opening a value"),
     ],
 )

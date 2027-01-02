@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
-from djlint.chameleon import id_condition
+from djlint.chameleon import id_condition, is_never_kept
 from djlint.helpers import (
     canonical_template_tag,
     inside_ignored_linter_block,
@@ -359,6 +359,9 @@ def run(
                 earlier.append((path, condition))
 
         if _is_template_element(token) and not token.self_closing:
+            if config.profile == "chameleon" and is_never_kept(html, token.start):
+                fragments.append(fragments[-1])
+                continue
             fragments.append(next_fragment)
             next_fragment += 1
 

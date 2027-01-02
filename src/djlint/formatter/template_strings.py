@@ -38,7 +38,7 @@ from djlint.helpers import RE_FLAGS_ISX, RE_FLAGS_IX, ignored_block_spans, quote
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
     from typing import Final
 
     from djlint.settings import Config
@@ -436,6 +436,16 @@ def hold_text_for_rules(html: str) -> tuple[str, str]:
             parts += html[position : start + 1], html[start + 1 : end - 1].translate(_HOLD_QUOTES)
             position = end - 1
     return html, "".join((*parts, html[position:])) if parts else html
+
+
+def hold_tag_starts(html: str, spans: Iterable[tuple[int, int]]) -> str:
+    """Swap each "<" in the spans, which are in order, as one of a tag that is text."""
+    parts: list[str] = []
+    position = 0
+    for start, end in spans:
+        parts += html[position:start], html[start:end].replace("<", _HELD_TAG_START)
+        position = end
+    return "".join((*parts, html[position:]))
 
 
 def restore_text(html: str) -> str:

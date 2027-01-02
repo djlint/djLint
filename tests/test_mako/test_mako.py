@@ -225,6 +225,20 @@ test_data = [
         id="an expression that starts where another ends moves with it",
     ),
     pytest.param(
+        (
+            "<p z=\"${'A'}\" "
+            + " ".join(f"m{index:02}=\"${{'m'}}\"" for index in range(35))
+            + " a=\"${'B'}\"></p>\n"
+        ),
+        (
+            "<p a=\"${'B'}\"\n"
+            + "".join(f"   m{index:02}=\"${{'m'}}\"\n" for index in range(35))
+            + "   z=\"${'A'}\"></p>\n"
+        ),
+        ({"sort_attributes": True}),
+        id="many expressions in sorted attributes",
+    ),
+    pytest.param(
         ('<div>\n        <p>${"""a\n            b"""}</p>\n</div>\n'),
         ('<div>\n    <p>\n        ${"""a\n            b"""}\n    </p>\n</div>\n'),
         ({}),

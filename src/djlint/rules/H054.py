@@ -9,7 +9,8 @@ handed one control that behaves like two. axe reports the same thing as
 Only what a template says for certain is judged. An `<a>` without an
 `href` is not interactive, so it neither holds anything that is reported
 nor is reported itself, and an `<input>` whose type a template tag writes
-could be hidden, so it is left alone. An attribute is read where a tag
+could be hidden, so it is left alone. So is what is in a link or button
+that a statement of a Chameleon template may leave out. An attribute is read where a tag
 writes one and nowhere else: the `href` of `{% if not href %}` names a
 variable and the one in `{# href="{{ url }}" #}` is commented out, while
 the one an `{% if %}` writes between its own tags is an attribute like
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
+from djlint.chameleon import is_kept
 from djlint.const import HTML_VOID_ELEMENTS
 from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import (
@@ -49,6 +51,7 @@ _INTERACTIVE: Final = frozenset(("a", "button", "input", "select", "textarea"))
 _INERT: Final = frozenset(("template",))
 
 _AFTER_EVERY_SPAN: Final = float("inf")
+_HREF: Final = frozenset(("href",))
 
 _HREF_PATTERN: Final = compile_pattern(r"(?<![-.:\w])href(?![-.:\w])", re.I)
 _TYPE_PATTERN: Final = compile_pattern(r"(?<![-.:\w])type(?![-.:\w])", re.I)
@@ -209,7 +212,14 @@ def run(
             continue
         if name in _INERT:
             containers = 0
-        elif interactive and name in _CONTAINERS:
+        elif (
+            interactive
+            and name in _CONTAINERS
+            and (
+                config.profile != "chameleon"
+                or is_kept(html, token.start, _HREF if name == "a" else frozenset())
+            )
+        ):
             containers += 1
         open_by_name.setdefault(name, []).append(len(open_elements))
         open_elements.append((name, containers, pres + 1 if name == "pre" else pres))

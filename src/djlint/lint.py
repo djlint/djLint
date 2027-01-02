@@ -6,14 +6,21 @@ import importlib
 import sys
 from bisect import bisect_right
 from collections.abc import Sequence
+from itertools import chain
 from operator import itemgetter
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.chameleon import hold_closed_elements, is_certain, restore_closed_elements
-from djlint.formatter.template_strings import hold_text_for_rules, restore_text
+from djlint.chameleon import (
+    closed_element_spans,
+    hold_closed_elements,
+    is_certain,
+    restore_closed_elements,
+)
+from djlint.formatter.mako import chameleon_expressions
+from djlint.formatter.template_strings import hold_tag_starts, hold_text_for_rules, restore_text
 from djlint.helpers import (
     blank_highlighted_code,
     inside_html_attribute,
@@ -205,6 +212,15 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     elif config.profile == "chameleon":
         shown = hold_closed_elements(html)
     html_for_tags, html_for_markup = hold_text_for_rules(shown)
+    html_with_names = html_for_markup
+    closed_elements: list[tuple[int, int]] = []
+    if config.profile == "chameleon":
+        # An expression writes text, so a tag in it is none.
+        html_for_markup = hold_tag_starts(
+            html_for_markup, ((start, end) for start, end, _ in chameleon_expressions(html))
+        )
+        closed_elements = closed_element_spans(html_for_markup)
+        html_with_names = restore_closed_elements(html_for_markup)
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 
@@ -243,6 +259,13 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
 
         else:
             for pattern in rule["compiled_patterns"]:
+                matches = pattern.finditer(source)
+                if closed_elements and source is html_for_markup:
+                    # A pattern that names an element does not know its stand-in.
+                    named = (
+                        pattern.match(html_with_names, start, end) for start, end in closed_elements
+                    )
+                    matches = chain(matches, filter(None, named))
                 rule_errors.extend(
                     {
                         "code": rule["name"],
@@ -251,7 +274,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
                         "match": match.group().strip()[:20],
                         "message": rule["message"],
                     }
-                    for match in pattern.finditer(source)
+                    for match in matches
                     if _is_reported(config, source, match, rule)
                 )
 

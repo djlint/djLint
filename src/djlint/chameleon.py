@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, final
 
 import regex as re
 
-from djlint.const import HELD_ELEMENT_NAME, HELD_NAME_LETTER, HTML_VOID_ELEMENTS
+from djlint.const import HELD_ELEMENT_NAME, HELD_ELEMENTS, HELD_NAME_LETTER, HTML_VOID_ELEMENTS
 from djlint.formatter.tokenizer import tokenize_attributes
 from djlint.helpers import tokenize_markup
 from djlint.patterns import compile_pattern
@@ -35,32 +35,28 @@ if TYPE_CHECKING:
 
     from djlint.formatter.tokenizer import TagToken
 
-# An element without an end tag whose name makes the text after it its own. A
-# letter no name has stands in for all of its name but the first, so that the
-# length, which is another for each of them, tells which one it was.
+# An element without an end tag whose name makes the text after it its own.
 _CLOSED_ELEMENT_PATTERN: Final = compile_pattern(
     r"""<\K(?:pre|script|style|textarea)
         (?=(?:\s(?:[^"'<>/]|"[^"]*+"|'[^']*+'|/(?!>))*+)?/>)""",
     re.X,
 )
 _HELD_NAME_PATTERN: Final = compile_pattern(rf"<\K{HELD_ELEMENT_NAME}")
-_ELEMENTS_BY_LENGTH: Final = MappingProxyType({
-    len(name): name for name in ("pre", "script", "style", "textarea")
-})
 # The attributes each rule judges. One that judges only the element itself has
 # none, and is wrong only when the element is not in the page.
 _JUDGED: Final = MappingProxyType({
     "H006": frozenset(("height", "width")),
     "H013": frozenset(("alt",)),
-    "H019": frozenset(("action", "href")),
+    "H019": frozenset(("action", "data-url", "href")),
     "H020": frozenset(),
-    "H021": frozenset(),
+    "H021": frozenset(("style",)),
     "H022": frozenset(("action", "data-url", "href", "src", "srcset", "url")),
     "H024": frozenset(("rel", "type")),
     "H026": frozenset(("class", "id")),
     "H029": frozenset(("method",)),
     "H033": frozenset(("action",)),
     "H036": frozenset(),
+    "H042": frozenset(("for",)),
     "H043": frozenset(("type",)),
     "H044": frozenset(),
     "H045": frozenset(("aria-label", "aria-labelledby", "title")),
@@ -76,7 +72,6 @@ _JUDGED: Final = MappingProxyType({
         "tabindex",
         "type",
     )),
-    "H048": frozenset(),
     "H049": frozenset(("content", "name")),
     "H050": frozenset(),
     "H051": frozenset(("role",)),
@@ -111,9 +106,10 @@ _IS_USED_ALONE: Final = frozenset(("metal:define-macro", "metal:fill-slot"))
 _PART_END_PATTERN: Final = compile_pattern(r"(?<!;);(?!;)")
 # A part with no name, as in `tal:attributes="attrs"`, is a dict of attributes.
 _WRITTEN_NAME_PATTERN: Final = compile_pattern(r"\s*([-.:\w@]*[-\w])\s+\S")
-# What puts markup of its own into the page, other than text.
-_UNSEEN_MARKUP_PATTERN: Final = compile_pattern(r"\bstructure\b|\bmetal:|\$\{")
+_ATTRIBUTE_NAME_PATTERN: Final = compile_pattern(r"[-.:\w]+")
 _TEXT_ELEMENTS: Final = frozenset(("script", "style", "title"))
+# Where the head ends, if only as the page goes on without its closing tag.
+_HEAD_ENDS: Final = frozenset(("/head", "/html", "body", "html"))
 
 
 def _held_name(match: re.Match[str]) -> str:
@@ -126,11 +122,22 @@ def hold_closed_elements(html: str) -> str:
     return _CLOSED_ELEMENT_PATTERN.sub(_held_name, html)
 
 
+def _name_held(match: re.Match[str]) -> str:
+    return HELD_ELEMENTS.get(len(match.group()), match.group())
+
+
 def restore_closed_elements(html: str) -> str:
     """Give the elements `hold_closed_elements` renamed their names back."""
-    return _HELD_NAME_PATTERN.sub(
-        lambda match: _ELEMENTS_BY_LENGTH.get(len(match.group()), match.group()), html
-    )
+    return _HELD_NAME_PATTERN.sub(_name_held, html)
+
+
+def closed_element_spans(html: str) -> list[tuple[int, int]]:
+    """Where the tags are that `hold_closed_elements` renamed."""
+    return [
+        token.span()
+        for token in tokenize_markup(html)
+        if token.self_closing and html.startswith(HELD_NAME_LETTER, token.name_start + 1)
+    ]
 
 
 @final
@@ -143,10 +150,11 @@ class _Tag(NamedTuple):
     written: frozenset[str] | None
     # Whether the tag is in the page whenever the elements around it are.
     is_kept: bool
-    # Whether the tag of an element around it may be left out.
-    is_unwrapped: bool
     # Whether the element may be missing while its parent is in the page.
     is_conditional: bool
+    # Whether only what is in the element is ever in the page.
+    is_never_kept: bool
+    defines_macro: bool
     # The span of the innermost element with a condition that holds it. What is in
     # the same one, or in one around it, is in the page whenever the tag is.
     condition: list[int]
@@ -157,7 +165,6 @@ class _Around(NamedTuple):
     """What the elements around a tag decide."""
 
     is_example: bool
-    is_unwrapped: bool
     is_conditional: bool
     condition: list[int]
 
@@ -176,7 +183,11 @@ def _statements(html: str, token: TagToken) -> dict[str, str]:
         if ":" not in name and namespace in _NAMESPACES:
             name = f"{namespace}:{name}"
         if name.startswith(("tal:", "metal:")):
-            statements[name] = html[attribute.value_start : attribute.value_end]
+            statements[name] = (
+                ""
+                if attribute.value_start is None
+                else html[attribute.value_start : attribute.value_end]
+            )
     return statements
 
 
@@ -196,9 +207,7 @@ def _written_attributes(statement: str) -> frozenset[str] | None:
 def _tags(html: str) -> tuple[_Tag, ...]:
     """The opening tags of a template, in the order they are written."""
     tags: list[_Tag] = []
-    around = _Around(
-        is_example=False, is_unwrapped=False, is_conditional=False, condition=[0, len(html)]
-    )
+    around = _Around(is_example=False, is_conditional=False, condition=[0, len(html)])
     opened: list[tuple[str, _Around]] = []
     # How many elements of each name are open, so that a closing tag of none
     # does not look through all the others.
@@ -224,17 +233,16 @@ def _tags(html: str) -> tuple[_Tag, ...]:
         has_condition = not _CONDITIONAL.isdisjoint(names)
         condition = [token.start, len(html)] if has_condition else around.condition
         taken_away = not _TAKES_TAG_AWAY.isdisjoint(names)
-        is_used_alone = not _IS_USED_ALONE.isdisjoint(names)
-        is_example = around.is_example and not is_used_alone
-        is_unwrapped = around.is_unwrapped and not is_used_alone
+        is_example = around.is_example and _IS_USED_ALONE.isdisjoint(names)
         tags.append(
             _Tag(
                 start=token.start,
                 end=token.end,
                 written=_written_attributes(statements.get("tal:attributes", "")),
                 is_kept=not (is_example or taken_away),
-                is_unwrapped=is_unwrapped,
                 is_conditional=has_condition or around.is_conditional,
+                is_never_kept=not statements.get("tal:omit-tag", "-").strip(),
+                defines_macro="metal:define-macro" in names,
                 condition=condition,
             )
         )
@@ -246,7 +254,6 @@ def _tags(html: str) -> tuple[_Tag, ...]:
         open_names[name] = open_names.get(name, 0) + 1
         around = _Around(
             is_example=is_example or not _HOLDS_AN_EXAMPLE.isdisjoint(names),
-            is_unwrapped=is_unwrapped or taken_away,
             # `<tal:block condition="a">` is no element of the page.
             is_conditional=name.startswith(("tal:", "metal:"))
             and (has_condition or around.is_conditional),
@@ -275,31 +282,76 @@ def id_condition(html: str, position: int) -> tuple[int, int] | None:
     return tag.condition[0], tag.condition[1]
 
 
+def is_never_kept(html: str, position: int) -> bool:
+    """Whether the tag is never in the page, while what is in its element is."""
+    tag = _tag_at(html, position)
+    return tag is not None and tag.is_never_kept
+
+
+def is_kept(html: str, position: int, attributes: frozenset[str] = frozenset()) -> bool:
+    """Whether a tag is in the page with these attributes as it shows them.
+
+    It is, unless an element around it with a condition is missing.
+    """
+    tag = _tag_at(html, position)
+    return tag is None or _is_kept(tag, attributes)
+
+
+def is_always_in_its_parent(html: str, position: int) -> bool:
+    """Whether a tag is in the page whenever the element around it is."""
+    tag = _tag_at(html, position)
+    return tag is None or (tag.is_kept and not tag.is_conditional)
+
+
+def _is_kept(tag: _Tag, attributes: frozenset[str]) -> bool:
+    return tag.is_kept and (
+        not attributes or (tag.written is not None and tag.written.isdisjoint(attributes))
+    )
+
+
 def _token_start(token: TagToken) -> int:
     return token.start
 
 
-def _may_write_into_head(html: str, start: int) -> bool:
-    """Whether the head after a position may hold more than what is written in it."""
+def _may_hold_more(html: str, start: int, ends: frozenset[str] = frozenset()) -> bool:
+    """Whether the page may have an element after a position that is not written there.
+
+    The search ends at the first tag that `ends` names.
+    """
+    tokens = tokenize_markup(html)
     text_start = start
     element = ""
-    tokens = tokenize_markup(html)
     for index in range(bisect_left(tokens, start, key=_token_start), len(tokens)):
         token = tokens[index]
         name = token.name.lower()
-        if element not in _TEXT_ELEMENTS and _UNSEEN_MARKUP_PATTERN.search(
-            html, text_start, token.start
-        ):
+        if element not in _TEXT_ELEMENTS and html.find("${", text_start, token.start) >= 0:
             return True
-        if name in {"body", "html"} or (name == "head" and token.closing):
+        if (f"/{name}" if token.closing else name) in ends:
             return False
-        # An expression in an attribute writes no element.
-        written = html[token.start : token.end].replace("${", "")
-        if name not in _TEXT_ELEMENTS and _UNSEEN_MARKUP_PATTERN.search(written):
-            return True
+        if not token.closing:
+            names = _statements(html, token).keys()
+            if (
+                name.startswith("metal:")
+                or any(statement.startswith("metal:") for statement in names)
+                or "tal:replace" in names
+                or ("tal:content" in names and name not in _TEXT_ELEMENTS)
+            ):
+                return True
         text_start = token.end
-        element = "" if token.closing else name
-    return False
+        element = "" if token.closing or token.self_closing else name
+    return html.find("${", text_start) >= 0
+
+
+@lru_cache(maxsize=1)
+def _may_hold_another_id(html: str) -> bool:
+    return _may_hold_more(html, 0) or any(
+        tag.written is None or not tag.written.isdisjoint(("for", "id")) for tag in _tags(html)
+    )
+
+
+@lru_cache(maxsize=1)
+def _last_macro(html: str) -> int:
+    return max((tag.start for tag in _tags(html) if tag.defines_macro), default=-1)
 
 
 def _is_whole_document(html: str, code: str, tag: _Tag) -> bool:
@@ -308,30 +360,26 @@ def _is_whole_document(html: str, code: str, tag: _Tag) -> bool:
     Most templates write one for an editor to show, while the page comes from
     the macro that `metal:use-macro` names, or only the macros in it are used.
     """
-    if not tag.is_kept or tag.written is None or (code == "H005" and "lang" in tag.written):
+    if not _is_kept(tag, frozenset(("lang",) if code == "H005" else ())):
         return False
-    if html.find("define-macro", tag.end) >= 0 and "define-macro" not in html[tag.start : tag.end]:
+    if _last_macro(html) > tag.start and not tag.defines_macro:
         return False
-    return code in {"H005", "H007"} or not _may_write_into_head(html, tag.end)
+    return code in {"H005", "H007"} or not _may_hold_more(html, tag.end, _HEAD_ENDS)
 
 
 def is_certain(html: str, code: str, position: int) -> bool:
     """Whether a finding is true whatever the statements of the template write."""
-    if code == "H042":
-        # The id a label names may be in markup that comes from elsewhere.
-        return not _UNSEEN_MARKUP_PATTERN.search(html) and all(
-            tag.written is not None and tag.written.isdisjoint(("for", "id")) for tag in _tags(html)
-        )
     tag = _tag_at(html, position)
+    if code == "H042" and _may_hold_another_id(html):
+        return False
     if tag is None:
         return True
     if code in {"H005", "H007", "H016", "H030"}:
         return _is_whole_document(html, code, tag)
+    if code == "H048":
+        name = _ATTRIBUTE_NAME_PATTERN.match(html, position)
+        return _is_kept(tag, frozenset((name.group().lower(),) if name else ()))
+    if code == "H057" and _may_hold_more(html, tag.start, frozenset(("/video",))):
+        return False
     judged = _JUDGED.get(code)
-    if judged is None:
-        return True
-    if code == "H054" and tag.is_unwrapped:
-        return False
-    if code == "H044" and tag.is_conditional:
-        return False
-    return tag.is_kept and tag.written is not None and tag.written.isdisjoint(judged)
+    return judged is None or _is_kept(tag, judged)

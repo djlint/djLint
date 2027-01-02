@@ -80,7 +80,10 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
             normalized_code, expressions=config.profile == "mako"
         )
     elif config.profile == "chameleon":
-        normalized_code, mako_masked = mask_chameleon(normalized_code)
+        swapped = mask_chameleon(normalized_code)
+        if swapped is None:
+            return rawcode, False
+        normalized_code, mako_masked = swapped
         normalized_code = hold_closed_elements(normalized_code)
     highlighted_code: list[tuple[str, str]] = []
     if config.profile == "liquid":
