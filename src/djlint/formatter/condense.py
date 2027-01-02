@@ -555,8 +555,8 @@ def condense_html(html: str, config: Config, authored_html: str | None = None) -
     def condense_template_line(config: Config, html: str, match: re.Match[str]) -> str:
         """Put a short template block back on one line.
 
-        A block the author wrote across lines stays spread. A template block lays out no box of its own, so its body runs
-        on with the text either side and whitespace at its edges renders.
+        A block the author wrote across lines stays spread. A template block lays out no box of
+        its own, so its body runs on with the text either side and whitespace at its edges renders.
 
         Whitespace alone in a `{% capture %}` is a value, such as the line
         break a text is split at, so it stays as written.
