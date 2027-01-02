@@ -22,6 +22,7 @@ from djlint.helpers import (
     RE_FLAGS_IS,
     RE_FLAGS_ISX,
     child_of_unformatted_block,
+    disarm_unclosed_blocks,
     ignored_block_spans,
     mask_raw_text_bodies,
 )
@@ -98,7 +99,9 @@ def _tokenizer_source(html: str, config: Config) -> str:
         if "{#" in html:
             html = config.unformatted_blocks_pattern.sub(_same_length_blank, html)
         if "comment" in html:
-            html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(_same_length_blank, html)
+            html = _TEMPLATE_COMMENT_BLOCK_PATTERN.sub(
+                _same_length_blank, disarm_unclosed_blocks(html)
+            )
 
     if "endblocktrans" in html or "endfilter" in html or KEPT_TRANS in html:
         html = config.verbatim_text_blocks_pattern.sub(_same_length_blank, html)

@@ -658,6 +658,31 @@ def _renamed(html: str, positions: Iterable[int]) -> str:
     return "".join(characters)
 
 
+# Each group of names but the first is a kind: the ignored block patterns let
+# the end tag of any name in it close any other.
+_BLOCK_TAG_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*+(end)?(?:(comment)|(blocktrans)|(schema|javascript|style))", re.I
+)
+
+
+def disarm_unclosed_blocks(html: str) -> str:
+    """Rename the `{% comment %}` and other such blocks that no end tag closes.
+
+    It is for the same reason as in `_disarm_unclosed_raw_text`, and a tag with
+    another name is still a tag, as long as it was.
+    """
+    last_closing: dict[int | None, int] = {}
+    openings: list[tuple[int, int | None]] = []
+    for tag in _BLOCK_TAG_PATTERN.finditer(html):
+        kind = tag.lastindex
+        if tag.group(1):
+            last_closing[kind] = tag.start()
+        else:
+            openings.append((tag.end(), kind))
+    renamed = [end - 1 for end, kind in openings if last_closing.get(kind, -1) < end]
+    return _renamed(html, renamed) if renamed else html
+
+
 def mask_raw_text_bodies(html: str, *, comments: bool = False) -> str:
     """Blank out what the tag tokenizer should not read as markup.
 
@@ -874,6 +899,7 @@ def inside_ignored_linter_block(config: Config, html: str, match: SpanMatch) -> 
 def _inside_ignored_block(
     html: str, /, *, ignored_blocks: re.Pattern[str], ignored_inline_blocks: re.Pattern[str]
 ) -> tuple[tuple[int, int], ...]:
+    html = disarm_unclosed_blocks(html)
     return tuple(
         x.span()
         for x in itertools.chain(

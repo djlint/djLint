@@ -39,6 +39,9 @@ sources = [
     pytest.param("<p>\n" + "{{ f('a\n" * 400 + "</p>", id="lines each opening a call"),
     pytest.param("<p>\n" + "{% include 'a\n" * 2000 + "</p>", id="lines each opening an include"),
     pytest.param("<p>" + "{% filter a %} " * 3000 + "</p>", id="filters"),
+    pytest.param("{% comment %} a\n" * 4000, id="comment blocks"),
+    pytest.param("{% blocktrans %} a\n" * 4000, id="translations"),
+    pytest.param("{% schema %} a\n" * 4000, id="schemas"),
     pytest.param("{{!-- a\n" * 4000, id="handlebars comments"),
     pytest.param("{{~!-- a\n" * 4000, id="handlebars comments with whitespace control"),
     pytest.param(

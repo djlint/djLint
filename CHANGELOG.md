@@ -15,6 +15,7 @@
 - A line that is longer than `max_line_length` only because of extra spaces between attributes stays on one line. Before, with `<b id="a"  class="b">` at the end of such a line, one run split it and the next one joined it again, so `--check` failed right after `--reformat`.
 - When one `${ }` expression that spans lines starts on the last line of another, as in Mako's `${f(1,`, `2)}${g(3,` and `4)}`, the lines of the second move with it too. Before, they stayed behind when the tag around them was indented.
 - `sort_attributes` no longer mixes up the values of Mako's `${ }` expressions in a template with more than 36 of them. Before, in a tag with `z="${'A'}"`, 35 other attributes and `a="${'B'}"`, `a` got `'A'` and `z` got `'B'`.
+- A template with many `{% comment %}` tags that nothing closes no longer takes minutes. Before, 2000 of them took 10 seconds to format and 5 to lint, and twice as many took four times as long.
 
 ## [1.55.11] - 2027-01-01
 
