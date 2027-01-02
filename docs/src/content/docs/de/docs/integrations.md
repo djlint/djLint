@@ -257,17 +257,34 @@ Gibt keine davon eines an, läuft djLint wie auf der Befehlszeile ohne Profil. E
 
 In einem GitHub-Actions-Workflow meldet djLint jeden Befund als Annotation, sodass er direkt im Diff eines Pull Requests erscheint. Eine Konfiguration ist nicht nötig: djLint erkennt den Workflow und stellt die Ausgabe automatisch um.
 
+Speichern Sie dies als `.github/workflows/djlint.yml`, mit Ihrem Branch und Ihrem [Profil](/de/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+Der Job schlägt fehl, wenn djLint ein Problem findet oder eine Datei formatiert werden muss. Lassen Sie `--check` weg, wenn Sie nicht mit djLint formatieren. Damit ihn keine neue Version fehlschlagen lässt, legen Sie die Version fest, etwa mit `pipx run djlint==1.55.6`. Auf den Runnern von GitHub ist pipx schon vorhanden, eine eigene Action ist also nicht nötig. In einem Job mit [uv](https://docs.astral.sh/uv/) startet `uvx djlint` statt `pipx run djlint` schneller.
+
+In einem Ordner liest djLint nur `.html`-Dateien. Haben Ihre Templates eine andere [Endung](/de/docs/configuration/#extension), geben Sie diese an, etwa mit `--extension hbs`, und führen Sie djLint für jede Endung einmal aus.
 
 Mit `--no-github-output` erhalten Sie stattdessen die einfache Konsolenausgabe, mit `--github-output` erzwingen Sie Annotationen auch außerhalb von Actions.
 
 Annotationen gehören zu einem einzelnen Pull Request. Um Befunde im Tab „Security“ des Repositorys aufzubewahren, mit einem Verlauf über mehrere Läufe hinweg, schreiben Sie sie als SARIF und laden Sie die Datei hoch:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ Für Templates mit anderen Dateiendungen überschreiben Sie `files` in Ihrer Kon
 
 ### Standardbeispiel für Django
 
+Mit `args: [--lint]` lintet der Hook zum Formatieren die formatierten Dateien auch, sodass ein Hook für beides genügt:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars mit der Endung .html statt .hbs
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

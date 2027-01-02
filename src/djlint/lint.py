@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING
 
 import regex as re
 
-from djlint.formatter.template_strings import hold_strings_for_rules, restore_strings
+from djlint.formatter.template_strings import hold_text_for_rules, restore_text
 from djlint.helpers import (
+    blank_highlighted_code,
     inside_html_attribute,
     inside_ignored_linter_block,
     inside_ignored_rule,
@@ -195,8 +196,11 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     those about template tags have to see them. A project's own rules see the
     file as it is written.
     """
-    html = html.removeprefix("\ufeff")
-    html_for_tags, html_for_markup = hold_strings_for_rules(html)
+    # As reading a file does, or a line that ends in `\r` is not one to the rules.
+    html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    html_for_tags, html_for_markup = hold_text_for_rules(
+        blank_highlighted_code(html) if config.profile == "liquid" else html
+    )
     file_errors: list[LintError] = []
     line_ends = [{"start": m.start(), "end": m.end()} for m in _LINE_PATTERN.finditer(html)]
 
@@ -249,7 +253,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
 
         if source is not html:
             for error in rule_errors:
-                error["match"] = restore_strings(error["match"])
+                error["match"] = restore_text(error["match"])
         file_errors.extend(rule_errors)
 
     seen: set[tuple[str, ...]] = set()

@@ -257,17 +257,34 @@ Jeśli żadne z nich go nie zawiera, djLint działa bez profilu, tak jak w wiers
 
 W workflow GitHub Actions djLint zgłasza każdy problem jako adnotację, dzięki czemu jest on widoczny bezpośrednio w diffie pull requesta. Nie trzeba niczego konfigurować: djLint wykrywa workflow i automatycznie przełącza format wyjścia.
 
+Zapisz to jako `.github/workflows/djlint.yml`, ze swoją gałęzią i [profilem](/pl/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+Zadanie kończy się błędem, gdy djLint znajdzie problem lub jakiś plik wymaga formatowania. Pomiń `--check`, jeśli nie formatujesz za pomocą djLint. Aby nowe wydanie nie powodowało błędów, przypnij wersję, na przykład `pipx run djlint==1.55.6`. Runnery GitHuba mają już pipx, więc nie trzeba dodawać osobnej akcji. W zadaniu, które ma [uv](https://docs.astral.sh/uv/), szybciej uruchomi się `uvx djlint` zamiast `pipx run djlint`.
+
+W folderze djLint czyta tylko pliki `.html`. Jeśli Twoje szablony mają inne [rozszerzenie](/pl/docs/configuration/#extension), podaj je, na przykład `--extension hbs`, i uruchom djLint osobno dla każdego z nich.
 
 Użyj `--no-github-output`, aby zamiast tego otrzymać zwykłe wyjście konsoli, lub `--github-output`, aby wymusić adnotacje poza Actions.
 
 Adnotacje należą do jednego pull requesta. Aby przechowywać zgłoszenia na karcie Security repozytorium, wraz z historią kolejnych uruchomień, zapisz je w formacie SARIF i prześlij plik:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ Dla szablonów z innymi rozszerzeniami nadpisz w swojej konfiguracji `files`, a 
 
 ### Domyślny przykład dla Django
 
+Z `args: [--lint]` hook formatujący także lintuje sformatowane pliki, więc jeden hook robi obie rzeczy:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars z rozszerzeniem .html zamiast .hbs
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

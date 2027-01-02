@@ -257,17 +257,34 @@ djLint は、次のうち `profile` を持つ最初のものから `profile` を
 
 GitHub Actions のワークフローでは、djLint は各検出結果をアノテーションとして報告するため、プルリクエストの差分上にインラインで表示されます。設定は必要ありません。djLint はワークフローを検出して、自動的に出力を切り替えます。
 
+次の内容を `.github/workflows/djlint.yml` として保存し、ブランチと[プロファイル](/ja/docs/configuration/#profile)を自分のものに変えてください。
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+djLint が問題を検出するか、整形が必要なファイルがあると、ジョブは失敗します。djLint で整形していない場合は `--check` を外してください。新しいリリースでジョブが失敗しないようにするには、`pipx run djlint==1.55.6` のようにバージョンを固定します。GitHub のランナーには pipx が最初から入っているので、専用のアクションを追加する必要はありません。[uv](https://docs.astral.sh/uv/) があるジョブでは、`pipx run djlint` の代わりに `uvx djlint` を使うと起動が速くなります。
+
+フォルダーを指定した場合、djLint が読むのは `.html` ファイルだけです。テンプレートの[拡張子](/ja/docs/configuration/#extension)が異なる場合は `--extension hbs` のように指定し、拡張子ごとに djLint を実行してください。
 
 通常のコンソール出力にするには `--no-github-output` を、Actions の外でもアノテーションを強制するには `--github-output` を使います。
 
 アノテーションは 1 つのプルリクエストにしか属しません。実行をまたいだ履歴とともに検出結果をリポジトリの Security タブに残すには、SARIF として書き出してファイルをアップロードします：
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ djLint は [pre-commit](https://pre-commit.com) フックとして、リンタ�
 
 ### デフォルトの Django の例
 
+フォーマット用のフックに `args: [--lint]` を付けると、フォーマットしたファイルのリントも行うので、フック 1 つで両方できます：
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### .hbs ではなく .html 拡張子を使う Handlebars
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

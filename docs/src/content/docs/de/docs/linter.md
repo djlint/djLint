@@ -84,7 +84,7 @@ Welche Profile eine Regel ausführen, steht unter [Code-Muster](#code-muster). E
 | [T043](#t043) | Ein Blockname wird im Template mehr als einmal verwendet.                                                    | ✔️       |
 | [H044](#h044) | Ein thead sollte `th`- und `td`-Zellen nicht mischen.                                                        | ✔️       |
 | [T044](#t044) | Das Ausgabe-Tag enthält das Schlüsselwort einer Anweisung; verwenden Sie ein Block-Tag.                      | ✔️       |
-| [H045](#h045) | Das iframe-Tag sollte ein `title`-Attribut haben.                                                            | ✔️       |
+| [H045](#h045) | Das iframe-Tag sollte ein nicht leeres `title`-Attribut haben.                                               | ✔️       |
 | [T045](#t045) | Ein Template-Tag in einem HTML-Kommentar läuft trotzdem; deaktivieren Sie es mit einem Template-Kommentar.   | ✔️       |
 | [H046](#h046) | Tabindex sollte nicht positiv sein.                                                                          | ✔️       |
 | [H047](#h047) | Aria-hidden sollte nicht auf einem fokussierbaren Element gesetzt sein.                                      | ✔️       |
@@ -630,7 +630,7 @@ Sondern so:
 
 `Do not use entity references.`
 
-HTML5-Dokumente sind UTF-8, das Zeichen selbst funktioniert also überall und ist das, was Reviewer tatsächlich lesen; ein Tippfehler in einer Entity-Referenz (z. B. `&mdsah;`) wird vom Browser nicht erkannt und erscheint unverändert als kaputter Text. djLint erlaubt die Entities, die Syntax tragen (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` sowie die geschweiften Klammern `&lbrace;` und `&rbrace;` zusammen mit `&percnt;`, `&num;` und `&dollar;`, die ausgeschrieben einen Template-Begrenzer vervollständigen würden), und jene, die ein unsichtbares Zeichen bezeichnen, das sich daher nicht als Zeichen selbst prüfen lässt: die Leerzeichen (`&nbsp;`, `&thinsp;`, `&hairsp;`), die Verbinder und Richtungsmarken (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) und `&shy;`, jeweils in benannter, dezimaler und hexadezimaler Form.
+HTML5-Dokumente sind UTF-8, das Zeichen selbst funktioniert also überall und ist das, was Reviewer tatsächlich lesen; ein Tippfehler in einer Entity-Referenz (z. B. `&mdsah;`) wird vom Browser nicht erkannt und erscheint unverändert als kaputter Text. djLint erlaubt die Entities, die Syntax tragen (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` sowie die geschweiften Klammern `&lbrace;` und `&rbrace;` zusammen mit `&percnt;`, `&num;`, `&dollar;` und `&commat;`, die ausgeschrieben einen Template-Begrenzer vervollständigen würden), und jene, die ein unsichtbares Zeichen bezeichnen, das sich daher nicht als Zeichen selbst prüfen lässt: die Leerzeichen (`&nbsp;`, `&thinsp;`, `&hairsp;`), die Verbinder und Richtungsmarken (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) und `&shy;`, jeweils in benannter, dezimaler und hexadezimaler Form.
 
 `--reformat` ersetzt die Entity für Sie durch das Zeichen. Eine Entity innerhalb eines Template-Tags gehört zum Tag und nicht zur Seite, daher fassen weder die Regel noch der Formatter sie an. `--no-entity-formatting` schaltet das Ersetzen ab, lässt die Regel aber aktiv, sodass eine Entity weiterhin gemeldet wird. Fügen Sie `H023` zu `ignore` hinzu, um Entities zu behalten.
 
@@ -752,6 +752,8 @@ Sondern so:
 `Consider using lowercase form method values.`
 
 Die HTML-Spezifikation definiert die Schlüsselwörter für die Formularmethode in Kleinbuchstaben (get, post); großgeschriebene Varianten akzeptieren Browser nur dank eines Abgleichs, der Groß- und Kleinschreibung ignoriert. Die kanonische Kleinschreibung hält Templates einheitlich und mit grep durchsuchbar und vermeidet Beanstandungen durch strenge Validatoren und XHTML-basierte Toolchains.
+
+`--reformat` schreibt die Methode für Sie um. Mit `form_method_case = "uppercase"` verlangt die Regel stattdessen Großbuchstaben, mit `"preserve"` wird sie nicht gemeldet.
 
 Nicht so:
 
@@ -1158,11 +1160,11 @@ Sondern so:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Ein Screenreader kündigt ein iframe mit seinem zugänglichen Namen an. Fehlt dieser, liest er die URL des Frames vor oder gar nichts, und man kann nicht erkennen, was die eingebettete Seite ist, bevor man sie betritt. WCAG ordnet das unter 4.1.2 Name, Rolle, Wert ein, und axe wie html-validate liefern die Prüfung standardmäßig mit.
 
-Der Name kann aus `title`, `aria-label` oder `aria-labelledby` stammen, und jedes der drei erfüllt die Regel. Ein von einem Template-Tag geschriebener Name zählt, sodass ein Frame mit seitenabhängigem Titel nicht gemeldet wird.
+Der Name kann aus `title`, `aria-label` oder `aria-labelledby` stammen, und jedes der drei erfüllt die Regel. Ein von einem Template-Tag geschriebener Name zählt, sodass ein Frame mit seitenabhängigem Titel nicht gemeldet wird. Ein leerer Wert benennt nichts, daher wird `title=""` genauso gemeldet wie ein fehlendes Attribut.
 
 Nicht so:
 
@@ -1224,7 +1226,7 @@ Sondern so:
 
 `aria-hidden="true"` nimmt ein Element aus dem Barrierefreiheitsbaum, lässt es aber in der Tab-Reihenfolge, sodass Tastaturnutzer trotzdem darauf landen und nichts angesagt bekommen. Ein dekoratives Icon auszublenden ist die übliche Verwendung des Attributs und wird nicht gemeldet; gemeldet wird nur ein Element, das von sich aus den Fokus erhält.
 
-Ein Element gilt als fokussierbar, wenn es ein `button`, `select`, `textarea`, `iframe` oder `summary` ist, ein `a` oder `area` mit `href`, ein `input`, das nicht hidden ist, ein `audio` oder `video` mit `controls` oder irgendein Element mit `contenteditable` oder einem `tabindex` von `0` oder mehr. Ein `disabled`-Bedienelement oder eines mit `tabindex="-1"` ist bereits nicht in der Tab-Reihenfolge und bleibt unangetastet.
+Ein Element gilt als fokussierbar, wenn es ein `button`, `select`, `textarea`, `iframe` oder `summary` ist, ein `a` oder `area` mit `href`, ein `input`, das nicht hidden ist, ein `audio` oder `video` mit `controls` oder irgendein Element mit `contenteditable` (leer, `true` oder `plaintext-only`) oder einem `tabindex` von `0` oder mehr. Ein `disabled`-Bedienelement oder eines mit `tabindex="-1"` ist bereits nicht in der Tab-Reihenfolge und bleibt unangetastet. Auch ein Element mit `hidden` (außer `hidden="until-found"`) oder `inert` kann den Fokus nicht erhalten, und ein `input`, dessen Typ ein Template-Tag schreibt, könnte hidden sein; beides wird nicht gemeldet. Dasselbe gilt für jedes Element, bei dem ein Template-Tag über den Fokus entscheidet, etwa `{{ attrs }}`, `{% if a %}disabled{% endif %}` oder ein `tabindex`, den ein Tag schreibt.
 
 Nicht so:
 

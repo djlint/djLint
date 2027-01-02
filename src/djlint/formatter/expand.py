@@ -29,16 +29,16 @@ from djlint.helpers import (
     breaks_an_ignored_block,
     ends_inside_html_attribute,
     ignored_block_kind,
-    ignored_block_spans,
     inside_html_attribute,
     inside_ignored_block,
     inside_template_block,
     mask_raw_text_bodies,
+    unbreakable_spans,
 )
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
     from typing import Final
 
     from djlint.formatter.tokenizer import TagToken
@@ -206,6 +206,28 @@ def _sub_tags(pattern: str, repl: Callable[[re.Match[str]], str], html: str) -> 
     return substituted[: len(substituted) - len(tail)] + tail
 
 
+def _without_html_tags(value: str, tokens: Iterable[TagToken]) -> str:
+    output: list[str] = []
+    previous_end = 0
+    for token in tokens:
+        output.append(value[previous_end : token.start])
+        previous_end = token.end
+    output.append(value[previous_end:])
+    return "".join(output)
+
+
+def has_rendered_text(value: str) -> bool:
+    """Whether anything is left of the value without its html and template tags.
+
+    A line with a template tag and such text is left as written.
+    """
+    value = _COMMENT_TEMPLATE_BLOCK_PATTERN.sub("", value)
+    value = _TRIMMED_TRANSLATION_BLOCK_PATTERN.sub("", value)
+    value = _without_html_tags(value, tokenize_tags(value))
+    value = _NON_RENDERING_TEMPLATE_TAG_PATTERN.sub("", value)
+    return bool(value.strip(COLLAPSIBLE_WHITESPACE))
+
+
 def expand_html(html: str, config: Config) -> str:
     """Split single line html into many lines based on tags."""
 
@@ -224,27 +246,11 @@ def expand_html(html: str, config: Config) -> str:
             for name, tokens in grouped.items()
         }
 
-    def without_html_tags(value: str) -> str:
-        output: list[str] = []
-        previous_end = 0
-        for token in html_tokens(value):
-            output.append(value[previous_end : token.start])
-            previous_end = token.end
-        output.append(value[previous_end:])
-        return "".join(output)
-
     marker_prefix = "__DJLINT_WS_LINE_"
     while marker_prefix in html:
         marker_prefix = f"_{marker_prefix}"
 
     protected_lines: list[str] = []
-
-    def has_rendered_text(value: str) -> bool:
-        value = _COMMENT_TEMPLATE_BLOCK_PATTERN.sub("", value)
-        value = _TRIMMED_TRANSLATION_BLOCK_PATTERN.sub("", value)
-        value = without_html_tags(value)
-        value = _NON_RENDERING_TEMPLATE_TAG_PATTERN.sub("", value)
-        return bool(value.strip(COLLAPSIBLE_WHITESPACE))
 
     def has_template_block_tag(line: str) -> bool:
         return ("{%" in line and "%}" in line) or ("{{#" in line and "}}" in line)
@@ -298,9 +304,9 @@ def expand_html(html: str, config: Config) -> str:
     if any(protected):
         lines = html.split("\n")
         line_starts = [0, *accumulate(len(line) + 1 for line in lines[:-1])]
-        # Behind a marker, a line may hide where an ignored block starts or ends, so
-        # what other lines hold of that block goes behind markers too.
-        for start, end in reversed(ignored_block_spans(config, html)):
+        # Behind a marker, a line may hide where an ignored block or a template tag
+        # starts or ends, so what other lines hold of it goes behind markers too.
+        for start, end in reversed(unbreakable_spans(config, html)):
             first = bisect_right(line_starts, start) - 1
             last = bisect_left(line_starts, end) - 1
             if first == last or not any(protected[first : last + 1]):
@@ -309,10 +315,10 @@ def expand_html(html: str, config: Config) -> str:
                 line = lines[index]
                 from_column = max(start - line_starts[index], 0)
                 to_column = min(end - line_starts[index], len(line))
-                if not protected[index] and from_column < to_column:
-                    lines[index] = (
-                        line[:from_column] + protect(line[from_column:to_column]) + line[to_column:]
-                    )
+                held = line[from_column:to_column]
+                # The indentation of the tag that closes the block is no text in front of it.
+                if not protected[index] and held.strip(COLLAPSIBLE_WHITESPACE):
+                    lines[index] = line[:from_column] + protect(held) + line[to_column:]
         html = "\n".join(
             protect(line) if is_protected else line
             for line, is_protected in zip(lines, protected, strict=True)
@@ -381,7 +387,7 @@ def expand_html(html: str, config: Config) -> str:
         if tag_name in body_tags:
             return False
 
-        if not without_html_tags(body).strip(COLLAPSIBLE_WHITESPACE):
+        if not _without_html_tags(body, html_tokens(body)).strip(COLLAPSIBLE_WHITESPACE):
             return False
 
         for body_tag in body_tags:
@@ -422,7 +428,7 @@ def expand_html(html: str, config: Config) -> str:
                 return False
             body = line[match_end : close_match.start()]
 
-        body_without_html = without_html_tags(body)
+        body_without_html = _without_html_tags(body, html_tokens(body))
         if _BODY_TEMPLATE_TAG_PATTERN.search(body_without_html):
             return False
 
@@ -619,12 +625,12 @@ def expand_html(html: str, config: Config) -> str:
             break_char
             + r"\K((?:{%|{{\#)[ ]*?(?:"
             + config.break_template_tags
-            + r")(?:(?!\{[{%])[^}])+?[%}]})",
+            + r")(?:(?!\{[{%])[^}])*?[%}]})",
             RE_FLAGS_IMX,
         ).sub(break_before_template_tag, html)
 
         html = compile_pattern(
-            rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])+?[%}}]}})(?=[^\n])",
+            rf"((?:{{%|{{{{\#)[ ]*?(?:{config.break_template_tags})(?>{config.template_tags}|(?!\{{[{{%])[^}}])*?[%}}]}})(?=[^\n])",
             RE_FLAGS_IMX,
         ).sub(break_after_template_tag, html)
         if html == before_template_breaks:

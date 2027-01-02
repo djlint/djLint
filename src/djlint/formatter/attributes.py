@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -10,8 +11,10 @@ import regex as re
 from djlint.const import (
     COLLAPSIBLE_WHITESPACE,
     HTML_LOWERCASE_ATTRIBUTE_NAMES,
+    KEPT_TRANS,
     QUOTED_ATTRIBUTE_VALUE,
 )
+from djlint.formatter.beautifier import MAX_SETTLING_RUNS, beautify_indented
 from djlint.formatter.class_attributes import (
     CLASS_ATTRIBUTE_NEWLINE,
     VERBATIM_ATTRIBUTE_NEWLINE,
@@ -20,7 +23,14 @@ from djlint.formatter.class_attributes import (
     split_css_list,
     split_outside_template_tags,
 )
-from djlint.helpers import RE_FLAGS_IMX, RE_FLAGS_IS, child_of_ignored_block
+from djlint.formatter.entities import read_attribute_references, write_attribute_references
+from djlint.helpers import (
+    RE_FLAGS_IMX,
+    RE_FLAGS_IS,
+    child_of_ignored_block,
+    mask_template_tags,
+    restore_template_tags,
+)
 from djlint.patterns import compile_pattern
 
 if TYPE_CHECKING:
@@ -34,6 +44,15 @@ _UNQUOTED_VALUE_PATTERN: Final = compile_pattern(r"=[ \t]*[^\s\"'=<>]")
 _SPACED_EQUALS_PATTERN: Final = compile_pattern(r"[ ]=|=[ ]")
 
 _JSON_UNICODE_ESCAPE_PATTERN: Final = compile_pattern(r"(?<!\\)(?:\\\\)*+\\u")
+
+_BLOCK_COMMENT_PATTERN: Final = compile_pattern(r"/\*.*?(?:(\*/)|\Z)", re.S)
+_LOOSE_COMMENT_LINE_PATTERN: Final = compile_pattern(r"\n[ \t]*+(?!\*)")
+
+# What may stand beside a template tag with or without whitespace. With any
+# other character the tag may write one token, as in `1{{ zeros }}` or
+# `x{{ operator }}= 1`.
+_FREE_BEFORE_TAG: Final = ";,:{}(["
+_FREE_AFTER_TAG: Final = ";,:{})]"
 
 _SRCSET_ATTRIBUTE_NAMES: Final = frozenset(("srcset", "data-srcset"))
 _CSS_LIST_SEPARATORS: Final = MappingProxyType({"style": ";", "sizes": ","})
@@ -105,8 +124,11 @@ def _laid_out_list_value(lowered_name: str, value: str, join_space: str) -> str:
     """Write a style, srcset or sizes value one part per line, as spreading does.
 
     Each part is stripped and the empty ones dropped, so `a: 1;` loses its
-    trailing ";" and `a 1x,   b 2x` its padding.
+    trailing ";" and `a 1x,   b 2x` its padding. A value with a trans block
+    whose text has to stay is not laid out.
     """
+    if KEPT_TRANS in value:
+        return value
 
     def joined(parts: list[str], separator: str) -> str:
         return f"{separator}{join_space}".join(
@@ -314,24 +336,110 @@ def format_json_with_indent(config: Config, value: str, base_indent: str) -> str
     return _indent_below_first_line(formatted, base_indent)
 
 
-def format_js_with_indent(config: Config, value: str, base_indent: str) -> str:
-    """Format JavaScript code/object with proper HTML-relative indentation."""
+def format_js_with_indent(config: Config, value: str, base_indent: str) -> str | None:
+    """Format JavaScript with HTML-relative indentation, or None if it cannot be read."""
     import jsbeautifier  # noqa: PLC0415
 
     from djlint.formatter.js import has_unicode_line_break  # noqa: PLC0415
 
-    if has_unicode_line_break(value):
-        return value
-
-    js_config = dict(config.js_config)
-    js_config["indent_level"] = 0
+    if has_unicode_line_break(value) or _has_loose_comment(value):
+        return None
 
     try:
-        formatted: str = jsbeautifier.beautify(value, js_config)
+        formatted = beautify_indented(
+            # The beautifier would indent every line by the whitespace the first starts with.
+            value.strip(COLLAPSIBLE_WHITESPACE),
+            jsbeautifier.beautify,
+            config.js_config,
+            base_indent,
+            level=0,
+        )
     except ValueError:
-        return value
+        return None
+    # The first line follows the opening quote.
+    return None if formatted is None else formatted.strip(COLLAPSIBLE_WHITESPACE)
 
-    return _indent_below_first_line(formatted, base_indent)
+
+def _laid_out_code_value(config: Config, value: str, base_indent: str) -> str:
+    """Lay out the JavaScript or JSON an attribute holds.
+
+    A template tag alone on its line is laid out as a comment and any other
+    as a word, so one that gets a line of its own is laid out once more.
+    """
+    laid_out = _lay_out_code(config, value, base_indent)
+    if any(marker in value for marker in _TEMPLATE_TAG_MARKERS):
+        for _ in range(MAX_SETTLING_RUNS):
+            previous = laid_out
+            laid_out = _lay_out_code(config, previous, base_indent)
+            if laid_out == previous:
+                break
+    return laid_out
+
+
+def _has_loose_comment(code: str) -> bool:
+    """Whether a line of a block comment starts without a "*".
+
+    The beautifier keeps the whitespace of such a line and indents it as
+    well, so every run would move it further.
+    """
+    return any(
+        comment.group(1) and _LOOSE_COMMENT_LINE_PATTERN.search(comment.group())
+        for comment in _BLOCK_COMMENT_PATTERN.finditer(code)
+    )
+
+
+def _is_refitted(marker: str, code: str, laid_out: str) -> bool:
+    """Whether a template tag got or lost whitespace beside what may be the rest of its token.
+
+    The beautifier may also take the marker itself apart, as in `1{{ zeros }}`.
+    """
+    if marker not in laid_out:
+        return True
+    before, _, after = code.partition(marker)
+    laid_out_before, _, laid_out_after = laid_out.partition(marker)
+    left = before.rstrip(COLLAPSIBLE_WHITESPACE)
+    right = after.lstrip(COLLAPSIBLE_WHITESPACE)
+    return bool(
+        left
+        and left[-1] not in _FREE_BEFORE_TAG
+        and (left != before) != laid_out_before[-1:].isspace()
+    ) or bool(
+        right
+        and right[0] not in _FREE_AFTER_TAG
+        and (right != after) != laid_out_after[:1].isspace()
+    )
+
+
+def _lay_out_code(config: Config, value: str, base_indent: str) -> str:
+    """Lay out code as the browser reads it, with its template tags hidden.
+
+    A value that cannot be laid out by whitespace alone is left as written.
+    """
+    masked, template_tags = mask_template_tags(config, value)
+    read = read_attribute_references(masked)
+    if read is None:
+        return value
+    code, sources = read
+
+    layouts = [format_js_with_indent]
+    if config.format_attribute_js_json_object_pattern.match(code):
+        if (
+            "\n" not in code
+            and count_object_properties(config, code) < config.format_attribute_js_json_min_props
+        ):
+            return value
+        layouts.insert(0, format_json_with_indent)
+
+    for layout in layouts:
+        laid_out = layout(config, code, base_indent)
+        if laid_out is None or any(
+            _is_refitted(marker, code, laid_out) for marker, _ in template_tags
+        ):
+            continue
+        written = write_attribute_references(laid_out, code, sources)
+        if written is not None:
+            return restore_template_tags(written, template_tags)
+    return value
 
 
 def format_template_tags(config: Config, attributes: str, spacing: int) -> str:
@@ -555,27 +663,19 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             config.format_attribute_js_json
             and attrib_name
             and attrib_value
-            and VERBATIM_ATTRIBUTE_NEWLINE not in attrib_value
+            and KEPT_TRANS not in attrib_value
             and config.format_attribute_js_json_pattern.match(attrib_name)
         ):
-            value_indent = spacing + (value_offset + len(attrib_name)) * " "
-
-            if not config.format_attribute_js_json_object_pattern.match(attrib_value):
-                attrib_value = format_js_with_indent(config, attrib_value, value_indent)
-            elif (
-                count_object_properties(config, attrib_value)
-                >= config.format_attribute_js_json_min_props
-            ):
-                as_json = format_json_with_indent(config, attrib_value, value_indent)
-                attrib_value = (
-                    as_json
-                    if as_json is not None
-                    else format_js_with_indent(config, attrib_value, value_indent)
-                )
+            attrib_value = _laid_out_code_value(
+                config,
+                restore_verbatim_attribute_newlines(attrib_value),
+                spacing + (value_offset + len(attrib_name)) * " ",
+            )
 
         if config.format_attribute_template_tags:
             if (
                 attrib_value
+                and KEPT_TRANS not in attrib_value
                 and attrib_name
                 and lowered_name in _COLLAPSIBLE_VALUE_ATTRIBUTE_NAMES
                 and attrib_name not in config.ignored_attributes
@@ -627,9 +727,25 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
         attribute_group.startswith(_TEMPLATE_TAG_MARKERS)
         and not html[token.name_end : token.name_end + 1].isspace()
     )
-    attribute_string = f"\n{spacing}".join(lines)
-
+    opening = f"<{token.name}" if glued_to_name else tag
     close = " />" if token.self_closing else ">"
+
+    if VERBATIM_ATTRIBUTE_NEWLINE in attribute_group and not any("\n" in line for line in lines):
+        # Laying out its code took the last line break of the tag, which is
+        # then spread only if it is too long, as the next run would do.
+        attributes_text = " ".join(lines)
+        joined = f"{opening}{attributes_text}{close}"
+        joined_token = replace(
+            token,
+            attributes_end=token.start + len(opening) + len(attributes_text),
+            end=token.start + len(joined),
+        )
+        laid_out = format_attributes(
+            config, f"{html[: token.start]}{joined}{html[token.end :]}", joined_token, before_tag
+        )
+        return f"{leading_space}{joined}" if laid_out == joined else laid_out
+
+    attribute_string = f"\n{spacing}".join(lines)
 
     if config.single_attribute_per_line:
         first_break = "" if glued_to_name else f"\n{spacing}"
@@ -638,7 +754,6 @@ def format_attributes(config: Config, html: str, token: TagToken, before_tag: st
             f"\n{line_indent}{close.strip()}"
         )
     else:
-        opening = f"<{token.name}" if glued_to_name else tag
         attribute_string = f"{leading_space}{opening}{attribute_string}{close}"
 
-    return "\n".join(x.rstrip(COLLAPSIBLE_WHITESPACE) for x in attribute_string.split("\n"))
+    return attribute_string

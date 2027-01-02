@@ -84,7 +84,7 @@ djlint . --lint --include=H006,H017 --ignore=H013,H015
 | [T043](#t043) | 模板中同一个块名称被使用了不止一次。                                      | ✔️   |
 | [H044](#h044) | thead 中不应混用 `th` 和 `td` 单元格。                                    | ✔️   |
 | [T044](#t044) | 输出标签中包含语句关键字；请使用块标签。                                  | ✔️   |
-| [H045](#h045) | iframe 标签应带有 `title` 属性。                                          | ✔️   |
+| [H045](#h045) | iframe 标签应带有非空的 `title` 属性。                                    | ✔️   |
 | [T045](#t045) | html 注释中的模板标签仍会执行；请使用模板注释来禁用它。                   | ✔️   |
 | [H046](#h046) | tabindex 不应为正数。                                                     | ✔️   |
 | [H047](#h047) | 不应在可获得焦点的元素上设置 aria-hidden。                                | ✔️   |
@@ -630,7 +630,7 @@ javascript: URL 会破坏鼠标中键点击和“在新标签页中打开”，�
 
 `Do not use entity references.`
 
-HTML5 文档使用 UTF-8 编码，因此字面字符在任何地方都能正常使用，而且审查者实际读到的也是它；实体引用中的拼写错误（例如 `&mdsah;`）浏览器不会发现，而是原样渲染成错误的文本。djLint 允许承载语法的实体（`&lt;`、`&gt;`、`&amp;`、`&quot;`、`&apos;`，以及花括号 `&lbrace;` 和 `&rbrace;`，还有 `&percnt;`、`&num;` 和 `&dollar;`，这些字符直接写出来会凑成模板定界符），也允许表示不可见字符、因而无法以字面形式审查的实体：空格（`&nbsp;`、`&thinsp;`、`&hairsp;`）、连接符和方向标记（`&zwnj;`、`&zwj;`、`&lrm;`、`&rlm;`）以及 `&shy;`，无论是命名形式、十进制形式还是十六进制形式。
+HTML5 文档使用 UTF-8 编码，因此字面字符在任何地方都能正常使用，而且审查者实际读到的也是它；实体引用中的拼写错误（例如 `&mdsah;`）浏览器不会发现，而是原样渲染成错误的文本。djLint 允许承载语法的实体（`&lt;`、`&gt;`、`&amp;`、`&quot;`、`&apos;`，以及花括号 `&lbrace;` 和 `&rbrace;`，还有 `&percnt;`、`&num;`、`&dollar;` 和 `&commat;`，这些字符直接写出来会凑成模板定界符），也允许表示不可见字符、因而无法以字面形式审查的实体：空格（`&nbsp;`、`&thinsp;`、`&hairsp;`）、连接符和方向标记（`&zwnj;`、`&zwj;`、`&lrm;`、`&rlm;`）以及 `&shy;`，无论是命名形式、十进制形式还是十六进制形式。
 
 `--reformat` 会自动把实体改写为对应的字符。写在模板标签内的实体属于标签而不属于页面，因此此规则和格式化工具都不会处理它。`--no-entity-formatting` 会关闭这种改写，但不会关闭此规则，因此实体仍会被报告。要保留实体，请把 `H023` 添加到 `ignore` 中。
 
@@ -752,6 +752,8 @@ text/javascript 和 text/css 分别是 `<script>` 和 `<style>` 在 HTML5 中的
 `Consider using lowercase form method values.`
 
 HTML 规范将表单 method 关键字定义为小写（get、post）；浏览器只是通过不区分大小写的回退匹配来接受大写形式。保持规范的小写形式可以让模板保持一致、便于 grep，并避免严格的验证器和基于 XHTML 的工具链报错。
+
+`--reformat` 会自动改写 method。设置 `form_method_case = "uppercase"` 时，此规则会改为要求大写；设为 `"preserve"` 时不会报告。
 
 错误示例：
 
@@ -1158,11 +1160,11 @@ Django、Jinja 和 Nunjucks 都会拒绝解析两个块同名的模板，因此�
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 屏幕阅读器通过可访问名称来播报 iframe。如果没有名称，它会读出框架的 url，或者什么都不读，用户在进入之前无从得知嵌入的是什么页面。WCAG 将此归入 4.1.2 名称、角色、值，axe 和 html-validate 也都默认提供此项检查。
 
-名称可以来自 `title`、`aria-label` 或 `aria-labelledby`，三者中任何一个都能满足此规则。由模板标签写入的名称也算，因此按页面设置标题的框架不会被报告。
+名称可以来自 `title`、`aria-label` 或 `aria-labelledby`，三者中任何一个都能满足此规则。由模板标签写入的名称也算，因此按页面设置标题的框架不会被报告。空值不提供任何名称，因此 `title=""` 会像缺少该属性一样被报告。
 
 错误示例：
 
@@ -1224,7 +1226,7 @@ html 注释只能对浏览器隐藏标记，却瞒不过模板引擎。在 Djang
 
 `aria-hidden="true"` 会把元素移出无障碍树，但它仍留在 Tab 键顺序中，因此键盘用户仍会定位到它，却听不到任何播报。隐藏装饰性图标是这个属性的正常用法，不会被报告；只有本身能获得焦点的元素才会被报告。
 
-以下元素被视为可获得焦点：`button`、`select`、`textarea`、`iframe` 或 `summary`，带有 `href` 的 `a` 或 `area`，非隐藏的 `input`，带有 `controls` 的 `audio` 或 `video`，以及任何带有 `contenteditable` 或 `tabindex` 为 `0` 及以上的元素。`disabled` 的控件或带有 `tabindex="-1"` 的控件本来就不在 Tab 键顺序中，不会被报告。
+以下元素被视为可获得焦点：`button`、`select`、`textarea`、`iframe` 或 `summary`，带有 `href` 的 `a` 或 `area`，非隐藏的 `input`，带有 `controls` 的 `audio` 或 `video`，以及任何带有 `contenteditable`（空值、`true` 或 `plaintext-only`）或 `tabindex` 为 `0` 及以上的元素。`disabled` 的控件或带有 `tabindex="-1"` 的控件本来就不在 Tab 键顺序中，不会被报告。带有 `hidden`（`hidden="until-found"` 除外）或 `inert` 的元素同样无法获得焦点，而类型由模板标签写出的 `input` 可能是隐藏的，因此两者都不会被报告。由模板标签决定能否获得焦点的元素也是如此，例如 `{{ attrs }}`、`{% if a %}disabled{% endif %}` 或由标签写出的 `tabindex`。
 
 错误示例：
 

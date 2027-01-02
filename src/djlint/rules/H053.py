@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, final
 import regex as re
 
 from djlint.helpers import (
+    canonical_template_tag,
     inside_ignored_linter_block,
     inside_ignored_rule,
     mutually_exclusive,
@@ -66,11 +67,10 @@ _TAG_START_PATTERN: Final = compile_pattern(
     re.M,
 )
 _CLOSING_DELIMITERS: Final = {"{{": "}}", "{%": "%}", "{#": "#}"}
-_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*([\w.-]+)")
-_END_NAME_PATTERN: Final = compile_pattern(r"\{%[-+]?\s*end([\w.-]*)|\{\{~?/\s*([\w.-]+)")
-# whitespace written between a delimiter and the tag name, which every
-# template language allows and the shared patterns spell as a space
-_LEADING_SPACE_PATTERN: Final = compile_pattern(r"^(\{[{%#][-+~]?)\s+")
+_OPEN_NAME_PATTERN: Final = compile_pattern(r"(?:\{%[-+]?|\{\{~?[#^][*>]?)\s*(#?[\w.-]+)")
+_END_NAME_PATTERN: Final = compile_pattern(
+    r"\{%[-+]?\s*(?:end([\w.-]*)|/([\w.-]+))|\{\{~?/\s*([\w.-]+)"
+)
 _ELSE_BRANCH_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*(?:else\b|\^\s*[-+~]?\}\})")
 _SECTION_OPEN_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*[#^][*>]?\s*([\w.\-/]+)")
 _SECTION_CLOSE_PATTERN: Final = compile_pattern(r"\{\{[-+~]?\s*/(?!\*)\s*([\w.\-/]*)")
@@ -134,29 +134,19 @@ def _template_tags(html: str) -> Iterator[_TemplateTag]:
         position = start + 1
 
 
-def _canonical(tag: str) -> str:
-    """The tag with the whitespace after its opening delimiter as a space.
-
-    The shared indent patterns write that space literally, while every
-    template language takes any whitespace there, so a tag broken over
-    lines, or written with a tab, is read as the usual one is.
-    """
-    match = _LEADING_SPACE_PATTERN.match(tag)
-    if match is None or tag[match.end(1) : match.end()] == " ":
-        return tag
-    return f"{tag[: match.end(1)]} {tag[match.end() :]}"
-
-
 def _configured_role(config: Config, tag: str) -> tuple[str, str] | None:
     """The part a tag plays as the shared indent patterns read it."""
-    canonical = _canonical(tag)
+    canonical = canonical_template_tag(tag)
     if config.tag_unindent_line_ix_pattern.match(canonical):
         return "branch", ""
     if config.template_end_ix_pattern.match(canonical):
         end_name = _END_NAME_PATTERN.match(canonical)
         if end_name is None:
             return "close", ""
-        return "close", end_name.group(1) or end_name.group(2) or ""
+        # `{% #card %}` ends with `{% /card %}`.
+        if hash_name := end_name.group(2):
+            return "close", f"#{hash_name}"
+        return "close", end_name.group(1) or end_name.group(3) or ""
     if config.template_indent_ix_pattern.match(canonical):
         open_name = _OPEN_NAME_PATTERN.match(canonical)
         return "open", open_name.group(1) if open_name else ""

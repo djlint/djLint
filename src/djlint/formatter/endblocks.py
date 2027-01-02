@@ -21,8 +21,8 @@ _BLOCK_PATTERN: Final = compile_pattern(
 )
 
 
-def name_endblocks(html: str, config: Config) -> str:
-    """Name the `{% endblock %}` of a block written across lines.
+def name_endblocks(html: str, config: Config) -> tuple[str, bool]:
+    """Name the `{% endblock %}` of a block written across lines, and tell if one moved markup after it.
 
     This is what `T003` asks for, and only where it asks: a block opened
     and closed on one line says which block it closes by itself. An
@@ -30,10 +30,11 @@ def name_endblocks(html: str, config: Config) -> str:
     closing a block that has no name to copy.
     """
     if not config.name_endblocks:
-        return html
+        return html, False
 
     insertions: list[tuple[int, str]] = []
     open_blocks: list[tuple[str | None, int]] = []
+    moved = False
 
     for match in _BLOCK_PATTERN.finditer(html):
         if overlaps_ignored_block(config, html, match) or inside_ignored_linter_block(
@@ -51,9 +52,10 @@ def name_endblocks(html: str, config: Config) -> str:
         name, opened_at = open_blocks.pop()
         if name and not match.group("name") and "\n" in html[opened_at : match.start()]:
             insertions.append((match.end("keyword"), f" {name}"))
+            moved = moved or bool(html[match.end() : html.find("\n", match.end())].strip())
 
     if not insertions:
-        return html
+        return html, False
 
     parts: list[str] = []
     cursor = 0
@@ -61,4 +63,4 @@ def name_endblocks(html: str, config: Config) -> str:
         parts.extend((html[cursor:position], name))
         cursor = position
     parts.append(html[cursor:])
-    return "".join(parts)
+    return "".join(parts), moved

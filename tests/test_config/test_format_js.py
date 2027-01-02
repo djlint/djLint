@@ -309,6 +309,289 @@ test_data = [
         ({"format_js": True}),
         id="a comment opener in an attribute value opens no comment",
     ),
+    pytest.param(
+        ("<div>{% block js %}<script>let a=1;</script>{% endblock %}</div>"),
+        (
+            "<div>\n"
+            "    {% block js %}\n"
+            "        <script>\n"
+            "            let a = 1;\n"
+            "        </script>\n"
+            "    {% endblock %}\n"
+            "</div>\n"
+        ),
+        ({"format_js": True}),
+        id="a template block around a one-line script gets lines of its own",
+    ),
+    pytest.param(
+        ("{% block js %}{{ block.super }}<script>let a=1;</script>{% endblock %}"),
+        ("{% block js %}{{ block.super }}<script>\n    let a = 1;\n</script>\n{% endblock %}\n"),
+        ({"format_js": True}),
+        id="a one-line script after an expression",
+    ),
+    pytest.param(
+        ("<script>f({{{ a }}},1);g()</script>"),
+        ("<script>\n    f({{{ a }}}, 1);\n    g()\n</script>\n"),
+        ({"format_js": True, "profile": "handlebars"}),
+        id="triple braces",
+    ),
+    pytest.param(
+        ("<script>f(1{{ zeros }},1);g()</script>"),
+        ("<script>f(1{{ zeros }},1);g()</script>\n"),
+        ({"format_js": True}),
+        id="a number a template tag ends",
+    ),
+    pytest.param(
+        ("{# keep this <script> last #}\n<div>x</div>\n<script>f()</script>\n"),
+        ("{# keep this <script> last #}\n<div>x</div>\n<script>\n    f()\n</script>\n"),
+        ({"format_js": True}),
+        id="a script tag in a template comment opens nothing",
+    ),
+    pytest.param(
+        ("{# <script>f( )</script> #}\n<script>g()</script>\n"),
+        ("{# <script>f( )</script> #}\n<script>\n    g()\n</script>\n"),
+        ({"format_js": True, "profile": "django"}),
+        id="a script in a template comment left as written",
+    ),
+    pytest.param(
+        (
+            '{% comment "note" %}\nthe <script> tag\n{% endcomment %}\n'
+            "<p>x</p>\n<script>f()</script>\n"
+        ),
+        (
+            '{% comment "note" %}\nthe <script> tag\n{% endcomment %}\n'
+            "<p>x</p>\n<script>\n    f()\n</script>\n"
+        ),
+        ({"format_js": True}),
+        id="a script tag in a comment block opens nothing",
+    ),
+    pytest.param(
+        ("{{!-- a <script> --}}\n{{! a <script> }}\n{{/* a <script> */}}\n<script>f()</script>\n"),
+        (
+            "{{!-- a <script> --}}\n{{! a <script> }}\n{{/* a <script> */}}\n"
+            "<script>\n    f()\n</script>\n"
+        ),
+        ({"format_js": True}),
+        id="a script tag in a handlebars or go comment opens nothing",
+    ),
+    pytest.param(
+        ('<div {# no <script> here #} id="a">x</div>\n<script>f()</script>\n'),
+        ('<div {# no <script> here #} id="a">x</div>\n<script>\n    f()\n</script>\n'),
+        ({"format_js": True}),
+        id="a script tag in a template comment in a tag opens nothing",
+    ),
+    pytest.param(
+        ("<script-x>f( )</script-x>\n<script>f()</script>\n"),
+        ("<script-x>\n    f( )\n</script-x>\n<script>\n    f()\n</script>\n"),
+        ({"format_js": True}),
+        id="a custom element named after a script holds no javascript",
+    ),
+    pytest.param(
+        ('<b title="<script>f( )</script>">x</b>\n<script>f()</script>\n'),
+        ('<b title="<script>f( )</script>">x</b>\n<script>\n    f()\n</script>\n'),
+        ({"format_js": True}),
+        id="a script in an attribute value left as written",
+    ),
+    pytest.param(
+        ('<script>f("{#");</script>\n<script>g("#}");</script>\n'),
+        ('<script>\n    f("{#");\n</script>\n<script>\n    g("#}");\n</script>\n'),
+        ({"format_js": True, "profile": "html"}),
+        id="a template comment opener in a script opens no comment",
+    ),
+    pytest.param(
+        ('<a class="b"">x</a>\n<script>f("a>b");g("<style>")</script>\n<style>a{b:c}</style>\n'),
+        (
+            '<a class="b"">x</a>\n<script>\n    f("a>b");\n    g("<style>")\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a stray quote in a tag hides no script",
+    ),
+    pytest.param(
+        (
+            '<a class={% if a %}"b"{% endif %} title="<!--">x</a>\n<script>f( )</script>\n<!-- c -->\n'
+        ),
+        (
+            '<a class={% if a %}"b"{% endif %} title="<!--">x</a>\n'
+            "<script>\n    f()\n</script>\n<!-- c -->\n"
+        ),
+        ({"format_js": True}),
+        id="a comment opener in a tag with a stray quote hides no script",
+    ),
+    pytest.param(
+        (
+            "{% trans '<a href=\"' %}{{ u }}{% trans '\">x</a>' %}\n"
+            '<script>f("a>b");g("<style>")</script>\n<style>a{b:c}</style>\n'
+        ),
+        (
+            "{% trans '<a href=\"' %}{{ u }}{% trans '\">x</a>' %}\n"
+            '<script>\n    f("a>b");\n    g("<style>")\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a tag begun in a string of a template tag hides no script",
+    ),
+    pytest.param(
+        (
+            '<p>Type {{ to start</p>\n<script>g("<style>", {a: {}})</script>\n<style>a{b:c}</style>\n'
+        ),
+        (
+            '<p>Type {{ to start</p>\n<script>\n    g("<style>", {\n        a: {}\n    })\n</script>\n'
+            "<style>\n    a {\n        b: c\n    }\n</style>\n"
+        ),
+        ({"format_js": True, "format_css": True}),
+        id="a brace pair in the text hides no script",
+    ),
+    pytest.param(
+        ('<script {% if x %}type="text/x-template"{% endif %}><div><span>hi</span></div></script>'),
+        (
+            '<script {% if x %}type="text/x-template"{% endif %}><div><span>hi</span></div></script>\n'
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional non-code type leaves the script as written",
+    ),
+    pytest.param(
+        (
+            '<script {% if x %}type="text/javascript"{% else %}type="text/html"{% endif %}>'
+            "<div>hi</div></script>"
+        ),
+        (
+            '<script {% if x %}type="text/javascript"{% else %}type="text/html"{% endif %}>'
+            "<div>hi</div></script>\n"
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional javascript or html type leaves the script as written",
+    ),
+    pytest.param(
+        ("<script {% if x %}type=text/x-template{% endif %}><div>hi</div></script>"),
+        ("<script {% if x %}type=text/x-template{% endif %}><div>hi</div></script>\n"),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional unquoted non-code type leaves the script as written",
+    ),
+    pytest.param(
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>'),
+        ('<script type{% if x %}="text/html"{% endif %}><div>hi</div></script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of the type leaves the script as written",
+    ),
+    pytest.param(
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>var x=1;</script>'),
+        ('<script nonce{% if x %}="{{ nonce }}"{% endif %}>\n    var x = 1;\n</script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a conditional value of another attribute is no type",
+    ),
+    pytest.param(
+        ('<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>var x=1;</script>'),
+        (
+            '<script {% if x %}type="module"{% else %}type="text/babel"{% endif %}>\n'
+            "    var x = 1;\n"
+            "</script>\n"
+        ),
+        ({"format_js": True, "profile": "django"}),
+        id="a script that is code in every branch is formatted",
+    ),
+    pytest.param(
+        ('<script {# type="text/html" #}>var x=1;</script>'),
+        ('<script {# type="text/html" #}>\n    var x = 1;\n</script>\n'),
+        ({"format_js": True, "profile": "django"}),
+        id="a type in a template comment does not hide javascript",
+    ),
+    pytest.param(
+        ("<script><![CDATA[ var a = 1; ]]></script>"),
+        ("<script><![CDATA[ var a = 1; ]]></script>\n"),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a script holding a cdata section is left as written",
+    ),
+    pytest.param(
+        ("<div><script><![CDATA[ var a = 1; ]]></script></div>"),
+        ("<div>\n    <script><![CDATA[ var a = 1; ]]></script>\n</div>\n"),
+        ({"format_js": True}),
+        id="a script holding a cdata section inside an element is left as written",
+    ),
+    pytest.param(
+        ("<script><![CDATA[ var a = 1;</script>"),
+        ("<script><![CDATA[ var a = 1;</script>\n"),
+        ({"format_js": True}),
+        id="an unclosed cdata section in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>\n//<![CDATA[\nvar a=1;\n]]>\n</script>\n"),
+        ("<script>\n//<![CDATA[\nvar a=1;\n]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a cdata section with a bare closing delimiter in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>{% if x %}<![CDATA[ var a = 1; ]]>{% endif %}</script>"),
+        ("<script>{% if x %}<![CDATA[ var a = 1; ]]>{% endif %}</script>\n"),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a cdata section inside a template block in a script is left as written",
+    ),
+    pytest.param(
+        ("<script>\n//<![CDATA[\nvar a=1;\n//]]>\n</script>\n"),
+        ("<script>\n    //<![CDATA[\n    var a = 1;\n    //]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\n/*<![CDATA[*/\nvar a=1;\n/*]]>*/\n</script>\n"),
+        ("<script>\n    /*<![CDATA[*/\n    var a = 1;\n    /*]]>*/\n</script>\n"),
+        ({"format_js": True}),
+        id="a block-commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\n<!--//--><![CDATA[//><!--\nvar a=1;\n//--><!]]>\n</script>\n"),
+        ("<script>\n    <!--//--><![CDATA[//><!--\n    var a = 1;\n    //--><!]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="an html-commented cdata section in a script is formatted",
+    ),
+    pytest.param(
+        ("<script>\nvar a=1;\n<!--<![CDATA[\nvar b=2;\n//]]>\n</script>\n"),
+        ("<script>\nvar a=1;\n<!--<![CDATA[\nvar b=2;\n//]]>\n</script>\n"),
+        ({"format_js": True}),
+        id="a non-leading html-commented cdata section in a script is left as written",
+    ),
+    pytest.param(
+        ('<script>{# <![CDATA[ #}\nvar s="<![CDATA[a]]>";var a=1;</script>'),
+        (
+            "<script>\n"
+            "    {# <![CDATA[ #}\n"
+            '    var s = "<![CDATA[a]]>";\n'
+            "    var a = 1;\n"
+            "</script>\n"
+        ),
+        ({"format_js": True, "profile": "jinja"}),
+        id="a cdata marker in a string or template comment does not hide javascript",
+    ),
+    pytest.param(
+        ("<script>const s = `a ${`<![CDATA[`}`;var a=1;</script>"),
+        ("<script>\n    const s = `a ${`<![CDATA[`}`;\n    var a = 1;\n</script>\n"),
+        ({"format_js": True}),
+        id="a cdata marker in a nested template literal is formatted",
+    ),
+    pytest.param(
+        ('<script>//<![CDATA[\nvar re=/"/;var a=1;]]></script>'),
+        ('<script>//<![CDATA[\nvar re=/"/;var a=1;]]>\n</script>\n'),
+        ({"format_js": True}),
+        id="a quote in a regex does not hide the end of a cdata section",
+    ),
+    pytest.param(
+        ("<script>var a=b[c[0]]>1;while(a-->0){}</script>"),
+        ("<script>\n    var a = b[c[0]] > 1;\n    while (a-- > 0) {}\n</script>\n"),
+        ({"format_js": True}),
+        id="operators that look like closing delimiters are formatted",
+    ),
+    pytest.param(
+        ("<script>\n<!--\nvar a=1;\n//-->\n</script>\n"),
+        ("<script>\n    <!--\n    var a = 1;\n    //-->\n</script>\n"),
+        ({"format_js": True}),
+        id="a script in an html comment is formatted",
+    ),
+    pytest.param(
+        ("<script>\nvar a=1;\n<!-- old\nvar b=2;\n</script>\n"),
+        ("<script>\nvar a=1;\n<!-- old\nvar b=2;\n</script>\n"),
+        ({"format_js": True}),
+        id="a script with an html comment further down is left as written",
+    ),
 ]
 
 

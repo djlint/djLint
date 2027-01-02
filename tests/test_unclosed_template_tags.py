@@ -15,6 +15,7 @@ from djlint.formatter.class_attributes import (
     encode_template_string_newlines,
     multiline_template_tag_spans,
 )
+from djlint.formatter.template_strings import hold_text
 from djlint.helpers import branched_blocks
 from djlint.reformat import formatter
 from djlint.settings import Config
@@ -44,6 +45,7 @@ sources = [
         "<p>" + "{% filter a %}{% filter b %}x{% endfilter %}\n" * 1000 + "</p>",
         id="every other filter",
     ),
+    pytest.param("<p>" + "{% trans %} a " * 4000 + "{% endtrans %}</p>", id="trans tags"),
     # `{%a%}` reads both as a template tag and as a braced run, and trying
     # the other reading of each made an opening tag never ended quadratic.
     pytest.param("<script " + "{%a%}" * 8000 + ">x", id="a script tag of tags never closed"),
@@ -51,6 +53,8 @@ sources = [
     pytest.param("<b " + "{%a%}" * 8000 + ">x", id="an inline tag of tags never closed"),
     pytest.param("<img " + "{%a%}" * 8000 + ">x", id="an img tag of tags"),
     pytest.param("<html " + "{%a%}" * 8000 + ">x", id="an html tag of tags"),
+    pytest.param("{{ f( x ) }} <a " + "{{ " * 8000, id="variables in a tag after a call"),
+    pytest.param("{% set x = [1,2] %} <a " + "{% " * 8000, id="blocks in a tag after a set"),
 ]
 
 
@@ -117,6 +121,49 @@ open_expressions = [
 def test_tags_across_lines_are_found_in_linear_time(source: str) -> None:
     started = time.perf_counter()
     multiline_template_tag_spans(source)
+
+    assert time.perf_counter() - started < 1
+
+
+# A raw block is read for the tags it leaves unbalanced. One left open on its
+# line is looked up to the line that closes it, so a run of them must not send
+# each to the end of the block, nor may each escaped quote be looked up to the
+# next one, and the ignored blocks of the file must not be
+# found again for each raw block.
+raw_blocks = [
+    pytest.param("{% raw %}\n" + "{{\n" * 20000 + "{% endraw %}\n", id="variables never closed"),
+    pytest.param(
+        "{% raw %}\n" + "{% if x\n" * 20000 + "{% endraw %}\n", id="block tags never closed"
+    ),
+    pytest.param("{% raw %}\n" + "{#\n" * 5000 + "{% endraw %}\n", id="comments never closed"),
+    pytest.param(
+        "{% raw %}\n{{ " + '\\"' * 20000 + " }}\n{% endraw %}\n", id="escaped quotes in a raw block"
+    ),
+    pytest.param("{{ " + '\\"' * 20000 + " }}\n", id="escaped quotes"),
+    pytest.param(
+        "{% raw %}\n" + "<!-- {{ -->" * 5000 + "\n{% endraw %}\n",
+        id="tags left open in comments of one line",
+    ),
+    pytest.param(
+        "{% raw %}\n<!-- " + "{#" * 20000 + " -->\n{% endraw %}\n",
+        id="comments never closed in an html comment",
+    ),
+    pytest.param(
+        "{% raw %}\n<!-- " + "{#" * 20000 + " -->\n#}\n{% endraw %}\n",
+        id="comments closed only after an html comment",
+    ),
+    pytest.param(
+        "{% raw %}{% if x %}{% endraw %}<!-- x -->\n" * 5000, id="raw blocks beside comments"
+    ),
+]
+
+
+@pytest.mark.parametrize("source", raw_blocks)
+def test_raw_blocks_are_read_in_linear_time(source: str) -> None:
+    config = Config("test.html", profile="jinja")
+
+    started = time.perf_counter()
+    hold_text(source, config)
 
     assert time.perf_counter() - started < 1
 

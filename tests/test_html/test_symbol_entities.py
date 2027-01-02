@@ -47,6 +47,17 @@ test_data = [
     ),
     pytest.param(
         (
+            "<p>Use &#64;if for a condition and &commat;for for a loop.</p>\n"
+            "<p>&#x40;else &#064;defer &#x0040;let</p>\n"
+        ),
+        (
+            "<p>Use &#64;if for a condition and &commat;for for a loop.</p>\n"
+            "<p>&#x40;else &#064;defer &#x0040;let</p>\n"
+        ),
+        id="the_at_sign_of_an_angular_block_is_kept",
+    ),
+    pytest.param(
+        (
             '<p title="say &#034;hi&#034;">it&#039;s &#060;b&#062; &#x0026;lt; &#0123;&#0123; &#0160; &#08364;</p>\n'
         ),
         (
@@ -74,6 +85,11 @@ test_data = [
         ("<p>&mdsah; names nothing</p>\n"),
         ("<p>&mdsah; names nothing</p>\n"),
         id="a_misspelled_entity_is_left_for_the_rule_to_report",
+    ),
+    pytest.param(
+        ("<p>&LT;b&GT; &Lt; &Gt; &Commat; &NBSP;</p>\n"),
+        ("<p>&LT;b&GT; \u226a \u226b &Commat; &NBSP;</p>\n"),
+        id="the_name_of_an_entity_is_case_sensitive",
     ),
     pytest.param(
         ('<p title="&quotx;">&ltb; &#1; &semi; <a href="?a=1&copyright;">c</a></p>\n'),

@@ -257,17 +257,34 @@ djLint берёт `profile` из первого источника, где он 
 
 В рабочем процессе GitHub Actions djLint выводит каждое замечание как аннотацию, поэтому оно отображается прямо среди изменений пул-реквеста. Настраивать ничего не нужно: djLint сам распознаёт рабочий процесс и переключает формат вывода.
 
+Сохраните это в `.github/workflows/djlint.yml`, указав свою ветку и [профиль](/ru/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+Задание завершится с ошибкой, если djLint найдёт проблему или файл нужно отформатировать. Уберите `--check`, если не форматируете с помощью djLint. Чтобы новая версия не сломала задание, закрепите текущую, например `pipx run djlint==1.55.6`. На раннерах GitHub уже есть pipx, поэтому отдельный action не нужен. Если в задании есть [uv](https://docs.astral.sh/uv/), быстрее запустится `uvx djlint` вместо `pipx run djlint`.
+
+В папке djLint читает только файлы `.html`. Если у ваших шаблонов другое [расширение](/ru/docs/configuration/#extension), укажите его, например `--extension hbs`, и запустите djLint отдельно для каждого расширения.
 
 Чтобы вместо этого получить обычный консольный вывод, используйте `--no-github-output`, а чтобы принудительно выводить аннотации вне Actions — `--github-output`.
 
 Аннотации относятся к одному пул-реквесту. Чтобы хранить замечания на вкладке Security репозитория, с историей по всем запускам, запишите их в формате SARIF и загрузите файл:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ djLint можно использовать как хук [pre-commit](https://pr
 
 ### Стандартный пример для Django
 
+С `args: [--lint]` хук для форматирования ещё и проверяет отформатированные файлы, так что хватает одного хука:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars с расширением .html вместо .hbs
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

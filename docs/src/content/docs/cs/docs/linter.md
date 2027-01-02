@@ -84,7 +84,7 @@ Které profily pravidlo spouštějí, uvádí [Struktura kódů](#struktura-kodu
 | [T043](#t043) | Název bloku je v šabloně použit vícekrát.                                                              | ✔️      |
 | [H044](#h044) | Thead by neměl míchat buňky `th` a `td`.                                                               | ✔️      |
 | [T044](#t044) | Výstupní značka obsahuje klíčové slovo příkazu; použijte blokovou značku.                              | ✔️      |
-| [H045](#h045) | Značka iframe by měla mít atribut `title`.                                                             | ✔️      |
+| [H045](#h045) | Značka iframe by měla mít neprázdný atribut `title`.                                                   | ✔️      |
 | [T045](#t045) | Šablonová značka uvnitř html komentáře se stále provede; k jejímu vypnutí použijte šablonový komentář. | ✔️      |
 | [H046](#h046) | Tabindex by neměl být kladný.                                                                          | ✔️      |
 | [H047](#h047) | Aria-hidden by nemělo být nastavené na fokusovatelném elementu.                                        | ✔️      |
@@ -630,7 +630,7 @@ Správně:
 
 `Do not use entity references.`
 
-Dokumenty HTML5 jsou v UTF-8, takže doslovný znak funguje všude a právě ten recenzenti skutečně čtou; překlep ve znakové entitě (např. `&mdsah;`) prohlížeč nezachytí a vykreslí ho doslova jako rozbitý text. djLint povoluje entity, které nesou syntaxi (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` a složené závorky `&lbrace;` a `&rbrace;` spolu s `&percnt;`, `&num;` a `&dollar;`, které by po vypsání dokončily oddělovač šablony), a ty, které označují neviditelný znak, a proto ho nelze zkontrolovat jako doslovný znak: mezery (`&nbsp;`, `&thinsp;`, `&hairsp;`), spojovače a značky (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) a `&shy;`, a to v pojmenované, desítkové i šestnáctkové podobě.
+Dokumenty HTML5 jsou v UTF-8, takže doslovný znak funguje všude a právě ten recenzenti skutečně čtou; překlep ve znakové entitě (např. `&mdsah;`) prohlížeč nezachytí a vykreslí ho doslova jako rozbitý text. djLint povoluje entity, které nesou syntaxi (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` a složené závorky `&lbrace;` a `&rbrace;` spolu s `&percnt;`, `&num;`, `&dollar;` a `&commat;`, které by po vypsání dokončily oddělovač šablony), a ty, které označují neviditelný znak, a proto ho nelze zkontrolovat jako doslovný znak: mezery (`&nbsp;`, `&thinsp;`, `&hairsp;`), spojovače a značky (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) a `&shy;`, a to v pojmenované, desítkové i šestnáctkové podobě.
 
 `--reformat` entitu přepíše na znak za vás. Entita zapsaná uvnitř šablonové značky je součástí značky, a ne stránky, takže se jí nedotkne pravidlo ani formátovač. `--no-entity-formatting` přepisování vypne, ale pravidlo nechá zapnuté, takže se entita stále hlásí. Chcete-li entity zachovat, přidejte `H023` do `ignore`.
 
@@ -752,6 +752,8 @@ Správně:
 `Consider using lowercase form method values.`
 
 Specifikace HTML definuje klíčová slova pro method formuláře malými písmeny (get, post); varianty velkými písmeny prohlížeče přijímají jen díky náhradnímu porovnávání bez ohledu na velikost písmen. Dodržování kanonického tvaru malými písmeny udržuje šablony jednotné a dohledatelné grepem a předchází stížnostem přísných validátorů a nástrojů založených na XHTML.
+
+`--reformat` metodu přepíše za vás. S `form_method_case = "uppercase"` pravidlo naopak vyžaduje velká písmena a s `"preserve"` se nehlásí.
 
 Špatně:
 
@@ -1158,11 +1160,11 @@ Správně:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Čtečka obrazovky ohlašuje iframe podle jeho přístupného názvu. Bez něj přečte URL rámce, nebo vůbec nic, a neexistuje způsob, jak zjistit, co je vložená stránka zač, dřív než do ní uživatel vstoupí. WCAG to řadí pod 4.1.2 Název, role, hodnota a axe i html-validate mají tuto kontrolu ve výchozím nastavení.
 
-Název může pocházet z `title`, `aria-label` nebo `aria-labelledby` a pravidlo splní kterýkoli z nich. Název zapsaný šablonovou značkou se počítá, takže rámec s titulkem nastaveným pro každou stránku zvlášť se nehlásí.
+Název může pocházet z `title`, `aria-label` nebo `aria-labelledby` a pravidlo splní kterýkoli z nich. Název zapsaný šablonovou značkou se počítá, takže rámec s titulkem nastaveným pro každou stránku zvlášť se nehlásí. Prázdná hodnota nic nepojmenuje, proto se `title=""` hlásí stejně jako chybějící atribut.
 
 Špatně:
 
@@ -1224,7 +1226,7 @@ Správně:
 
 `aria-hidden="true"` vyjme element ze stromu přístupnosti, ale ponechá ho v pořadí tabulátoru, takže uživatel klávesnice na něj stále narazí a neuslyší žádné ohlášení. Skrytí dekorativní ikony je běžné použití tohoto atributu a nehlásí se; hlásí se jen element, který sám získává fokus.
 
-Element se považuje za fokusovatelný, pokud je to `button`, `select`, `textarea`, `iframe` nebo `summary`, `a` nebo `area` s `href`, `input`, který není skrytý, `audio` nebo `video` s `controls`, nebo cokoli s `contenteditable` nebo `tabindex` s hodnotou `0` či vyšší. Ovládací prvek s `disabled` nebo s `tabindex="-1"` už v pořadí tabulátoru není a nehlásí se.
+Element se považuje za fokusovatelný, pokud je to `button`, `select`, `textarea`, `iframe` nebo `summary`, `a` nebo `area` s `href`, `input`, který není skrytý, `audio` nebo `video` s `controls`, nebo cokoli s `contenteditable` (prázdný, `true` nebo `plaintext-only`) nebo `tabindex` s hodnotou `0` či vyšší. Ovládací prvek s `disabled` nebo s `tabindex="-1"` už v pořadí tabulátoru není a nehlásí se. Fokus nemůže získat ani prvek s `hidden` (kromě `hidden="until-found"`) nebo `inert` a `input`, jehož typ zapisuje šablonová značka, může být skrytý, takže se nehlásí ani jeden z nich. Totéž platí pro každý prvek, o jehož fokusu rozhoduje šablonová značka, například `{{ attrs }}`, `{% if a %}disabled{% endif %}` nebo `tabindex`, který značka zapisuje.
 
 Špatně:
 

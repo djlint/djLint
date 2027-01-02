@@ -84,7 +84,7 @@ Les profils qui appliquent une règle sont indiqués dans [Forme des codes](#for
 | [T043](#t043) | Le nom de bloc est utilisé plus d'une fois dans le template.                                                                   | ✔️         |
 | [H044](#h044) | Un thead ne doit pas mélanger cellules `th` et `td`.                                                                           | ✔️         |
 | [T044](#t044) | La balise d'affichage contient un mot-clé d'instruction ; utilisez une balise de bloc.                                         | ✔️         |
-| [H045](#h045) | La balise iframe doit avoir un attribut `title`.                                                                               | ✔️         |
+| [H045](#h045) | La balise iframe doit avoir un attribut `title` non vide.                                                                      | ✔️         |
 | [T045](#t045) | Une balise de template dans un commentaire html s'exécute quand même ; utilisez un commentaire de template pour la désactiver. | ✔️         |
 | [H046](#h046) | Tabindex ne doit pas être positif.                                                                                             | ✔️         |
 | [H047](#h047) | Aria-hidden ne doit pas être défini sur un élément focalisable.                                                                | ✔️         |
@@ -630,7 +630,7 @@ Des sous-ressources en http:// simple sur une page servie en HTTPS constituent d
 
 `Do not use entity references.`
 
-Les documents HTML5 sont en UTF-8 : le caractère littéral fonctionne donc partout et c'est ce que les relecteurs lisent réellement ; une faute de frappe dans une référence d'entité (par ex. `&mdsah;`) n'est pas détectée par le navigateur et s'affiche telle quelle sous forme de texte cassé. djLint autorise les entités porteuses de syntaxe (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, ainsi que les accolades `&lbrace;` et `&rbrace;` avec `&percnt;`, `&num;` et `&dollar;`, qui, écrites en clair, compléteraient un délimiteur de template) et celles qui désignent un caractère invisible, donc impossible à relire sous forme littérale : les espaces (`&nbsp;`, `&thinsp;`, `&hairsp;`), les liants et marques (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) et `&shy;`, sous forme nommée, décimale comme hexadécimale.
+Les documents HTML5 sont en UTF-8 : le caractère littéral fonctionne donc partout et c'est ce que les relecteurs lisent réellement ; une faute de frappe dans une référence d'entité (par ex. `&mdsah;`) n'est pas détectée par le navigateur et s'affiche telle quelle sous forme de texte cassé. djLint autorise les entités porteuses de syntaxe (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, ainsi que les accolades `&lbrace;` et `&rbrace;` avec `&percnt;`, `&num;`, `&dollar;` et `&commat;`, qui, écrites en clair, compléteraient un délimiteur de template) et celles qui désignent un caractère invisible, donc impossible à relire sous forme littérale : les espaces (`&nbsp;`, `&thinsp;`, `&hairsp;`), les liants et marques (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) et `&shy;`, sous forme nommée, décimale comme hexadécimale.
 
 `--reformat` réécrit l'entité sous forme de caractère pour vous. Une entité écrite à l'intérieur d'une balise de template fait partie de la balise plutôt que de la page : ni la règle ni le formateur n'y touchent. `--no-entity-formatting` désactive la réécriture mais laisse la règle active : une entité est donc toujours signalée. Ajoutez `H023` à `ignore` pour conserver les entités.
 
@@ -752,6 +752,8 @@ Ne s'applique pas au profil django : les balises de template de Django ne prenn
 `Consider using lowercase form method values.`
 
 La spécification HTML définit les mots-clés de méthode de formulaire en minuscules (get, post) ; les navigateurs n'acceptent les variantes en majuscules que par une correspondance de repli insensible à la casse. Conserver la forme canonique en minuscules rend les templates cohérents et faciles à rechercher avec grep, et évite les plaintes des validateurs stricts et des chaînes d'outils basées sur XHTML.
+
+`--reformat` réécrit la méthode pour vous. Avec `form_method_case = "uppercase"`, la règle demande au contraire des majuscules, et avec `"preserve"` elle n'est pas signalée.
 
 À éviter :
 
@@ -1158,11 +1160,11 @@ Le corps d'un bloc `{% raw %}` ou `{% verbatim %}` est du texte plutôt que de l
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Un lecteur d'écran annonce une iframe par son nom accessible. Sans nom, il lit l'url du cadre, ou rien du tout, et il n'y a aucun moyen de savoir ce qu'est la page intégrée avant d'y entrer. Les WCAG rangent cela sous le critère 4.1.2 Nom, rôle et valeur, et axe comme html-validate effectuent cette vérification par défaut.
 
-Le nom peut venir de `title`, `aria-label` ou `aria-labelledby`, et n'importe lequel des trois satisfait la règle. Un nom écrit par une balise de template compte : un cadre dont le titre varie selon la page n'est donc pas signalé.
+Le nom peut venir de `title`, `aria-label` ou `aria-labelledby`, et n'importe lequel des trois satisfait la règle. Un nom écrit par une balise de template compte : un cadre dont le titre varie selon la page n'est donc pas signalé. Une valeur vide ne nomme rien, donc `title=""` est signalé comme un attribut absent.
 
 À éviter :
 
@@ -1224,7 +1226,7 @@ Un `tabindex` positif place un élément en tête de l'ordre de tabulation, avan
 
 `aria-hidden="true"` retire un élément de l'arbre d'accessibilité mais le laisse dans l'ordre de tabulation : un utilisateur au clavier y arrive donc quand même et n'entend rien d'annoncé. Masquer une icône décorative est l'usage ordinaire de l'attribut et n'est pas signalé ; seul l'est un élément qui prend le focus par lui-même.
 
-Un élément est considéré comme focalisable lorsqu'il s'agit d'un `button`, `select`, `textarea`, `iframe` ou `summary`, d'un `a` ou `area` avec un `href`, d'un `input` qui n'est pas masqué, d'un `audio` ou `video` avec `controls`, ou de tout élément portant `contenteditable` ou un `tabindex` de `0` ou plus. Un contrôle `disabled`, ou doté de `tabindex="-1"`, est déjà hors de l'ordre de tabulation et n'est pas touché.
+Un élément est considéré comme focalisable lorsqu'il s'agit d'un `button`, `select`, `textarea`, `iframe` ou `summary`, d'un `a` ou `area` avec un `href`, d'un `input` qui n'est pas masqué, d'un `audio` ou `video` avec `controls`, ou de tout élément portant `contenteditable` (vide, `true` ou `plaintext-only`) ou un `tabindex` de `0` ou plus. Un contrôle `disabled`, ou doté de `tabindex="-1"`, est déjà hors de l'ordre de tabulation et n'est pas touché. Un élément avec `hidden` (sauf `hidden="until-found"`) ou `inert` ne peut pas non plus recevoir le focus, et un `input` dont le type est écrit par une balise de template pourrait être masqué ; aucun des deux n'est donc signalé. Il en va de même pour tout élément dont le focus dépend d'une balise de template, comme `{{ attrs }}`, `{% if a %}disabled{% endif %}` ou un `tabindex` écrit par une balise.
 
 À éviter :
 

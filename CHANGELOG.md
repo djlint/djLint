@@ -4,6 +4,141 @@
 
 ## [Unreleased]
 
+## [1.55.11] - 2027-01-01
+
+### Bug fixes
+
+- Attributes on lines of their own line up in the first run when an element in front of the tag is put on one line. Before, in `<span {% if a %}id="x"{% endif %}>`, `x` and `</span><a class="..." href="...">` on three lines, with long attributes on the link, the `href` was lined up before the `<span>` was joined, so it was under the wrong column and `--check` failed right after `--reformat`.
+- Spaces and tabs after the closing `---` of front matter are removed in the first run. Before, with `--- ` as the closing line and `<div></div>` on the next line, the first run added the blank line and kept the space for a second run. With `preserve_blank_lines` or `no_line_after_yaml` the space stayed.
+- Front matter after blank lines stays as written, and the linter skips it. Hugo reads it there too. Before, in a file that starts with a blank line, `---`, `menu:` and `    main: a`, the last line lost its indentation, which changed the data, and `T041` reported an `{% extends %}` after the front matter.
+
+## [1.55.10] - 2027-01-01
+
+### Bug fixes
+
+- Attributes on lines of their own line up in the first run when a function call, a `{% set %}` or an `{% endblock %}` in front of the tag changes its width. Before, in `{{ url( x ) }} <a class="..." href="...">` with long attributes, the `href` was lined up before the spaces in the call were removed, so it was two columns off and `--check` failed right after `--reformat`.
+- `format_js` and `format_css` leave a `<script>` or `<style>` as written when they can't read a CDATA section or an HTML comment in it. Before, `<script><![CDATA[ var a = 1; ]]></script>` became `< ![CDATA[var a = 1;]] >` and changed again on the next run, and `<style><!-- .a { color: red } --></style>` became `< !-- .a {`, so the browser dropped the rule. Delimiters the formatter can keep, as in `//<![CDATA[`, don't stop it.
+
+## [1.55.9] - 2027-01-01
+
+### Bug fixes
+
+- The formatter keeps the content of a CDATA section as written, template tags included. Before, `<div><![CDATA[  <p>  ]]></div>` lost its spaces, was split over several lines and changed again on the next run.
+- The escapes in the strings of `{% set %}` tags and function calls stay as written. Before, `{{ f("\u00e9") }}` became `{{ f("é") }}`, and on `{{ f("\ud83d\ude00") }}` djLint crashed with `UnicodeEncodeError: surrogates not allowed` and left the file empty.
+- `format_js` leaves a script as written when a condition may give it a type that is not JavaScript or JSON, as in `<script {% if x %}type="text/html"{% endif %}>`. Before, the type was missed, or only the one in the first branch was read: `<div>hi</div>` in such a script became `< div > hi < /div>` and changed again on the next run.
+
+## [1.55.8] - 2026-12-31
+
+### Bug fixes
+
+- `H047` stays quiet when a template tag decides whether the element takes focus. Before, `<button aria-hidden="true" {% if hidden %}tabindex="-1"{% endif %}>` was reported, and so was a button with `{{ attrs }}` or with a `tabindex` that a template tag writes. An attribute in a condition that has nothing to do with focus, such as a class, still changes nothing.
+- `custom_blocks` and `ignore_blocks` take a name with a `#`, for blocks written as `{% #card %}...{% /card %}`: with `custom_blocks = ["#card"]`, what is in the block is indented, and `T038` reports a `{% #card %}` that is never closed. Before, djLint crashed on a name with a `#`: `error: missing ) at position 781`.
+- The lines in a block are indented too when its opening tag is followed on its line by a whole block. Before, in `{% if a %}{% if b %}x{% endif %}` with `<p>text</p>` and `{% endif %}` on the next lines, the `<p>` was not indented.
+- `T038` reports an end tag that is one too many, as the second `{% endif %}` in `{% if a %}x{% endif %}{% endif %}`. Before, it stayed quiet if a block of that name had been opened anywhere before.
+- Markup in a string of a template tag written over several lines stays as it is when the tag starts after a block tag on its line. Before, `{% if a %}{{ f(` followed by `x="b<br>c"` and `) }}` had the `<br>` put on a line of its own, which changed the string, and each run added more blank lines to it.
+
+## [1.55.7] - 2026-12-31
+
+### Bug fixes
+
+- The formatter leaves the text of a Jinja or Twig `{% trans %}` block as written, unless the tag says `trimmed` or `trans` is in `custom_blocks`. Translations are looked up by that text. Before, `{% trans %}a<br/>b &copy;{% endtrans %}` became `{% trans %}a<br />b ©{% endtrans %}`, and text on lines of its own was indented again, so the page showed it untranslated.
+- `format_js` and `format_css` leave a script or a style in the text of a `{% blocktrans %}` as written, for the same reason. Before, `{% blocktrans %}<script>f()</script>{% endblocktrans %}` had its script spread over lines.
+- `format_js` and `format_css` no longer read a `<script>` or `<style>` written in a template comment, such as `{# keep this <script> last #}`, as the start of a block. Before, everything from it to the next closing tag was formatted as JavaScript or CSS, which broke the comment and the markup after it. A commented-out `{# <script>f()</script> #}` was spread over lines, where Django no longer reads it as a comment, so the script ran. A custom element such as `<script-x>` is no longer read as the start of a script either.
+- The linter counts a lone `\r` as a line ending on stdin and in `djlint.api.lint_text`, as it does in a file. Before, a text with only such line endings was one long line: every finding was on line 1, and `H014` missed its extra blank lines. Now `<p>a</p>\r<img src="x">` gives `H013` on line 2.
+- A Go comment on the line after its `{{-` is put on the same line: `{{-` followed by `/* note */ -}}` becomes `{{- /* note */ -}}`. Before, the comment was indented, by a level more on each run, and Go does not parse a comment that is more than one whitespace character away from the `{{-`: `unexpected "/" in command`.
+- An attribute value written over several lines, such as a long `title`, keeps the spaces at the ends of its lines. Before, spreading the attributes of the tag removed them, which changed the value.
+- A closing tag in the text of a `{% blocktrans %}` is no longer joined to the text before it when its element was opened outside the block. Before, `<p>{% blocktrans %}a` with `</p>{% endblocktrans %}` on a later line lost the line break between them, so the translation was not found.
+- The last line of a `djlint:off` block keeps its indentation if something stands before the `djlint:on`, as in `  y</pre><!-- djlint:on -->`. Before, the line was indented again.
+
+## [1.55.6] - 2026-12-30
+
+### Bug fixes
+
+- `format_attribute_js_json` no longer breaks code with character references, such as `&quot;` or `&amp;`. The code is now laid out as the browser reads it, and the references are kept. A value where one stands for whitespace, such as `&#10;`, is left as written. Before, `onclick="alert(&quot;Saved changes&quot;)"` became `onclick="alert( & quot; Saved changes & quot;)"`, which is not valid JavaScript.
+- `format_attribute_js_json` keeps template tags whole. Before, `x-data="{a: {{ b }}, c: 1}"` had its `{{ b }}` split over five lines, and `{% if a %}` in an `onclick` became `{ % if a % }`, so the template no longer worked.
+- `format_attribute_js_json` keeps the line breaks in the code, as `format_js` does in a script. Before, it joined the lines first. That made a `//` comment swallow the code after it, turned two statements without a semicolon into a syntax error, and changed the text of a template literal.
+- `format_attribute_js_json` no longer rewrites JSON values: `1e3` stays `1e3` instead of becoming `1000.0`, and of a key written twice both stay.
+- `format_js` no longer writes a placeholder of its own into a script where a template tag ends a number: `f(1{{ zeros }})` became `f(1__ DJLINT_TEMPLATE_TAG_0__)`. Such a script is now left as written.
+- `format_js` and `format_attribute_js_json` keep a `{{{ x }}}` whole. Before, `f({{{x}}})` in a script became `f({{{x}}` and `})` on the next line.
+- `format_js` keeps the comment marks around a template tag, as in `f('/*{{ note }}*/')`, which became `f('{{ note }}')`.
+
+## [1.55.5] - 2026-12-30
+
+### Bug fixes
+
+- `H046` reports a positive `tabindex` written with leading zeros, as in `<input tabindex="01">`: the browser reads it as 1, so it changes the tab order like any other. It also reports one after an unquoted value with a quote in it, as in `<a title=don't tabindex="1">`.
+- `H046` no longer reports `tabindex` in an unquoted value, as in `<a href=/search?tabindex=1>`, or a second `tabindex` on the same tag, as in `<button tabindex="-1" tabindex="1">`, where the browser keeps the first.
+- `H048` leaves alone an aria attribute whose name a template tag writes a part of, as in `<div aria-{{ state }}="true">`. It now finds a misspelled one written inside a condition, as in `<div {% if a %}aria-lable="x"{% endif %}>`.
+- A tag with braces in an unquoted value, as in `<div data-options={}>` or `<p title={name}>`, is read as a tag. Before, `H025` reported its closing tag as an orphan, rules such as `H047` and `H048` skipped it, and the formatter left its attributes as written.
+
+## [1.55.4] - 2026-12-30
+
+### Bug fixes
+
+- `H054` leaves more alone where a template decides: an input whose type a Mako expression writes, as in `<input type="${kind}">`, or is hidden in one branch of a condition, as in `<input {% if a %}type="text"{% else %}type="hidden"{% endif %}>`, and a link with only `data-{{ href }}="x"`. It now finds the `href` of `<a {% if a %}class=b{% endif %}href="/x">`.
+
+## [1.55.3] - 2026-12-30
+
+### Bug fixes
+
+- The formatter reads a tag inside `{% verbatim %}` or `{% raw %}` as text when it is not part of a whole block there: it opens a block that is not closed inside, closes or branches one that is not opened inside, or is only a `{{`, `{%` or `{#`. Before, the `{% if x %}` of `{% raw %}{% if x %}{% endraw %}` opened a block that nothing closed, so the `{% endraw %}` and every line after it were indented one level too far, and `{% raw %}{#{% endraw %}` left the rest of the file unformatted. A block that is opened and closed inside is laid out as before.
+- `H045` also reports an iframe whose `title`, `aria-label` and `aria-labelledby` are empty or only whitespace, as in `<iframe src="/report/" title="">`: such a value gives the frame no name, so a screen reader announces it as if the attribute were missing.
+- Joining a call or a `{% set %}` written across lines with other content around it no longer needs a second run to indent the rest. Before, when `{% if a %}{{ f(` and `1` and `) }}` became `{% if a %}{{ f(1) }}`, the lines after it were indented a level too far or too little until the next run.
+- The formatter keeps a reference to the at sign, `&#64;`, `&#x40;` or `&commat;`, and `H023` allows it. Angular reads `@if`, `@for` and its other block names in text as the start of a block, so there the `@` has to be written as a reference. Before, `<p>Use &#64;if here.</p>` became `<p>Use @if here.</p>`, which Angular rejects as an incomplete block.
+- `H023` reports a reference with the wrong case, such as `&NBSP;` or `&Percnt;`, which a browser shows as it is written. Before, it took them for `&nbsp;` and `&percnt;`. `&Lt;` and `&Gt;`, which name `≪` and `≫`, are no longer taken for `&lt;` and `&gt;`.
+
+### Packaging
+
+- djLint from npm is faster on Linux (x64 and Arm64) and macOS: linting takes 10-13% less time and formatting 15-20% less. The packages come with regex 2026.12.28, which is built with profile-guided optimization there.
+
+## [1.55.2] - 2026-12-29
+
+### Bug fixes
+
+- Tags written in a `<title>` are text, so the formatter keeps them and no rule reports them. Before, `<title>How to use <div></title>` got `H025` and the rest of the page was indented a level deeper, and `<title><img src="x"></title>` got `H013`. Template tags in a title are still formatted and checked, and the title of an svg is still markup.
+- A `<script>`, `<style>`, `<pre>` or `<textarea>` in an attribute value no longer hides the markup after it. Before, everything from `placeholder="Paste your <script>"` to the next `</script>` was neither formatted nor checked.
+- The formatter lays out what is in a custom element such as `<pre-view>` or `<script-x>` when a `<pre>` or a `<script>` comes later on the page. Before, it left the contents as written and each run indented what followed deeper.
+
+## [1.55.1] - 2026-12-29
+
+### Bug fixes
+
+- `H047` no longer reports elements that cannot take focus: a disabled form control or a hidden input with a `tabindex`, as in `<button disabled tabindex="0" aria-hidden="true">`, anything with `inert` or with `hidden`, other than `hidden="until-found"`, and `contenteditable="inherit"`. It also leaves alone an input whose type a template tag writes, which could be hidden.
+- `H047` now reports `tabindex="-0"`, which is zero, and a link, `iframe` or `summary` with `disabled`, as in `<a href="/x" disabled aria-hidden="true">`. The attribute does nothing there, so the element still takes focus.
+
+## [1.55.0] - 2026-12-29
+
+### Feature
+
+- `form_method_case` chooses how the `method` of a form is written: `lowercase`, the default, `uppercase`, or `preserve` to leave it as it is. `H029` asks for the same case, and is not reported with `preserve`. The formatter used to lowercase `method="POST"` with no way to turn that off.
+- `H029` finds a method the way the formatter does. It now also finds one without quotes, as in `<form method=POST>`, and no longer reports `<form-x method="POST">` or `<form @method="POST">`, which are something else.
+
+### Bug fixes
+
+- The formatter keeps the space between a `{` and the end tag of a short template block. Before, `{% if open %}{ {% endif %}` became `{% if open %}{{% endif %}`, where the `{{` opens a variable, so Jinja failed with a syntax error.
+- The formatter no longer adds a blank line to a script or a style on every run. It did so when text and a template tag come before the opening tag and code follows it on the same line, as in `{% block js %}{{ block.super }}<script>f();` with `g();</script>{% endblock %}` on the next line, so `--check` never passed.
+- With `format_js` or `format_css`, a script or a style on one line in a template block, such as `{% block js %}<script>let a=1;</script>{% endblock %}`, is laid out in one run. Before, the block tags got their own lines only in a second run, so `--check` failed right after `--reformat`.
+- The formatter lowercases each `method` of a form written in branches, as in `<form {% if a %}method="GET"{% else %}method="POST"{% endif %}>`. Before, it changed only the first.
+- The formatter leaves a tag written in an attribute value alone. Before, `<p title='<form method="POST">'>` became `<p title='<form method="post">'>`, and a `type="text/javascript"` was dropped there, so the page showed another text.
+- What is in a custom element such as `<style-card>` or `<script-x>` is formatted as markup. Before, it was read as the text of a `<style>` or a `<script>`, so quotes and the case of tags stayed as they were.
+
+## [1.54.22] - 2026-12-28
+
+### Bug fixes
+
+- `blank_line_after_tag` leaves a tag with text after it on the same line as written, as `blank_line_before_tag` does. Before, `Hi {% if a %}x{% endif %}, bye` with `endif` in the option was split before the comma, which put a space there on the page, and a second run changed it again.
+- A short element with text and an empty template block is put on one line in the first run. Before, `<p>{% if a %}` and `{% endif %}</p>text` on two lines needed a second run, so `--check` failed right after `--reformat`.
+
+## [1.54.21] - 2026-12-28
+
+### Bug fixes
+
+- A template tag written without spaces, such as `{%endif%}`, gets its own line in the first run, as `{% endif %}` does. Before, a second run moved it there, so `--check` failed right after `--reformat`.
+- The formatter keeps the space between two runs of a loop. Before, `{% for t in tags %}{{ t }} {% endfor %}` on a line of its own became `{% for t in tags %}{{ t }}{% endfor %}`, so the page showed `redgreen` instead of `red green`. It also keeps the spaces at the edges of a `{% block %}`, or a space that is all the block holds, because its neighbours are in the parent template. Before, `{% block title %} | About{% endblock %}` became `{% block title %}| About{% endblock %}`.
+- A space after a tag that strips the whitespace before it is kept. Before, `{%- if title %} ({{ title }}){% endif %}` below `{{ name }}` lost its space, so the page showed `Ann(CEO)` instead of `Ann (CEO)`.
+- In Liquid, a `{% capture %}` that holds only whitespace stays as written. Before, `{% capture separator %} {% endcapture %}` became empty, and so did a captured line break used to split text.
+- With the `liquid` profile, the code in a `{% highlight %}` block stays as written, and djLint's own rules skip it. Before, the formatter removed the indentation of the code, which broke Python samples, and laid out the tags in it as markup.
+
 ## [1.54.20] - 2026-12-27
 
 ### Bug fixes

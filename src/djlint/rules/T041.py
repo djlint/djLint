@@ -52,7 +52,9 @@ _BLANK_OR_BRANCH_PATTERN: Final = compile_pattern(
 _PROFILES_REJECTING_A_BRANCHED_EXTENDS: Final = frozenset({"django"})
 
 # a byte order mark ahead of the "---" still opens front matter
-_FRONT_MATTER_PATTERN: Final = compile_pattern(r"\A\ufeff?---(?:(?!{%)[\s\S])*?^---[^\S\n]*$", re.M)
+_FRONT_MATTER_PATTERN: Final = compile_pattern(
+    r"\A\ufeff?[ \t\r\n]*---(?:(?!{%)[\s\S])*?^---[^\S\n]*$", re.M
+)
 
 _OPENING_PATTERN: Final = compile_pattern(
     r"""

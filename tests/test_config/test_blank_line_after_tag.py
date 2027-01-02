@@ -216,6 +216,18 @@ test_data = [
         ({"blank_line_after_tag": "load"}),
         id="a tag inside a pre is left where it is",
     ),
+    pytest.param(
+        ("<p>Hi {% if a %}x{% endif %}, bye</p>\n"),
+        ("<p>Hi {% if a %}x{% endif %}, bye</p>\n"),
+        ({"blank_line_after_tag": "endif"}),
+        id="a tag inside a line of text is left where it is",
+    ),
+    pytest.param(
+        ("{% if a %}x{% endif %} bye\n{% if a %}x{% endif %}\nbye\n"),
+        ("{% if a %}x{% endif %} bye\n{% if a %}x{% endif %}\n\nbye\n"),
+        ({"blank_line_after_tag": "endif"}),
+        id="only a tag at the end of its line gets a blank line",
+    ),
 ]
 
 

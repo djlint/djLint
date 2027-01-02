@@ -81,6 +81,10 @@ templates = [
     ),
     pytest.param("<script>-</script>v\n", id="text right after a script element"),
     pytest.param(
+        "{% block js %}{{ block.super }}<script>f();\ng();</script>{% endblock %}\n",
+        id="script closed on its last line in a template block",
+    ),
+    pytest.param(
         '<div><p>a</p><script>var a = "{% x %}"</script><p>b</p></div>\n',
         id="template delimiters inside javascript",
     ),
@@ -279,6 +283,21 @@ profile_templates = [
     ),
     pytest.param("handlebars", "{{'<div>{{'}}\n", id="tags in a string"),
     pytest.param("jinja", "<div>\n{{ '<p>{{ x }}</p>' }}\n</div>\n", id="output tag in a string"),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %}{{ f(\n1\n) }}\ntext\n{% endif %}\n</div>\n",
+        id="a call joined after a block tag",
+    ),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %}{% set x = [\n1\n] %}\ntext\n{% endif %}\n</div>\n",
+        id="a set joined after a block tag",
+    ),
+    pytest.param(
+        "jinja",
+        "<div>\n{% if a %} {{ f(\n1\n) }}<p>\n{{ f(\n1\n) }} </p> {% endif %} b\n</div>\n",
+        id="calls joined in an element and beside it",
+    ),
 ]
 
 

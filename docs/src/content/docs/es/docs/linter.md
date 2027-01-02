@@ -84,7 +84,7 @@ Los perfiles que aplican cada regla se indican en [Patrones de los códigos](#pa
 | [T043](#t043) | El nombre de bloque se usa más de una vez en la plantilla.                                                                    | ✔️          |
 | [H044](#h044) | Thead no debe mezclar celdas `th` y `td`.                                                                                     | ✔️          |
 | [T044](#t044) | La etiqueta de salida contiene una palabra clave de sentencia; usa una etiqueta de bloque.                                    | ✔️          |
-| [H045](#h045) | La etiqueta iframe debe tener un atributo `title`.                                                                            | ✔️          |
+| [H045](#h045) | La etiqueta iframe debe tener un atributo `title` no vacío.                                                                   | ✔️          |
 | [T045](#t045) | Una etiqueta de plantilla dentro de un comentario html se sigue ejecutando; usa un comentario de plantilla para desactivarla. | ✔️          |
 | [H046](#h046) | Tabindex no debe ser positivo.                                                                                                | ✔️          |
 | [H047](#h047) | No debe ponerse aria-hidden en un elemento que puede recibir el foco.                                                         | ✔️          |
@@ -630,7 +630,7 @@ Haz esto:
 
 `Do not use entity references.`
 
-Los documentos HTML5 son UTF-8, así que el carácter literal funciona en todas partes y es lo que de verdad leen los revisores; una errata en una referencia de entidad (p. ej., `&mdsah;`) no la detecta el navegador y se renderiza tal cual como texto roto. djLint permite las entidades que tienen función sintáctica (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, y las llaves `&lbrace;` y `&rbrace;` junto con `&percnt;`, `&num;` y `&dollar;`, que escritas literalmente completarían un delimitador de plantilla) y las que nombran un carácter invisible, que por tanto no se puede revisar como literal: los espacios (`&nbsp;`, `&thinsp;`, `&hairsp;`), los caracteres de unión y las marcas (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) y `&shy;`, tanto en forma con nombre como decimal o hexadecimal.
+Los documentos HTML5 son UTF-8, así que el carácter literal funciona en todas partes y es lo que de verdad leen los revisores; una errata en una referencia de entidad (p. ej., `&mdsah;`) no la detecta el navegador y se renderiza tal cual como texto roto. djLint permite las entidades que tienen función sintáctica (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, y las llaves `&lbrace;` y `&rbrace;` junto con `&percnt;`, `&num;`, `&dollar;` y `&commat;`, que escritas literalmente completarían un delimitador de plantilla) y las que nombran un carácter invisible, que por tanto no se puede revisar como literal: los espacios (`&nbsp;`, `&thinsp;`, `&hairsp;`), los caracteres de unión y las marcas (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) y `&shy;`, tanto en forma con nombre como decimal o hexadecimal.
 
 `--reformat` reescribe la entidad como el carácter por ti. Una entidad escrita dentro de una etiqueta de plantilla forma parte de la etiqueta y no de la página, así que ni la regla ni el formateador la tocan. `--no-entity-formatting` desactiva la reescritura pero deja la regla activa, así que la entidad se sigue notificando. Añade `H023` a `ignore` para conservar las entidades.
 
@@ -752,6 +752,8 @@ Haz esto:
 `Consider using lowercase form method values.`
 
 La especificación de HTML define las palabras clave del method de los formularios en minúsculas (get, post); los navegadores solo aceptan las variantes en mayúsculas porque comparan sin distinguir mayúsculas y minúsculas como alternativa. Mantener la forma canónica en minúsculas hace que las plantillas sean coherentes y fáciles de buscar con grep, y evita las quejas de los validadores estrictos y de las cadenas de herramientas basadas en XHTML.
+
+`--reformat` reescribe el method por ti. Con `form_method_case = "uppercase"`, la regla pide mayúsculas en su lugar, y con `"preserve"` no se notifica.
 
 No hagas esto:
 
@@ -1158,11 +1160,11 @@ Haz esto:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 Un lector de pantalla anuncia un iframe por su nombre accesible. Sin él, lee en voz alta la url del marco, o nada en absoluto, y no hay forma de saber qué es la página incrustada antes de entrar en ella. Las WCAG lo recogen en el criterio 4.1.2 Nombre, función, valor, y tanto axe como html-validate incluyen esta comprobación por defecto.
 
-El nombre puede venir de `title`, `aria-label` o `aria-labelledby`, y cualquiera de los tres cumple la regla. Un nombre escrito por una etiqueta de plantilla cuenta, así que un marco con un título distinto en cada página no se notifica.
+El nombre puede venir de `title`, `aria-label` o `aria-labelledby`, y cualquiera de los tres cumple la regla. Un nombre escrito por una etiqueta de plantilla cuenta, así que un marco con un título distinto en cada página no se notifica. Un valor vacío no da ningún nombre, así que `title=""` se notifica igual que un atributo ausente.
 
 No hagas esto:
 
@@ -1224,7 +1226,7 @@ Haz esto:
 
 `aria-hidden="true"` saca un elemento del árbol de accesibilidad pero lo deja en el orden de tabulación, así que quien usa el teclado sigue llegando a él y no oye que se anuncie nada. Ocultar un icono decorativo es el uso normal del atributo y no se notifica; solo se notifica un elemento que recibe el foco por sí mismo.
 
-Un elemento se considera enfocable cuando es un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con `href`, un `input` que no es de tipo hidden, un `audio` o `video` con `controls`, o cualquier elemento con `contenteditable` o con un `tabindex` de `0` o más. Un control `disabled`, o uno con `tabindex="-1"`, ya está fuera del orden de tabulación y se respeta.
+Un elemento se considera enfocable cuando es un `button`, `select`, `textarea`, `iframe` o `summary`, un `a` o `area` con `href`, un `input` que no es de tipo hidden, un `audio` o `video` con `controls`, o cualquier elemento con `contenteditable` (vacío, `true` o `plaintext-only`) o con un `tabindex` de `0` o más. Un control `disabled`, o uno con `tabindex="-1"`, ya está fuera del orden de tabulación y se respeta. Un elemento con `hidden` (salvo `hidden="until-found"`) o `inert` tampoco puede recibir el foco, y un `input` cuyo tipo escribe una etiqueta de plantilla podría estar oculto, así que no se notifica ninguno de los dos. Lo mismo vale para cualquier elemento cuyo foco decide una etiqueta de plantilla, como `{{ attrs }}`, `{% if a %}disabled{% endif %}` o un `tabindex` escrito por una de ellas.
 
 No hagas esto:
 

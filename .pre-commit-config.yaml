@@ -31,12 +31,12 @@ repos:
           - stylelint-config-recess-order@7.10.2
           - stylelint-config-standard@41.1.0
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 05527fe28dede5f88a3d4c9e414993f33bdb1e60 # frozen: v1.12.5
+    rev: cbfcc3d0a310317bbd60cc1873603fad21e10a3e # frozen: v1.12.10
     hooks:
       - id: tombi-format
         exclude: ^uv.lock$
   - repo: https://github.com/oxc-project/mirrors-oxfmt
-    rev: 15e54626fb9bcc5e111945fb01bee435ceb858fc # frozen: v0.84.0
+    rev: 196d7f63a29e2249986aaeb14e469442a0e73c85 # frozen: v0.85.0
     hooks:
       - id: oxfmt
         language: node
@@ -45,7 +45,7 @@ repos:
         args:
           - --no-error-on-unmatched-pattern
         additional_dependencies:
-          - oxfmt@0.84.0
+          - oxfmt@0.85.0
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
     hooks:
@@ -64,11 +64,11 @@ repos:
           - click==8.5.1
           - cssbeautifier==2.0.3
           - jsbeautifier==2.0.3
-          - json5==0.17.3
+          - json5==0.18.0
           - pathspec==1.1.1
           - pytest==9.2.0
-          - types-pyyaml==6.0.12.20261223
-          - types-regex==2026.12.23.20261224
+          - types-pyyaml==6.0.12.20261229
+          - types-regex==2026.12.31.20261229
           - zopfli==0.4.3
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1

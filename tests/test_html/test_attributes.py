@@ -1348,3 +1348,12 @@ def test_character_references_escape_as_the_characters_they_name(declarations: s
         "            font-family: 'x;y';\n"
         '            color: red"></div>\n'
     )
+
+
+def test_a_value_over_lines_keeps_the_spaces_at_their_ends(basic_config: Config) -> None:
+    source = '<div title="a \n  b\n  \n c\t"   class="d">t</div>\n'
+
+    output = formatter(basic_config, source)
+
+    assert output == '<div title="a \n  b\n  \n c\t"\n     class="d">t</div>\n'
+    assert formatter(basic_config, output) == output

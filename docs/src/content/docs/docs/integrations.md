@@ -257,17 +257,34 @@ With none of them, it runs with no profile, as on the command line. A `profile` 
 
 In a GitHub Actions workflow djLint reports each finding as an annotation, so it shows up inline on the diff of a pull request. No configuration is needed: djLint detects the workflow and switches output automatically.
 
+Save this as `.github/workflows/djlint.yml`, with your own branch and [profile](/docs/configuration/#profile):
+
 ```yaml
-- run: pip install djlint
-- run: djlint . --lint --profile django
+name: djLint
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  djlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run djlint . --check --lint --profile django
 ```
+
+The job fails when djLint finds a problem or a file needs formatting. Leave out `--check` if you don't format with djLint. To keep a new release from failing it, pin the version, as in `pipx run djlint==1.55.6`. GitHub's runners already have pipx, so there's no separate action to add. In a job that has [uv](https://docs.astral.sh/uv/), `uvx djlint` in place of `pipx run djlint` starts faster.
+
+In a folder djLint reads only `.html` files. For templates with another [extension](/docs/configuration/#extension), add it, as in `--extension hbs`, and run djLint once for each one you use.
 
 Use `--no-github-output` to get the plain console output instead, or `--github-output` to force annotations outside of Actions.
 
 Annotations belong to one pull request. To keep findings in the repository's Security tab, with history across runs, write them as SARIF and upload the file:
 
 ```yaml
-- run: djlint . --lint --sarif > djlint.sarif
+- run: pipx run djlint . --lint --sarif > djlint.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
   with:
@@ -301,13 +318,15 @@ For templates with other extensions, override `files` in your config, and `types
 
 ### Default Django example
 
+The formatting hook with `args: [--lint]` also lints the files it has formatted, so one hook does both:
+
 ```yaml
 repos:
   - repo: https://github.com/djlint/djLint
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-django
-      - id: djlint-django
+        args: [--lint]
 ```
 
 ### Handlebars with .html extension instead of .hbs
@@ -318,9 +337,7 @@ repos:
     rev: v{{ djlint_version }}
     hooks:
       - id: djlint-reformat-handlebars
-        files: "\\.html"
-        types_or: ["html"]
-      - id: djlint-handlebars
+        args: [--lint]
         files: "\\.html"
         types_or: ["html"]
 ```

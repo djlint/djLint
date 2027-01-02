@@ -84,7 +84,7 @@ Which profiles run a rule is in [Code patterns](#code-patterns). A rule named in
 | [T043](#t043) | Block name is used more than once in the template.                                           | ✔️      |
 | [H044](#h044) | Thead should not mix `th` and `td` cells.                                                    | ✔️      |
 | [T044](#t044) | Output tag holds a statement keyword; use a block tag.                                       | ✔️      |
-| [H045](#h045) | Iframe tag should have a `title` attribute.                                                  | ✔️      |
+| [H045](#h045) | Iframe tag should have a non-empty `title` attribute.                                        | ✔️      |
 | [T045](#t045) | Template tag inside an html comment still runs; use a template comment to disable it.        | ✔️      |
 | [H046](#h046) | Tabindex should not be positive.                                                             | ✔️      |
 | [H047](#h047) | Aria-hidden should not be set on a focusable element.                                        | ✔️      |
@@ -630,7 +630,7 @@ Do:
 
 `Do not use entity references.`
 
-HTML5 documents are UTF-8, so the literal character works everywhere and is what reviewers actually read; a typo in an entity reference (e.g. `&mdsah;`) is not caught by the browser and renders verbatim as broken text. djLint allows the entities that carry syntax (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, and the braces `&lbrace;` and `&rbrace;` together with `&percnt;`, `&num;` and `&dollar;`, which written out would complete a template delimiter) and those naming a character that is invisible, and so cannot be reviewed as a literal: the spaces (`&nbsp;`, `&thinsp;`, `&hairsp;`), the joiners and marks (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) and `&shy;`, in named, decimal and hex form alike.
+HTML5 documents are UTF-8, so the literal character works everywhere and is what reviewers actually read; a typo in an entity reference (e.g. `&mdsah;`) is not caught by the browser and renders verbatim as broken text. djLint allows the entities that carry syntax (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, and the braces `&lbrace;` and `&rbrace;` together with `&percnt;`, `&num;`, `&dollar;` and `&commat;`, which written out would complete a template delimiter) and those naming a character that is invisible, and so cannot be reviewed as a literal: the spaces (`&nbsp;`, `&thinsp;`, `&hairsp;`), the joiners and marks (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) and `&shy;`, in named, decimal and hex form alike.
 
 `--reformat` rewrites the entity as the character for you. An entity written inside a template tag is part of the tag rather than of the page, so neither the rule nor the formatter touches it. `--no-entity-formatting` turns the rewrite off but leaves the rule on, so an entity is still reported. Add `H023` to `ignore` to keep entities.
 
@@ -752,6 +752,8 @@ Do:
 `Consider using lowercase form method values.`
 
 The HTML spec defines the form method keywords as lowercase (get, post); browsers only accept uppercase variants through case-insensitive fallback matching. Keeping the canonical lowercase form makes templates consistent and greppable and avoids complaints from strict validators and XHTML-based toolchains.
+
+`--reformat` rewrites the method for you. With `form_method_case = "uppercase"` the rule asks for uppercase instead, and with `"preserve"` it is not reported.
 
 Don't:
 
@@ -1158,11 +1160,11 @@ Do:
 
 #### H045
 
-`Iframe tag should have a title attribute.`
+`Iframe tag should have a non-empty title attribute.`
 
 A screen reader announces an iframe by its accessible name. Without one it reads out the frame's url, or nothing at all, and there is no way to tell what the embedded page is before entering it. WCAG puts this under 4.1.2 Name, Role, Value, and axe and html-validate both ship the check by default.
 
-The name can come from `title`, `aria-label` or `aria-labelledby`, and any one of the three satisfies the rule. A name written by a template tag counts, so a frame titled per page is not reported.
+The name can come from `title`, `aria-label` or `aria-labelledby`, and any one of the three satisfies the rule. A name written by a template tag counts, so a frame titled per page is not reported. An empty value names nothing, so `title=""` is reported the same as a missing attribute.
 
 Don't:
 
@@ -1224,7 +1226,7 @@ Do:
 
 `aria-hidden="true"` takes an element out of the accessibility tree but leaves it in the tab order, so a keyboard user still lands on it and hears nothing announced. Hiding a decorative icon is the ordinary use of the attribute and is not reported; only an element that takes focus by itself is.
 
-An element counts as focusable when it is a `button`, `select`, `textarea`, `iframe` or `summary`, an `a` or `area` with an `href`, an `input` that is not hidden, an `audio` or `video` with `controls`, or anything carrying `contenteditable` or a `tabindex` of `0` or more. A `disabled` control, or one with `tabindex="-1"`, is already out of the tab order and is left alone.
+An element counts as focusable when it is a `button`, `select`, `textarea`, `iframe` or `summary`, an `a` or `area` with an `href`, an `input` that is not hidden, an `audio` or `video` with `controls`, or anything carrying `contenteditable` (empty, `true` or `plaintext-only`) or a `tabindex` of `0` or more. A `disabled` control, or one with `tabindex="-1"`, is already out of the tab order and is left alone. An element with `hidden` (other than `hidden="until-found"`) or `inert` cannot take focus either, and an `input` whose type a template tag writes could be hidden, so neither is reported. The same goes for any element whose focus a template tag decides, as `{{ attrs }}`, `{% if a %}disabled{% endif %}` or a `tabindex` written by one may.
 
 Don't:
 
