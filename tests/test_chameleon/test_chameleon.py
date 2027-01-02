@@ -106,9 +106,21 @@ test_data = [
     ),
     pytest.param(
         ("<p>${x # a} {{foo}}\n{{foo}} } {{ foo }}</p>\n"),
-        ("<p>\n    ${x # a} {{foo}}\n    {{foo}} } {{ foo }}\n</p>\n"),
+        ("<p>\n    ${x # a} {{foo}}\n{{foo}} } {{ foo }}\n</p>\n"),
         ({}),
         id="a comment in an expression runs to the last brace",
+    ),
+    pytest.param(
+        ("<div>\n<pre>${'a\nb'}</pre>\n</div>\n"),
+        ("<div>\n    <pre>${'a\nb'}</pre>\n</div>\n"),
+        ({}),
+        id="the lines of an expression stay where they are",
+    ),
+    pytest.param(
+        ('<p>${&quot;"&quot;a" }{{foo}}&quot;&quot;&quot;}</p>\n'),
+        ('<p>${&quot;"&quot;a" }{{foo}}&quot;&quot;&quot;}</p>\n'),
+        ({}),
+        id="character references that quote a string of three quotes",
     ),
     pytest.param(
         ('<p title="${&quot;}{{foo}}&quot;}">${&#39;}{{foo}}&#x27;}</p>\n'),

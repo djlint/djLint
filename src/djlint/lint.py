@@ -216,9 +216,7 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     closed_elements: list[tuple[int, int]] = []
     if config.profile == "chameleon":
         # An expression writes text, so a tag in it is none.
-        html_for_markup = hold_tag_starts(
-            html_for_markup, ((start, end) for start, end, _ in chameleon_expressions(html))
-        )
+        html_for_markup = hold_tag_starts(html_for_markup, chameleon_expressions(html))
         closed_elements = closed_element_spans(html_for_markup)
         html_with_names = restore_closed_elements(html_for_markup)
     file_errors: list[LintError] = []

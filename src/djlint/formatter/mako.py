@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections import defaultdict, deque
+from html import unescape
 from typing import TYPE_CHECKING, final
 
 import regex as re
@@ -110,9 +111,10 @@ _EXPRESSION_STAND_IN_PATTERN: Final = compile_pattern(
 _UNDERSCORES_PATTERN: Final = compile_pattern(r"_+")
 _NOT_NEWLINE_PATTERN: Final = compile_pattern(r"[^\n]")
 _NOT_QUOTE_PATTERN: Final = compile_pattern(r"""[^"']""")
-# Chameleon decodes an expression before it reads it.
-_QUOTE_REFERENCE_PATTERN: Final = compile_pattern(
-    r"&(?:(quot|\#0*+34|\#x0*+22)|apos|\#0*+39|\#x0*+27);", re.I | re.X
+# Chameleon decodes an expression before it reads it. Quotes next to each other are
+# decoded together, as three of them are one.
+_QUOTE_REFERENCES_PATTERN: Final = compile_pattern(
+    r"""(?<!["'])["']*+(?:&(?:quot|apos|\#0*+(?:34|39)|\#x0*+2[27]);["']*+)++""", re.I | re.X
 )
 
 
@@ -399,13 +401,12 @@ def mask_mako(html: str, *, expressions: bool) -> tuple[str, list[MaskedMako]]:
     return mask_mako(html, expressions=False) if swapped is None else swapped
 
 
-def _stretches(html: str) -> tuple[list[int], set[int]]:
-    """Where each text, comment and attribute value starts and ends, and each python block ends.
+def _stretch_edges(html: str) -> list[int]:
+    """Where each text, comment and attribute value starts and ends.
 
     Chameleon looks for the end of an expression only in the one it starts in.
     """
     edges: list[int] = []
-    python_ends: set[int] = set()
     for markup in _MARKUP_PATTERN.finditer(html):
         start, end = markup.span()
         edges.append(start)
@@ -413,9 +414,7 @@ def _stretches(html: str) -> tuple[list[int], set[int]]:
             for value in _ATTRIBUTE_VALUE_PATTERN.finditer(html, start, end):
                 edges.extend(value.span())
         edges.append(end)
-        if html.startswith("<?python", start):
-            python_ends.add(end)
-    return edges, python_ends
+    return edges
 
 
 def _chameleon_expression_end(html: str, start: int, stop: int) -> int:
@@ -446,32 +445,24 @@ def _chameleon_expression_end(html: str, start: int, stop: int) -> int:
     return -1
 
 
-def _is_escaped(html: str, start: int) -> bool:
-    """Whether a "${" is text, as the "$" before it makes it in Chameleon."""
-    dollars = start
-    while dollars and html[dollars - 1] == "$":
-        dollars -= 1
-    return (start - dollars) % 2 == 1
+def _decoded_quotes(match: re.Match[str]) -> str:
+    """The quotes that quotes and character references stand for, in as many characters."""
+    quotes = match.group()
+    return unescape(quotes.lower()).ljust(len(quotes))
 
 
-def _decoded_quote(match: re.Match[str]) -> str:
-    """The quote of a character reference, in as many characters."""
-    return ("'" if match.group(1) is None else '"').ljust(len(match.group()))
+def chameleon_expressions(html: str) -> list[tuple[int, int]]:
+    """Where the `${}` expressions of a Chameleon template are.
 
-
-def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
-    """The `${}` expressions of a Chameleon template, and if their lines must not move.
-
-    They must not in a python block, in an expression that is text, and in text that reads
-    like an expression, as `$${}` does. One that holds nothing or never ends is text as well,
-    and left out.
+    Text that reads like one is there too, as `$${}` or one in a python block. One that
+    holds nothing or never ends is text as well, and left out.
     """
     start = html.find("${")
     if start < 0:
         return []
-    found: list[tuple[int, int, bool]] = []
-    edges, python_ends = _stretches(html)
-    decoded = _QUOTE_REFERENCE_PATTERN.sub(_decoded_quote, html)
+    found: list[tuple[int, int]] = []
+    edges = _stretch_edges(html)
+    decoded = _QUOTE_REFERENCES_PATTERN.sub(_decoded_quotes, html)
     stretch_end = last_brace = -1
     while start >= 0:
         if start >= stretch_end:
@@ -484,12 +475,7 @@ def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
         if end < 0 or not html[start + 2 : end - 1].strip():
             start = html.find("${", start + 2)
             continue
-        is_fixed = (
-            stretch_end in python_ends
-            or _is_escaped(html, start)
-            or html.find("string:", start, end) >= 0
-        )
-        found.append((start, end, is_fixed))
+        found.append((start, end))
         start = html.find("${", end)
     return found
 
@@ -497,18 +483,19 @@ def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
 def mask_chameleon(html: str) -> tuple[str, list[MaskedMako]] | None:
     """Swap the `${}` expressions of a Chameleon template for markers, if they can be.
 
-    One that holds only quotes has nothing to change, nor a place for its identity.
+    One that holds only quotes has nothing to change, nor a place for its identity. The
+    lines of the others stay as they are: a line break in a string is a space to Chameleon,
+    with the indentation after it, and an expression may be no more than text.
     """
     found = [
-        (start, end, is_fixed)
-        for start, end, is_fixed in chameleon_expressions(html)
+        (start, end)
+        for start, end in chameleon_expressions(html)
         if _NOT_QUOTE_PATTERN.search(html, start + 2, end - 1)
     ]
     if not found:
         return html, []
-    spans = [(start, end, "expression") for start, end, _ in found]
-    fixed = {start for start, _, is_fixed in found if is_fixed}
-    return _swap(html, spans, fixed, _MARKER_PREFIX, keep_quotes=True)
+    spans = [(start, end, "expression") for start, end in found]
+    return _swap(html, spans, {start for start, _ in found}, _MARKER_PREFIX, keep_quotes=True)
 
 
 def _swap(
