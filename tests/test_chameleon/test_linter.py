@@ -359,14 +359,26 @@ def test_statements_are_read_only_in_chameleon() -> None:
     assert "H013" in _codes('<img src="a" tal:attributes="alt b" />', "html")
 
 
-def test_match_is_as_written() -> None:
+@pytest.mark.parametrize(
+    ("source", "code", "match"),
+    [
+        pytest.param('<pre class="" />', "H026", '<pre class=""', id="a closed element"),
+        pytest.param(
+            '<p>${x}</p><img src="\u29d8" />',
+            "H013",
+            '<img src="\u29d8" />',
+            id="a character that stands for another",
+        ),
+    ],
+)
+def test_match_is_as_written(source: str, code: str, match: str) -> None:
     config = Config("test.html", profile="chameleon")
     (error,) = (
         error
-        for error in linter(config, '<pre class="" />', "test.html", "")["test.html"]
-        if error["code"] == "H026"
+        for error in linter(config, source, "test.html", "")["test.html"]
+        if error["code"] == code
     )
-    assert error["match"] == '<pre class=""'
+    assert error["match"] == match
 
 
 @pytest.mark.parametrize(

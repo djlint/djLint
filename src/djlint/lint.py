@@ -20,7 +20,7 @@ from djlint.chameleon import (
     restore_closed_elements,
 )
 from djlint.formatter.mako import chameleon_expressions
-from djlint.formatter.template_strings import hold_tag_starts, hold_text_for_rules, restore_text
+from djlint.formatter.template_strings import hold_text_for_rules, restore_text
 from djlint.helpers import (
     blank_highlighted_code,
     inside_html_attribute,
@@ -207,16 +207,17 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
     # As reading a file does, or a line that ends in `\r` is not one to the rules.
     html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     shown = html
+    # An expression of Chameleon writes text, so a tag in it is none.
+    expressions: list[tuple[int, int]] = []
     if config.profile == "liquid":
         shown = blank_highlighted_code(html)
     elif config.profile == "chameleon":
         shown = hold_closed_elements(html)
-    html_for_tags, html_for_markup = hold_text_for_rules(shown)
+        expressions = chameleon_expressions(html)
+    html_for_tags, html_for_markup = hold_text_for_rules(shown, expressions)
     html_with_names = html_for_markup
     closed_elements: list[tuple[int, int]] = []
     if config.profile == "chameleon":
-        # An expression writes text, so a tag in it is none.
-        html_for_markup = hold_tag_starts(html_for_markup, chameleon_expressions(html))
         closed_elements = closed_element_spans(html_for_markup)
         html_with_names = restore_closed_elements(html_for_markup)
     file_errors: list[LintError] = []
