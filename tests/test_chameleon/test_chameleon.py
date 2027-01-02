@@ -93,6 +93,24 @@ test_data = [
         id="an expression of only quotes",
     ),
     pytest.param(
+        ("<p>${string:a} {{foo}}</p>\n<p>${string:a} ${x} {{foo}}</p>\n"),
+        ("<p>${string:a} {{foo}}</p>\n<p>${string:a} ${x} {{foo}}</p>\n"),
+        ({}),
+        id="an expression that is text runs to the last brace",
+    ),
+    pytest.param(
+        ('<p title="${string:a}" class="b  c">${string:a}</p>\n'),
+        ('<p title="${string:a}" class="b c">${string:a}</p>\n'),
+        ({}),
+        id="an expression ends in its attribute value",
+    ),
+    pytest.param(
+        ("<div>\n<pre>$${(\na\n)}</pre>\n</div>\n"),
+        ("<div>\n    <pre>$${(\na\n)}</pre>\n</div>\n"),
+        ({}),
+        id="the lines of an escaped expression are text",
+    ),
+    pytest.param(
         ("""<p>${ 5</p>\n<p>${"{{foo}}"}</p>\n"""),
         ("""<p>${ 5</p>\n<p>${"{{foo}}"}</p>\n"""),
         ({}),

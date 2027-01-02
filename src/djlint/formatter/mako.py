@@ -82,8 +82,6 @@ _SPANS_LINES_PATTERN: Final = compile_pattern(r"""'{3}|"{3}|\\\n""")
 _TEXT_EXPRESSION_PATTERN: Final = compile_pattern(
     r"""\$\{\s*+(?:[^{}"'|]*+\|\s*+)*?(?:[\w-]++:\s*+)*?string:"""
 )
-_BRACE_PATTERN: Final = compile_pattern(r"[{}]")
-_TAG_START_PATTERN: Final = compile_pattern("<")
 # What Chameleon reads whole before it looks for expressions in it. The text between
 # goes up to the next "<", whatever that "<" is in.
 _MARKUP_PATTERN: Final = compile_pattern(
@@ -91,10 +89,12 @@ _MARKUP_PATTERN: Final = compile_pattern(
       <!--.*?(?:-->|\Z)
     | <!\[CDATA\[.*?(?:\]\]>|\Z)
     | <\?.*?(?:\?>|\Z)
-    | <[A-Za-z_:@](?:"[^"]*+"|'[^']*+'|[^"'<>])*+>
+    | (?P<tag><[A-Za-z_:@](?:"[^"]*+"|'[^']*+'|[^"'<>])*+>)
+    | <
     """,
     re.S | re.X,
 )
+_ATTRIBUTE_VALUE_PATTERN: Final = compile_pattern(r"""=\s*+\K(?:"[^"]*+"|'[^']*+')""")
 # The digits of an identity, more of them than a template has expressions, so that
 # one is enough for `${x}`: the ascii ones, then ideographs from U+4E00 on.
 _ASCII_DIGITS: Final = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -117,8 +117,8 @@ class MaskedMako:
 
     The kind says what the piece is: "expression", "attributes", "line",
     "verbatim", or "open" or "close" for a Mako tag. The indent is that of
-    the line an expression starts on, or None for one in a python block,
-    whose lines must not move.
+    the line an expression starts on, or None for one whose lines must not
+    move, as in a python block.
     """
 
     __slots__ = ("indent", "kind", "marker", "text")
@@ -201,31 +201,28 @@ def _expression_end(
     return end
 
 
-def _brace_ends(html: str) -> dict[int, int]:
-    """Where the brace is that closes each one, by where it opens."""
-    ends: dict[int, int] = {}
-    opened: list[int] = []
-    for brace in _BRACE_PATTERN.finditer(html):
-        if brace.group() == "{":
-            opened.append(brace.start())
-        elif opened:
-            ends[opened.pop()] = brace.start()
-    return ends
+def _stretches(html: str) -> tuple[Callable[[int], int], list[tuple[int, int]]]:
+    """Where the text, comment or value ends that holds a position, and the python blocks.
 
-
-def _stretch_end(html: str, markup: list[tuple[int, int]]) -> Callable[[int], int]:
-    """Where the tag, comment or text ends that holds a position in a Chameleon template."""
-    starts = [start for start, _ in markup]
-    tag_starts = [tag.start() for tag in _TAG_START_PATTERN.finditer(html)]
+    Chameleon looks for the end of an expression no further.
+    """
+    edges: list[int] = []
+    python_blocks: list[tuple[int, int]] = []
+    for markup in _MARKUP_PATTERN.finditer(html):
+        start, end = markup.span()
+        edges.append(start)
+        if markup.group("tag") is not None:
+            for value in _ATTRIBUTE_VALUE_PATTERN.finditer(html, start, end):
+                edges.extend(value.span())
+        edges.append(end)
+        if html.startswith("<?python", start) and html.endswith("?>", start, end):
+            python_blocks.append((start, end))
 
     def stretch_end(position: int) -> int:
-        index = bisect_right(starts, position) - 1
-        if index >= 0 and position < markup[index][1]:
-            return markup[index][1]
-        index = bisect_right(tag_starts, position)
-        return tag_starts[index] if index < len(tag_starts) else len(html)
+        index = bisect_right(edges, position)
+        return edges[index] if index < len(edges) else len(html)
 
-    return stretch_end
+    return stretch_end, python_blocks
 
 
 def _expressions(
@@ -236,7 +233,7 @@ def _expressions(
 ) -> list[tuple[int, int, bool]]:
     """The `${}` expressions outside the stretches covered.
 
-    With `stretch_end`, each ends in the stretch of the template it starts in.
+    With `stretch_end`, they are Chameleon's, and each ends where that says at the latest.
 
     Each comes with whether it is in a python block. There it is only text
     in the code, which the formatter leaves alone, but text that reads as a
@@ -245,7 +242,8 @@ def _expressions(
     syntax error in Mako, and text in Chameleon.
     """
     found: list[tuple[int, int, bool]] = []
-    brace_ends: dict[int, int] | None = None
+    # Up to where no brace closes an expression that is text.
+    unclosed_until = 0
     after_comments: dict[tuple[int, ...], int] = {}
     block_starts = [block_start for block_start, _ in python_blocks]
     start = html.find("${")
@@ -259,12 +257,14 @@ def _expressions(
         stop = len(html) if stretch_end is None else stretch_end(start)
         if in_block:
             stop = block_end
-        if _TEXT_EXPRESSION_PATTERN.match(html, start):
-            if brace_ends is None:
-                brace_ends = _brace_ends(html)
-            end = brace_ends.get(start + 1, -2) + 1
-            if end > stop:
+        if start < unclosed_until:
+            end = -1
+        elif stretch_end is not None and _TEXT_EXPRESSION_PATTERN.match(html, start):
+            # Chameleon takes the longest expression it can read, and any text is one.
+            end = html.rfind("}", start, stop) + 1
+            if not end:
                 end = -1
+                unclosed_until = stop
         else:
             end = _expression_end(html, start, stop, after_comments)
         if end < 0 or not html[start + 2 : end - 1].strip():
@@ -457,17 +457,27 @@ def mask_mako(html: str, *, expressions: bool) -> tuple[str, list[MaskedMako]]:
     return mask_mako(html, expressions=False) if swapped is None else swapped
 
 
+def _is_escaped(html: str, start: int) -> bool:
+    """Whether a "${" is text, as the "$" before it makes it in Chameleon."""
+    dollars = start
+    while dollars and html[dollars - 1] == "$":
+        dollars -= 1
+    return (start - dollars) % 2 == 1
+
+
 def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
-    """The `${}` expressions of a Chameleon template, and if they are in a python block."""
+    """The `${}` expressions of a Chameleon template, and if their lines must not move.
+
+    They must not in a python block, and in text that reads like an expression,
+    as `$${}` does.
+    """
     if "${" not in html:
         return []
-    markup = [piece.span() for piece in _MARKUP_PATTERN.finditer(html)]
-    python_blocks = [
-        (start, end)
-        for start, end in markup
-        if html.startswith("<?python", start) and html.endswith("?>", start, end)
+    stretch_end, python_blocks = _stretches(html)
+    return [
+        (start, end, in_block or _is_escaped(html, start))
+        for start, end, in_block in _expressions(html, _covers([]), python_blocks, stretch_end)
     ]
-    return _expressions(html, _covers([]), python_blocks, _stretch_end(html, markup))
 
 
 def mask_chameleon(html: str) -> tuple[str, list[MaskedMako]] | None:
@@ -476,26 +486,21 @@ def mask_chameleon(html: str) -> tuple[str, list[MaskedMako]] | None:
     One that holds only quotes has nothing to change, nor a place for its identity.
     """
     found = [
-        (start, end, in_block)
-        for start, end, in_block in chameleon_expressions(html)
+        (start, end, is_fixed)
+        for start, end, is_fixed in chameleon_expressions(html)
         if _NOT_QUOTE_OR_SPACE_PATTERN.search(html, start + 2, end - 1)
     ]
     if not found:
         return html, []
     spans = [(start, end, "expression") for start, end, _ in found]
-    in_python_blocks = {start for start, _, in_block in found if in_block}
-    return _swap(html, spans, in_python_blocks, _MARKER_PREFIX, keep_quotes=True)
+    fixed = {start for start, _, is_fixed in found if is_fixed}
+    return _swap(html, spans, fixed, _MARKER_PREFIX, keep_quotes=True)
 
 
 def _swap(
-    html: str,
-    spans: list[tuple[int, int, str]],
-    in_python_blocks: set[int],
-    prefix: str,
-    *,
-    keep_quotes: bool,
+    html: str, spans: list[tuple[int, int, str]], fixed: set[int], prefix: str, *, keep_quotes: bool
 ) -> tuple[str, list[MaskedMako]] | None:
-    """Put a stand-in in the place of each span.
+    """Put a stand-in in the place of each span. The lines of the fixed ones must not move.
 
     None means that text after an expression that never ends could read as
     the stand-in of one.
@@ -510,7 +515,7 @@ def _swap(
         text = html[start:end]
         if kind == "expression":
             stand_in, marker = _expression_stand_in(text, len(masked), keep_quotes=keep_quotes)
-            indent = None if start in in_python_blocks else _line_indent(html, start)
+            indent = None if start in fixed else _line_indent(html, start)
         else:
             marker = f"{prefix}{len(masked)}__"
             stand_in = _stand_in(kind, text, marker)
