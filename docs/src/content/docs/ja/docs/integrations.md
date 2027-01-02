@@ -135,6 +135,7 @@ PyCharm やその他の IntelliJ ベースの IDE では、無料の [LSP4IJ](ht
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                         |
    | `*.tera`                              | `tera`                           |
    | `*.mako`                              | `mako`                           |
+   | `*.pt`, `*.zpt`                       | `chameleon`                      |
 
 1. **Configuration** タブでは、[設定](#設定)を `djlint` キーの下に JSON で指定できます。
 
@@ -313,6 +314,7 @@ djLint は [pre-commit](https://pre-commit.com) フックとして、リンタ�
 | `djlint-tera`       | tera         | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako         | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon    | `.pt`, `.zpt`, `.cpt`                |
 
 ほかの拡張子のテンプレートでは、設定で `files` を上書きし、フックが `types_or` を設定している場合はそれも上書きします。pre-commit では両方に一致する必要があるためです。詳しくは [pre-commit のドキュメント](https://pre-commit.com/#pre-commit-configyaml---hooks)を参照してください。
 

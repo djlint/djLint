@@ -216,6 +216,15 @@ test_data = [
         id="the lines of an expression move with its first",
     ),
     pytest.param(
+        ("<div>\n<p>${f(1,\n      2)}${g(3,\n      4)}</p>\n</div>\n"),
+        (
+            "<div>\n    <p>\n        ${f(1,\n              2)}${g(3,\n              4)}\n"
+            "    </p>\n</div>\n"
+        ),
+        ({}),
+        id="an expression that starts where another ends moves with it",
+    ),
+    pytest.param(
         ('<div>\n        <p>${"""a\n            b"""}</p>\n</div>\n'),
         ('<div>\n    <p>\n        ${"""a\n            b"""}\n    </p>\n</div>\n'),
         ({}),

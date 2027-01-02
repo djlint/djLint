@@ -58,6 +58,13 @@
   types_or: [html]
   language: python
 
+- id: djlint-chameleon
+  name: djLint linting for Chameleon
+  entry: djlint --profile=chameleon
+  types: [text]
+  files: (?i)\.(pt|zpt|cpt)$
+  language: python
+
 - id: djlint-reformat
   name: djLint formatting
   entry: djlint --reformat
@@ -116,4 +123,11 @@
   name: djLint formatting for Mako
   entry: djlint --reformat --profile=mako
   types_or: [html]
+  language: python
+
+- id: djlint-reformat-chameleon
+  name: djLint formatting for Chameleon
+  entry: djlint --reformat --profile=chameleon
+  types: [text]
+  files: (?i)\.(pt|zpt|cpt)$
   language: python

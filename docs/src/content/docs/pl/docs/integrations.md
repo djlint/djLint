@@ -135,6 +135,7 @@ W PyCharmie i innych IDE opartych na IntelliJ użyj darmowej wtyczki [LSP4IJ](ht
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                      |
    | `*.tera`                              | `tera`                        |
    | `*.mako`                              | `mako`                        |
+   | `*.pt`, `*.zpt`                       | `chameleon`                   |
 
 1. Na karcie **Configuration** możesz podać [ustawienia](#ustawienia) w formacie JSON, pod kluczem `djlint`.
 
@@ -313,6 +314,7 @@ Każdy z tych profili ma hook lintujący, wymieniony poniżej, i hook formatują
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Dla szablonów z innymi rozszerzeniami nadpisz w swojej konfiguracji `files`, a także `types_or`, jeśli hook je ustawia, bo pre-commit wymaga dopasowania obu. Zobacz [dokumentację pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

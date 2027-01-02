@@ -310,7 +310,7 @@ export default defineConfig({
       plugins: [
         starlightLlmsTxt({
           description:
-            "djLint is a linter and formatter for HTML templates: Django, Jinja, Twig, Nunjucks, Handlebars, Mustache, Liquid, Go templates, Angular, Tera, Askama and Mako.",
+            "djLint is a linter and formatter for HTML templates: Django, Jinja, Twig, Nunjucks, Handlebars, Mustache, Liquid, Go templates, Angular, Tera, Askama, Mako and Chameleon.",
           exclude: ["demo", "docs/changelog"],
         }),
       ],

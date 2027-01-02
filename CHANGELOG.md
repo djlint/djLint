@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### Feature
+
+- A `chameleon` profile for [Chameleon](https://chameleon.readthedocs.io/) templates and the page templates of Zope and Plone. The linter reads the TAL, METAL and i18n statements and stays silent where one of them decides: with `<img src="a.png" tal:attributes="alt item.alt">`, `H013` doesn't ask for an `alt`, and `H016` doesn't ask a macro or a part of a page for a `<title>`. Other profiles report both. The lines in an element such as `tal:block` or `metal:slot` are indented like any other block. The code in a `${}` expression stays as written, and so does a script or style with Chameleon syntax under `--format-js` or `--format-css`. There are two new pre-commit hooks for `.pt`, `.zpt` and `.cpt` files, `djlint-chameleon` and `djlint-reformat-chameleon`.
+
+### Bug fixes
+
+- A `<?python ?>` block stays as written, as a `<?php ?>` block does. Before, its lines were indented like markup, which changed the Python code.
+- A tag in a string of a `<?php ?>` or `<% %>` block no longer indents the lines after it. Before, `<?php $a = "<p>"; ?>` on a line of its own moved everything up to the end of the file one level too far.
+- A line that is longer than `max_line_length` only because of extra spaces between attributes stays on one line. Before, with `<b id="a"  class="b">` at the end of such a line, one run split it and the next one joined it again, so `--check` failed right after `--reformat`.
+- When one `${ }` expression that spans lines starts on the last line of another, as in Mako's `${f(1,`, `2)}${g(3,` and `4)}`, the lines of the second move with it too. Before, they stayed behind when the tag around them was indented.
+
 ## [1.55.11] - 2027-01-01
 
 ### Bug fixes

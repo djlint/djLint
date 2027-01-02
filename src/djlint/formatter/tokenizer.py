@@ -88,6 +88,8 @@ _BRANCH_TAG: Final = compile_pattern(
     re.X,
 )
 _NAME_STOPS: Final = "=/\"'<>{}"
+# A block of php, python or the like. Mako's `<%def>` and `<%block>` are tags.
+_CODE_OPENING: Final = compile_pattern(r"<(?:(?P<php>\?(?:php|python))\b|%(?!\w))", re.I)
 
 
 def _ends_an_outer_block(source: str, start: int, opened: list[str]) -> bool:
@@ -311,10 +313,11 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
     quoted literal like a="{{" has no closing of its own, so the "}}" a
     plain search settles on lies past the end of the tag. A ">" inside one
     of the expression's own strings, as in "{{ x|default:"a>b" }}", is not
-    the tag's.
+    the tag's. What is in a code block, as in `<?php $a = "<p>"; ?>`, is no tag.
     """
     has_templates = "{" in source
     unclosed: set[int] = set()
+    missing_code_ends: set[str] = set()
     length = len(source)
     search_from = 0
     while (start := source.find("<", search_from)) >= 0:
@@ -342,6 +345,15 @@ def tokenize_tags(source: str) -> Iterator[TagToken]:
                     continue
                 search_from = cdata_end + 3
                 continue
+
+        if marker in {"?", "%"} and (code := _CODE_OPENING.match(source, start)):
+            closer = "?>" if code["php"] else "%>"
+            if closer not in missing_code_ends:
+                code_end = source.find(closer, code.end())
+                if code_end >= 0:
+                    search_from = code_end + 2
+                    continue
+                missing_code_ends.add(closer)
 
         name_start = start + 1
         if closing or declaration:

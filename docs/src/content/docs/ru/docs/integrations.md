@@ -135,6 +135,7 @@ vim.list_extend(lint.linters.djlint.args, {
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                      |
    | `*.tera`                              | `tera`                        |
    | `*.mako`                              | `mako`                        |
+   | `*.pt`, `*.zpt`                       | `chameleon`                   |
 
 1. На вкладке **Configuration** можно задать [настройки](#nastrojki) в формате JSON, в ключе `djlint`.
 
@@ -313,6 +314,7 @@ djLint можно использовать как хук [pre-commit](https://pr
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Для шаблонов с другими расширениями переопределите `files` в своей конфигурации, а если хук задаёт `types_or`, то и его, потому что pre-commit требует, чтобы совпадали оба. Подробнее в [документации pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

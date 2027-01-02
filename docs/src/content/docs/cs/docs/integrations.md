@@ -135,6 +135,7 @@ V PyCharmu a dalších IDE postavených na IntelliJ použijte bezplatný plugi
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                      |
    | `*.tera`                              | `tera`                        |
    | `*.mako`                              | `mako`                        |
+   | `*.pt`, `*.zpt`                       | `chameleon`                   |
 
 1. Na kartě **Configuration** můžete zadat [nastavení](#nastaveni) jako JSON pod klíčem `djlint`.
 
@@ -313,6 +314,7 @@ Každý z těchto profilů má hook, který lintuje (jsou uvedené níže), a 
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Pro šablony s jinými příponami přepište ve své konfiguraci `files`, a pokud ho hook nastavuje, také `types_or`, protože pre-commit vyžaduje shodu obou. Viz [dokumentaci pre-commit](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

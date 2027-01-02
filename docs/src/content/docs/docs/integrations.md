@@ -135,6 +135,7 @@ In PyCharm and the other IntelliJ-based IDEs, use the free [LSP4IJ](https://plug
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                          |
    | `*.tera`                              | `tera`                            |
    | `*.mako`                              | `mako`                            |
+   | `*.pt`, `*.zpt`                       | `chameleon`                       |
 
 1. On the **Configuration** tab, you can set [settings](#settings) as JSON, under a `djlint` key.
 
@@ -313,6 +314,7 @@ These profiles each have a hook that lints, listed here, and one that formats, n
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 For templates with other extensions, override `files` in your config, and `types_or` too where the hook sets it, since pre-commit needs both to match. See the [pre-commit docs](https://pre-commit.com/#pre-commit-configyaml---hooks).
 

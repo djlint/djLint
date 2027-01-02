@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from djlint.chameleon import hold_closed_elements, restore_closed_elements
 from djlint.formatter.attribute_values import format_attribute_values
 from djlint.formatter.class_attributes import (
     encode_template_string_newlines,
@@ -20,7 +21,7 @@ from djlint.formatter.entities import format_entities
 from djlint.formatter.expand import expand_html
 from djlint.formatter.indent import indent_html
 from djlint.formatter.load_tags import sort_load_tags
-from djlint.formatter.mako import mask_mako, restore_mako
+from djlint.formatter.mako import mask_chameleon, mask_mako, restore_mako
 from djlint.formatter.template_strings import hold_text, restore_text
 from djlint.helpers import (
     mask_cdata,
@@ -78,6 +79,9 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
         normalized_code, mako_masked = mask_mako(
             normalized_code, expressions=config.profile == "mako"
         )
+    elif config.profile == "chameleon":
+        normalized_code, mako_masked = mask_chameleon(normalized_code)
+        normalized_code = hold_closed_elements(normalized_code)
     highlighted_code: list[tuple[str, str]] = []
     if config.profile == "liquid":
         normalized_code, highlighted_code = mask_highlighted_code(normalized_code)
@@ -126,6 +130,8 @@ def _format_once(config: Config, rawcode: str) -> tuple[str, bool]:
     beautified_code = restore_unformatted_blocks(beautified_code, unformatted_blocks)
     beautified_code = restore_cdata(beautified_code, cdata)
 
+    if config.profile == "chameleon":
+        beautified_code = restore_closed_elements(beautified_code)
     restored = restore_mako(beautified_code, mako_masked)
     if restored is not None:
         restored = restore_highlighted_code(restored, highlighted_code)

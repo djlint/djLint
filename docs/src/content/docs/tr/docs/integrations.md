@@ -135,6 +135,7 @@ PyCharm'da ve IntelliJ tabanlı diğer IDE'lerde ücretsiz [LSP4IJ](https://plug
    | `*.gotmpl`, `*.gohtml`                | `gotmpl`                       |
    | `*.tera`                              | `tera`                         |
    | `*.mako`                              | `mako`                         |
+   | `*.pt`, `*.zpt`                       | `chameleon`                    |
 
 1. **Configuration** sekmesinde [ayarları](#ayarlar) JSON olarak, bir `djlint` anahtarı altında belirleyebilirsiniz.
 
@@ -313,6 +314,7 @@ Bu profillerin her birinin burada listelenen, lint denetimi yapan bir kancası v
 | `djlint-tera`       | tera       | `.html`, `.htm`, `.xhtml`            |
 | `djlint-askama`     | askama     | `.html`, `.htm`, `.xhtml`            |
 | `djlint-mako`       | mako       | `.html`, `.htm`, `.xhtml`            |
+| `djlint-chameleon`  | chameleon  | `.pt`, `.zpt`, `.cpt`                |
 
 Başka uzantılı şablonlar için yapılandırmanızda `files` değerini, kanca ayarlıyorsa `types_or` değerini de geçersiz kılın, çünkü pre-commit ikisinin de eşleşmesini ister. Ayrıntılar için [pre-commit belgelerine](https://pre-commit.com/#pre-commit-configyaml---hooks) bakın.
 
