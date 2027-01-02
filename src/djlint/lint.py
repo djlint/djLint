@@ -286,7 +286,9 @@ def linter(config: Config, html: str, filename: str, filepath: str) -> dict[str,
             ]
         if source is not html:
             for error in rule_errors:
-                error["match"] = restore_closed_elements(restore_text(error["match"]))
+                # What is not held is the template's own.
+                match = error["match"] if source is shown else restore_text(error["match"])
+                error["match"] = restore_closed_elements(match)
         file_errors.extend(rule_errors)
 
     seen: set[tuple[str, ...]] = set()

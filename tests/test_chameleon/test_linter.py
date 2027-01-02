@@ -364,7 +364,7 @@ def test_statements_are_read_only_in_chameleon() -> None:
     [
         pytest.param('<pre class="" />', "H026", '<pre class=""', id="a closed element"),
         pytest.param(
-            '<p>${x}</p><img src="\u29d8" />',
+            '<p>${x}</p><pre /><img src="\u29d8" />',
             "H013",
             '<img src="\u29d8" />',
             id="a character that stands for another",
