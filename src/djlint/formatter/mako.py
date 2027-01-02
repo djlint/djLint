@@ -83,6 +83,7 @@ _TEXT_EXPRESSION_PATTERN: Final = compile_pattern(
     r"""\$\{\s*+(?:[^{}"'|]*+\|\s*+)*?(?:[\w-]++:\s*+)*?string:"""
 )
 _BRACE_PATTERN: Final = compile_pattern(r"[{}]")
+_TAG_START_PATTERN: Final = compile_pattern("<")
 # What Chameleon reads whole before it looks for expressions in it. The text between
 # goes up to the next "<", whatever that "<" is in.
 _MARKUP_PATTERN: Final = compile_pattern(
@@ -212,17 +213,17 @@ def _brace_ends(html: str) -> dict[int, int]:
     return ends
 
 
-def _stretch_end(html: str) -> Callable[[int], int]:
+def _stretch_end(html: str, markup: list[tuple[int, int]]) -> Callable[[int], int]:
     """Where the tag, comment or text ends that holds a position in a Chameleon template."""
-    spans = [markup.span() for markup in _MARKUP_PATTERN.finditer(html)]
-    starts = [start for start, _ in spans]
+    starts = [start for start, _ in markup]
+    tag_starts = [tag.start() for tag in _TAG_START_PATTERN.finditer(html)]
 
     def stretch_end(position: int) -> int:
         index = bisect_right(starts, position) - 1
-        if index >= 0 and position < spans[index][1]:
-            return spans[index][1]
-        text_end = html.find("<", position)
-        return len(html) if text_end < 0 else text_end
+        if index >= 0 and position < markup[index][1]:
+            return markup[index][1]
+        index = bisect_right(tag_starts, position)
+        return tag_starts[index] if index < len(tag_starts) else len(html)
 
     return stretch_end
 
@@ -460,12 +461,13 @@ def chameleon_expressions(html: str) -> list[tuple[int, int, bool]]:
     """The `${}` expressions of a Chameleon template, and if they are in a python block."""
     if "${" not in html:
         return []
-    python_blocks: list[tuple[int, int]] = []
-    start = html.find("<?python")
-    while start >= 0 and (end := html.find("?>", start)) >= 0:
-        python_blocks.append((start, end + 2))
-        start = html.find("<?python", end)
-    return _expressions(html, _covers([]), python_blocks, _stretch_end(html))
+    markup = [piece.span() for piece in _MARKUP_PATTERN.finditer(html)]
+    python_blocks = [
+        (start, end)
+        for start, end in markup
+        if html.startswith("<?python", start) and html.endswith("?>", start, end)
+    ]
+    return _expressions(html, _covers([]), python_blocks, _stretch_end(html, markup))
 
 
 def mask_chameleon(html: str) -> tuple[str, list[MaskedMako]] | None:

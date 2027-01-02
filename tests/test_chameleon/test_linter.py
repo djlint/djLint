@@ -299,6 +299,12 @@ def _codes(source: str, profile: str = "chameleon") -> set[str]:
             '<p>${ a</p><img src="a" /><p>b }</p>', "H013", True, id="braces in two texts"
         ),
         pytest.param(
+            """<!-- <?python --><p>${"<img src='a' />"}</p> ?>""",
+            "H013",
+            True,
+            id="a python block opened in a comment",
+        ),
+        pytest.param(
             '<p style="a: b" tal:attributes="style c">a</p>', "H021", False, id="a style written"
         ),
         pytest.param(
